@@ -1,8 +1,12 @@
 import { useState } from 'react'
+import { dreamStage, STAGE_LABEL } from '../utils/dreamStatus'
 import './DreamDetailScreen.css'
+import { VoiceInput } from '../components/VoiceInput'
+import { MoodMark, VisibilityMark } from '../components/MoodMark'
 import type { Dream, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { DREAM_SYMBOLS } from '../data/symbols'
 import { ShareDreamSheet } from './ShareDreamSheet'
+import { EightWays } from '../components/EightWays'
 
 interface DreamDetailScreenProps {
   dream: Dream
@@ -13,13 +17,22 @@ interface DreamDetailScreenProps {
   onShareToStory?: (dream: Dream) => void
   onShareToCircle?: (dream: Dream) => void
   hasCircle?: boolean
+  /** A reading for this dream is in progress */
+  reading?: boolean
+  /** Ask Claude for a reading; resolves to an error message or null */
+  onUpdate: (id: string, patch: Partial<Dream>) => void
+  onRequestReading?: (dream: Dream) => Promise<string | null>
+  /** Opens the page where more can be added */
+  onAddMore: () => void
+  openOn?: DreamTab
 }
 
-type DreamTab = 'dream' | 'interpretations' | 'tags' | 'map'
+/** The written readings come from our server. Until it is online only the eight questions are shown. */
+const CAN_READ = Boolean(import.meta.env.VITE_BACKEND_URL)
 
-const MOOD_SYMBOLS: Record<DreamMood, string> = {
-  peaceful: '〜', joyful: '✦', anxious: '⊘', scary: '◈', strange: '∿',
-}
+export type DreamTab = 'dream' | 'interpretations' | 'tags' | 'map'
+const TAB_LABELS: Record<DreamTab, string> = { dream: 'Dream', interpretations: 'Meanings', tags: 'Symbols', map: 'Map' }
+
 
 const FRAMEWORKS: DreamInterpretation['framework'][] = [
   'jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative',
@@ -42,41 +55,21 @@ const MOOD_ARTWORK: Record<DreamMood, string> = {
   strange:   'radial-gradient(ellipse at 30% 60%, #0a0a1a 0%, #060610 50%, #020204 100%)',
 }
 
-// Placeholder AI interpretation text
-function generateInterpText(dream: Dream, framework: DreamInterpretation['framework']): string {
-  const tags = dream.tags.slice(0, 2).join(' and ')
-  const mood = dream.mood
-  switch (framework) {
-    case 'jungian':
-      return `From a Jungian perspective, the presence of ${tags || 'these motifs'} suggests an encounter with archetypal forces from the collective unconscious. The ${mood} tone of the dream may indicate the ego's relationship with the shadow — aspects of the self that remain unintegrated. This dream invites deeper self-examination and dialogue with the inner world.`
-    case 'freudian':
-      return `In Freudian analysis, the imagery of ${tags || 'these elements'} may represent unconscious desires or unresolved tensions from early experiences. The ${mood} quality of the dream could reflect the interplay between the id's impulses and the superego's constraints, with the ego mediating through symbolic displacement.`
-    case 'symbolic':
-      return `Symbolically, ${tags || 'the central images'} carry deep archetypal weight across cultures. The ${mood} atmosphere suggests a threshold experience — the dreamer standing between two states of being. Pay attention to recurring symbols as they often form a personal mythology unique to you.`
-    case 'neuroscience':
-      return `From a neuroscientific perspective, this dream may reflect memory consolidation and emotional regulation during REM sleep. The ${mood} tone suggests your brain's threat-detection systems (amygdala) and prefrontal cortex were in active dialogue. Recurring themes like ${tags || 'these'} often indicate unresolved neural patterns seeking resolution.`
-    default:
-      return `Narratively, this dream reads as a story your mind is constructing from fragments of waking experience. The ${mood} quality shapes the arc — from setting to conflict to resolution. The presence of ${tags || 'key elements'} suggests emotional themes your psyche is actively exploring.`
-  }
-}
-
 function formatDateShort(isoString: string): string {
   const date = new Date(isoString)
   return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`
 }
 
-const VIS_LABELS: Record<DreamVisibility, { label: string; icon: string }> = {
-  private: { label: 'Private',      icon: '◎' },
-  circle:  { label: 'Dream Circle', icon: '◈' },
-  public:  { label: 'Public',       icon: '◯' },
-}
+const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory }: DreamDetailScreenProps) {
-  const [tab,           setTab]           = useState<DreamTab>('dream')
-  const [interpretations, setInterpretations] = useState<DreamInterpretation[]>(dream.interpretations ?? [])
-  const [interpreting,  setInterpreting]  = useState(false)
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, onAddMore, openOn = 'dream' }: DreamDetailScreenProps) {
+  const [tab,           setTab]           = useState<DreamTab>(openOn)
+  const interpretations = dream.interpretations ?? []
+  const [requesting,    setRequesting]    = useState(false)
+  const [readingError,  setReadingError]  = useState<string | null>(null)
+  const stage = dreamStage(dream)
+  const interpreting = reading || requesting || stage === 'reading' || stage === 'transcribing'
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [commentText,   setCommentText]   = useState('')
   const [localComments, setLocalComments] = useState(dream.comments ?? [])
   const [notes,         setNotes]         = useState(dream.notes ?? '')
   const [showMenu,      setShowMenu]      = useState(false)
@@ -97,34 +90,31 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   )
 
   async function handleInterpret() {
-    if (interpretations.length > 0) return
-    setInterpreting(true)
-    // Simulate async AI call
-    await new Promise(r => setTimeout(r, 1400))
-    const newInterpretations: DreamInterpretation[] = FRAMEWORKS.map((fw) => ({
-      id: `${dream.id}-${fw}`,
-      framework: fw,
-      text: generateInterpText(dream, fw),
-      createdAt: new Date().toISOString(),
-    }))
-    setInterpretations(newInterpretations)
-    setInterpreting(false)
+    if (interpretations.length > 0 || interpreting || !onRequestReading) return
+    setReadingError(null)
+    setRequesting(true)
+    const error = await onRequestReading(dream)
+    setRequesting(false)
+    setReadingError(error)
   }
 
-  function handleAddComment() {
-    const trimmed = commentText.trim()
-    if (!trimmed) return
-    setLocalComments(prev => [...prev, {
-      id: Date.now().toString(),
-      userId: 'me',
-      userName: 'You',
-      text: trimmed,
-      createdAt: new Date().toISOString(),
-    }])
-    setCommentText('')
+  // Show the lenses in the app's usual order
+  const orderedInterpretations = [...interpretations].sort(
+    (a, b) => FRAMEWORKS.indexOf(a.framework) - FRAMEWORKS.indexOf(b.framework),
+  )
+
+  function saveNotes(text: string) {
+    setNotes(text)
+    onUpdate(dream.id, { notes: text })
   }
 
-  const artwork = dream.artwork ?? MOOD_ARTWORK[dream.mood]
+  function addReflection(text: string) {
+    const all = [...localComments, { id: Date.now().toString(), userId: 'me', userName: 'You', text, createdAt: new Date().toISOString() }]
+    setLocalComments(all)
+    onUpdate(dream.id, { comments: all })
+  }
+
+  const artwork = dream.artwork ?? MOOD_ARTWORK[dream.mood ?? 'strange']
 
   return (
     <div className="dd-screen">
@@ -138,7 +128,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         </button>
 
         <div className="dd-header-center">
-          <div className="dd-header-avatar">{dream.mood === 'peaceful' ? '〜' : MOOD_SYMBOLS[dream.mood]}</div>
+          <div className="dd-header-avatar"><MoodMark mood={dream.mood} size={18} /></div>
           <span className="dd-header-label">Dream</span>
         </div>
 
@@ -156,11 +146,14 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         <>
           <div className="dd-menu-scrim" onClick={() => setShowMenu(false)} />
           <div className="dd-menu">
+            <button className="dd-menu-item" onClick={onAddMore}>
+              Add or change something
+            </button>
             <button className="dd-menu-item" onClick={() => { setShowMenu(false); setShowShare(true) }}>
-              ◈ Share dream…
+              Share dream
             </button>
             <button className="dd-menu-item" onClick={() => { onBookmark?.(dream.id); setShowMenu(false) }}>
-              {dream.bookmarked ? '◆ Remove bookmark' : '◇ Bookmark dream'}
+              {dream.bookmarked ? 'Remove bookmark' : 'Bookmark dream'}
             </button>
             {/* Visibility picker */}
             <div className="dd-vis-section">
@@ -172,8 +165,8 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                     className={`dd-vis-btn ${currentVisibility === v ? 'active' : ''}`}
                     onClick={() => { onSetVisibility(dream.id, v); setShowMenu(false) }}
                   >
-                    <span className="dd-vis-icon">{VIS_LABELS[v].icon}</span>
-                    <span>{VIS_LABELS[v].label}</span>
+                    <VisibilityMark who={v} />
+                    <span>{VIS_LABELS[v]}</span>
                   </button>
                 ))}
               </div>
@@ -193,8 +186,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
         {/* Title + date */}
         <div className="dd-title-section">
-          <h1 className="dd-title">{dream.title.toUpperCase()}</h1>
-          <p className="dd-date">{formatDateShort(dream.createdAt)}</p>
+          <h1 className="dd-title">{dream.title}</h1>
+          <p className="dd-date">
+            {formatDateShort(dream.createdAt)}
+            {currentVisibility !== 'public' && <span className="dd-who"><VisibilityMark who={currentVisibility === 'circle' ? 'circle' : 'private'} size={14} /> {currentVisibility === 'circle' ? 'Circle' : 'Only me'}</span>}
+          </p>
         </div>
 
         {/* ── Tab bar ─────────────────────────────────── */}
@@ -205,7 +201,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               className={`dd-tab ${tab === t ? 'active' : ''}`}
               onClick={() => setTab(t)}
             >
-              {t.toUpperCase()}
+              {TAB_LABELS[t]}
             </button>
           ))}
         </div>
@@ -215,41 +211,43 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         {/* ── DREAM tab ───────────────────────────────── */}
         {tab === 'dream' && (
           <div className="dd-tab-content">
-            <p className="dd-transcript">{dream.transcript}</p>
+            {stage === 'transcribing' || stage === 'failed' ? (
+              <p className={`dd-transcript dd-transcript-pending ${stage === 'failed' ? 'is-failed' : ''}`} role="status">
+                {STAGE_LABEL[stage]}
+              </p>
+            ) : (
+              <p className="dd-transcript">{dream.transcript}</p>
+            )}
 
             {/* Notes */}
             <div className="dd-notes-section">
-              <p className="dd-notes-label">NOTES</p>
-              <textarea
-                className="dd-notes-input"
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                placeholder="Add personal notes…"
-                rows={3}
-              />
+              <p className="dd-notes-label">Notes</p>
+              <VoiceInput kind="note" label="Notes" value={notes} onChange={saveNotes} placeholder="Say a note to yourself">
+                {notes && <button className="voice-input-side is-quiet" onClick={() => saveNotes('')}>Clear</button>}
+              </VoiceInput>
             </div>
 
             {/* Meta strip */}
             <div className="dd-meta-strip">
-              <div className="dd-meta-item">
-                <span className="dd-meta-val">{MOOD_SYMBOLS[dream.mood]}</span>
-                <span className="dd-meta-key">{dream.mood}</span>
-              </div>
+              <button className="dd-meta-item" onClick={onAddMore}>
+                <span className="dd-meta-val"><MoodMark mood={dream.mood} size={20} /></span>
+                <span className="dd-meta-key">{dream.mood ?? 'add a feeling'}</span>
+              </button>
               <div className="dd-meta-item">
                 <span className="dd-meta-val">{dream.lucid ? 'Lucid' : 'Non-lucid'}</span>
                 <span className="dd-meta-key">state</span>
               </div>
               <div className="dd-meta-item">
-                <span className="dd-meta-val">{dream.clarity}/5</span>
+                <span className="dd-meta-val">{dream.clarity ? `${dream.clarity}/5` : '–'}</span>
                 <span className="dd-meta-key">clarity</span>
               </div>
             </div>
 
             {/* Reflections */}
             <div className="dd-section">
-              <p className="dd-section-title">REFLECTIONS</p>
+              <p className="dd-section-title">Reflections</p>
               {localComments.length === 0 && (
-                <p className="dd-empty-note">Add a reflection below.</p>
+                <p className="dd-empty-note">Nothing here yet.</p>
               )}
               {localComments.map(c => (
                 <div key={c.id} className="dd-comment">
@@ -257,17 +255,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 </div>
               ))}
               <div className="dd-comment-row">
-                <input
-                  className="dd-comment-input"
-                  type="text"
-                  placeholder="Write a reflection…"
-                  value={commentText}
-                  onChange={e => setCommentText(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && handleAddComment()}
-                />
-                {commentText.trim() && (
-                  <button className="dd-comment-send" onClick={handleAddComment}>↑</button>
-                )}
+                <VoiceInput value="" onChange={() => {}} onSaid={addReflection} label="Reflection" placeholder="Say what it makes you think of" />
               </div>
             </div>
 
@@ -291,11 +279,12 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         {/* ── INTERPRETATIONS tab ─────────────────────── */}
         {tab === 'interpretations' && (
           <div className="dd-tab-content">
-            {interpretations.length === 0 ? (
+            {interpretations.length === 0 ? (CAN_READ &&
               <div className="dd-interpret-idle">
                 <p className="dd-interpret-hint">
-                  Generate an AI interpretation of this dream using multiple psychological frameworks.
+                  Read this dream through five lenses: Jungian, Freudian, symbolic, neuroscience and narrative. Written by AI, for reflection, not advice.
                 </p>
+                {readingError && <p className="dd-interpret-error" role="alert">{readingError}</p>}
                 <button
                   className={`dd-interpret-btn ${interpreting ? 'loading' : ''}`}
                   onClick={handleInterpret}
@@ -303,13 +292,20 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 >
                   {interpreting
                     ? 'Reading your dream…'
-                    : <>Explore meanings <span className="dd-interpret-star">✦</span></>
+                    : 'Explore meanings'
                   }
                 </button>
               </div>
             ) : (
               <div className="dd-interpretations">
-                {interpretations.map(interp => (
+                {dream.supportNote && <p className="dd-support-note">{dream.supportNote}</p>}
+                {dream.reflection && (
+                  <div className="dd-reflection">
+                    <p className="dd-interp-framework">TO CARRY WITH YOU TODAY</p>
+                    <p className="dd-reflection-text">{dream.reflection}</p>
+                  </div>
+                )}
+                {orderedInterpretations.map(interp => (
                   <div key={interp.id} className="dd-interp-card">
                     <p className="dd-interp-framework">{FRAMEWORK_LABELS[interp.framework].toUpperCase()}</p>
                     <p className="dd-interp-text">{interp.text}</p>
@@ -317,6 +313,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 ))}
               </div>
             )}
+            {dream.transcript && <EightWays said={dream.transcript} />}
           </div>
         )}
 
@@ -374,12 +371,12 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 <circle cx="24" cy="20" r="8" stroke="currentColor" strokeWidth="1.5"/>
                 <path d="M24 44C24 44 8 30 8 20a16 16 0 0132 0c0 10-16 24-16 24z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
               </svg>
-              <p className="dd-map-label">Share to global dream map</p>
+              <p className="dd-map-label">Show it to everyone</p>
               <button
                 className="dd-map-btn"
                 onClick={() => onSetVisibility(dream.id, currentVisibility === 'public' ? 'private' : 'public')}
               >
-                {currentVisibility === 'public' ? 'Shared ✓' : 'Make sharable'}
+                {currentVisibility === 'public' ? 'Shared' : 'Share with everyone'}
               </button>
             </div>
           </div>
@@ -388,16 +385,8 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
       </div>{/* dd-scroll-card */}
       </div>{/* dd-scroll */}
 
-      {/* Visibility badge */}
-      {currentVisibility === 'circle' && (
-        <div className="dd-vis-badge">◉ Dream Circle</div>
-      )}
-      {currentVisibility === 'private' && (
-        <div className="dd-vis-badge dd-vis-badge-private">◎ Private</div>
-      )}
-
       {storyShared && (
-        <div className="dd-toast">Added to your story ✓</div>
+        <div className="dd-toast">Added to your story</div>
       )}
 
 
@@ -405,7 +394,16 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         <ShareDreamSheet
           dream={dream}
           onClose={() => setShowShare(false)}
-          onShareToStory={d => { onShareToStory?.(d); setStoryShared(true); setTimeout(() => setStoryShared(false), 2500) }}
+          onShareToStory={d => {
+            // Sharing a private dream to the story is a clear choice to share it, so open it
+            // to the circle only (the least public option), never straight to everyone.
+            let shared = d
+            if (currentVisibility === 'private') {
+              onSetVisibility(d.id, 'circle')
+              shared = { ...d, visibility: 'circle', isPrivate: false }
+            }
+            onShareToStory?.(shared); setStoryShared(true); setTimeout(() => setStoryShared(false), 2500)
+          }}
         />
       )}
     </div>

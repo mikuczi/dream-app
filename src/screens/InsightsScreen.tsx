@@ -1,22 +1,15 @@
 import { useMemo, useState } from 'react'
 import './InsightsScreen.css'
 import type { Dream, User } from '../types/dream'
-import { getMoonPhase, getDreamInterpretation, getZodiacSymbol } from '../utils/astro'
+import { getMoonPhase, getDreamInterpretation } from '../utils/astro'
 import { DREAM_SYMBOLS } from '../data/symbols'
 import type { DreamSymbol } from '../data/symbols'
+import { MoodMark } from '../components/MoodMark'
 
 interface InsightsScreenProps {
   dreams: Dream[]
   user: User | null
   onConstellation?: () => void
-}
-
-const MOOD_SYMBOLS: Record<string, string> = {
-  peaceful: '〜',
-  joyful: '✦',
-  anxious: '⊘',
-  scary: '◈',
-  strange: '∿',
 }
 
 const PLANET_LABELS = ['Moon', 'Mars', 'Saturn']
@@ -82,43 +75,30 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
     ? DREAM_SYMBOLS
     : DREAM_SYMBOLS.filter(s => s.category === dictCategory)
 
-  const zodiacSymbol = user ? getZodiacSymbol(user.zodiacSign) : null
-  const signName = user ? (user.zodiacSign.charAt(0).toUpperCase() + user.zodiacSign.slice(1)) : null
+  const signName = user?.dob ? (user.zodiacSign.charAt(0).toUpperCase() + user.zodiacSign.slice(1)) : null
 
   return (
     <div className="insights-screen">
       <div className="insights-scroll">
-        {/* Natal header */}
-        {user && (
-          <div className="insights-natal-header">
-            <span className="insights-zodiac-symbol">{zodiacSymbol}</span>
-            <h2 className="insights-zodiac-name">{signName}</h2>
-            <p className="insights-natal-sub">Your natal chart shapes your dream language.</p>
-          </div>
-        )}
-
-        {!user && (
-          <div className="insights-natal-header">
-            <span className="insights-zodiac-symbol">✦</span>
-            <h2 className="insights-zodiac-name">Dream Insights</h2>
-            <p className="insights-natal-sub">Sign in to unlock your natal chart reading.</p>
-          </div>
-        )}
+        <div className="insights-natal-header">
+          <h2 className="insights-zodiac-name">{signName ?? 'Insights'}</h2>
+          <p className="insights-natal-sub">{signName ? 'What your sign says about how you dream.' : 'What your dreams have in common. Add your birthday in Settings to see your sign here too.'}</p>
+        </div>
 
         {/* Constellation entry */}
         {onConstellation && dreams.length >= 2 && (
           <button className="insights-constellation-btn" onClick={onConstellation}>
             <div className="insights-constellation-preview">
               <svg width="60" height="60" viewBox="0 0 60 60" fill="none" opacity="0.8">
-                <circle cx="30" cy="30" r="4" fill="#9B8CFF" opacity="0.7"/>
+                <circle cx="30" cy="30" r="4" fill="#f1e3cc" opacity="0.7"/>
                 <circle cx="12" cy="14" r="2.5" fill="#4ab893" opacity="0.6"/>
                 <circle cx="50" cy="12" r="2.5" fill="#f4c97b" opacity="0.6"/>
                 <circle cx="48" cy="46" r="2.5" fill="#e05a6b" opacity="0.6"/>
                 <circle cx="14" cy="46" r="2.5" fill="#e09060" opacity="0.6"/>
-                <line x1="14" y1="15" x2="26" y2="27" stroke="rgba(200,190,255,0.35)" strokeWidth="0.8"/>
-                <line x1="48" y1="14" x2="34" y2="27" stroke="rgba(200,190,255,0.35)" strokeWidth="0.8"/>
-                <line x1="47" y1="45" x2="34" y2="33" stroke="rgba(200,190,255,0.35)" strokeWidth="0.8"/>
-                <line x1="15" y1="45" x2="26" y2="33" stroke="rgba(200,190,255,0.35)" strokeWidth="0.8"/>
+                <line x1="14" y1="15" x2="26" y2="27" stroke="rgba(241,227,204,0.35)" strokeWidth="0.8"/>
+                <line x1="48" y1="14" x2="34" y2="27" stroke="rgba(241,227,204,0.35)" strokeWidth="0.8"/>
+                <line x1="47" y1="45" x2="34" y2="33" stroke="rgba(241,227,204,0.35)" strokeWidth="0.8"/>
+                <line x1="15" y1="45" x2="26" y2="33" stroke="rgba(241,227,204,0.35)" strokeWidth="0.8"/>
               </svg>
             </div>
             <div className="insights-constellation-text">
@@ -204,7 +184,7 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
             <div className="insights-mood-row">
               {last5Moods.map((dream) => (
                 <div key={dream.id} className="insights-mood-item">
-                  <span className="insights-mood-sym">{MOOD_SYMBOLS[dream.mood]}</span>
+                  <span className="insights-mood-sym"><MoodMark mood={dream.mood} size={24} /></span>
                   <span className="insights-mood-title">
                     {dream.title.length > 10 ? dream.title.slice(0, 10) + '…' : dream.title}
                   </span>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sample 4: a web page, 1440 x 1540</title>
+<!-- Night first, morning at the end. One bright button in each part. -->
+<link rel="stylesheet" href="kit.css">
+<style>
+body { width: 1440px; height: 1540px; }
+header { position: absolute; z-index: 1; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 24px 56px; }
+.logo { font-size: 18px; }
+.night { height: 900px; display: grid; grid-template-columns: 1fr 250px; gap: 120px; align-items: end; padding: 0 56px 84px; }
+.night h1 { font-size: 124px; line-height: 0.96; letter-spacing: -0.045em; }
+.night p { margin-top: 28px; max-width: 34ch; font-size: 24px; line-height: 1.4; }
+.go { display: flex; align-items: center; gap: 22px; margin-top: 34px; font-size: 16px; }
+.door { height: 625px; border-radius: 5px; background: url(../../site/media/learn/bed.jpg) 63% 50% / cover; }
+.morning { height: 640px; display: grid; grid-template-columns: 1fr 1.5fr; gap: 120px; padding: 110px 56px 0; }
+.morning h2 { font-size: 60px; }
+dl { display: grid; gap: 34px; align-content: start; }
+dt { font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; }
+dd { margin-top: 8px; max-width: 52ch; }
+</style>
+<body>
+<header><div class="logo"><svg viewBox="5 0 10 39" fill="currentColor" aria-hidden="true"><path d="M5 0h10v25H5z"/><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7"/></svg><span>Speak with Dreams</span></div><span class="btn btn-quiet">Open the app</span></header>
+<section class="night">
+  <div>
+    <h1>It’s leaving already.</h1>
+    <p class="soft">By lunch you’ll have one picture left: a lamp, a horse, a house that wasn’t quite yours. Say it now and keep the rest.</p>
+    <div class="go"><span class="btn">Start your dream journal</span><span class="soft">In your browser today. iPhone soon.</span></div>
+  </div>
+  <div class="door" role="img" aria-label="Someone half asleep, holding a phone to their lips in a strip of morning light"></div>
+</section>
+<section class="morning day">
+  <h2>Before you say a word</h2>
+  <dl>
+    <div><dt>Who can see my dreams?</dt><dd class="soft">Only you. Every dream starts private. You can share one with your circle or with everyone, one dream at a time.</dd></div>
+    <div><dt>Do I have to type?</dt><dd class="soft">No. Press the microphone and tell it like a voice note. The words appear as you say them. Long pauses are fine.</dd></div>
+    <div><dt>Which language?</dt><dd class="soft">English, German or Polish. Mumbling is fine.</dd></div>
+    <div><span class="btn">Tell last night’s dream</span></div>
+  </dl>
+</section>
+</body>
+</html>

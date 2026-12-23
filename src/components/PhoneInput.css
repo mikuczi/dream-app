@@ -23,7 +23,7 @@
 
 .phone-flag { font-size: 18px; line-height: 1; }
 .phone-dial { font-family: var(--font-ui); font-size: 14px; color: var(--text-primary); }
-.phone-chevron { font-size: 10px; color: var(--text-tertiary); margin-left: 2px; }
+.phone-chevron { font-size: 12px; color: var(--text-tertiary); margin-left: 2px; }
 
 .phone-number-input {
   flex: 1;

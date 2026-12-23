@@ -1,0 +1,302 @@
+import { useCallback, useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Ban, Clock, Eye, EyeOff, Globe, Heart, MessageCircle, MessagesSquare, RefreshCw, Trash, UsersRound } from 'lucide-react'
+import { ApiError, apiGet, apiPost, errorText } from '../lib/api'
+import type { Audience, Me, WallPost } from '../lib/types'
+import { ago, fullDate, plural } from '../lib/format'
+import { Avatar, Empty, Segmented, Skeleton } from '../components/ui'
+import { useConfirm, useToast } from '../components/feedback'
+
+type Status = 'live' | 'hidden' | 'all'
+type AudienceFilter = 'all' | Audience
+interface WallPage { posts: WallPost[]; nextBefore: string | null }
+
+const REASONS = ['Names a real person', 'Harassment or hate', 'Sexual content', 'Spam', 'Shared by mistake']
+const PAGE = 24
+
+export function Wall({ me }: { me: Me }) {
+  const toast = useToast()
+  const ask = useConfirm()
+  const [status, setStatus] = useState<Status>('live')
+  const [audience, setAudience] = useState<AudienceFilter>('all')
+  const [posts, setPosts] = useState<WallPost[] | null>(null)
+  const [next, setNext] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<ApiError | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [nonce, setNonce] = useState(0)
+
+  const pathFor = useCallback((before?: string) => {
+    const params = new URLSearchParams({ status, limit: String(PAGE) })
+    if (audience !== 'all') params.set('visibility', audience)
+    if (before) params.set('before', before)
+    return `/wall?${params}`
+  }, [status, audience])
+
+  useEffect(() => {
+    const ctrl = new AbortController()
+    setLoading(true)
+    apiGet<WallPage>(pathFor(), ctrl.signal).then(
+      page => {
+        if (ctrl.signal.aborted) return
+        setPosts(page.posts)
+        setNext(page.nextBefore)
+        setError(null)
+        setLoading(false)
+      },
+      err => {
+        if (ctrl.signal.aborted) return
+        setError(err instanceof ApiError ? err : new ApiError(0, 'network'))
+        setLoading(false)
+      },
+    )
+    return () => ctrl.abort()
+  }, [pathFor, nonce])
+
+  async function loadMore() {
+    if (!next) return
+    setLoadingMore(true)
+    try {
+      const page = await apiGet<WallPage>(pathFor(next))
+      setPosts(list => [...(list ?? []), ...page.posts.filter(p => !(list ?? []).some(x => x.id === p.id))])
+      setNext(page.nextBefore)
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  /** Puts a changed post in place, or takes it out when it no longer fits the view. */
+  function place(post: WallPost) {
+    const fits = status === 'all' || (status === 'live' ? !post.hidden : post.hidden)
+    setPosts(list => list && (fits ? list.map(p => (p.id === post.id ? post : p)) : list.filter(p => p.id !== post.id)))
+  }
+
+  async function hide(post: WallPost) {
+    const r = await ask({
+      title: 'Hide this post from the wall?',
+      body: `“${post.title ?? 'Untitled dream'}” comes off the wall and stories for everyone. ${post.authorName ?? 'The author'} keeps the dream, and you can put it back.`,
+      confirmLabel: 'Hide post',
+      tone: 'danger',
+      icon: <EyeOff />,
+      reason: { label: 'Reason, for the activity log', placeholder: 'Why is it coming down?', suggestions: REASONS },
+    })
+    if (!r) return
+    setBusy(post.id)
+    try {
+      const res = await apiPost<{ post: WallPost | null }>(`/wall/${encodeURIComponent(post.id)}/hide`, { reason: r.reason || null })
+      if (res.post) place(res.post)
+      toast('Hidden from the wall', { action: { label: 'Undo', run: () => void restore(post, true) } })
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function restore(post: WallPost, undo = false) {
+    setBusy(post.id)
+    try {
+      const res = await apiPost<{ post: WallPost | null }>(`/wall/${encodeURIComponent(post.id)}/restore`, {})
+      if (undo) setNonce(n => n + 1)
+      else if (res.post) place(res.post)
+      toast(undo ? 'Put back' : 'Back on the wall')
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function remove(post: WallPost) {
+    const ok = await ask({
+      title: 'Remove this post for good?',
+      body: (
+        <>
+          <p>“{post.title ?? 'Untitled dream'}” is deleted from the wall with its {plural(post.commentCount, 'comment')} and {plural(post.likeCount, 'like')}.</p>
+          <p>The dream stays in {post.authorName ?? 'its author'}'s journal, set back to private.</p>
+        </>
+      ),
+      confirmLabel: 'Remove post',
+      tone: 'danger',
+      icon: <Trash />,
+    })
+    if (!ok) return
+    setBusy(post.id)
+    try {
+      await apiPost(`/wall/${encodeURIComponent(post.id)}/remove`, { confirm: true })
+      setPosts(list => list && list.filter(p => p.id !== post.id))
+      toast('Removed from the wall')
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const empty = {
+    live: ['The wall is quiet', 'Dreams people share to the wall show up here.'],
+    hidden: ['Nothing hidden', 'Posts you hide wait here, in case you want to put them back.'],
+    all: ['Nothing shared yet', 'Dreams people share to the wall show up here.'],
+  }[status]
+
+  return (
+    <>
+      <header className="page-head">
+        <div className="page-head__text">
+          <div className="label">Wall</div>
+          <h1 className="h1">Moderation</h1>
+          <p>
+            Dreams people chose to share. Hiding takes a post off the wall and stories and can be undone. Removing deletes it,
+            and the dream goes back to private in its author's journal.
+          </p>
+        </div>
+        <button type="button" className="btn" onClick={() => setNonce(n => n + 1)} disabled={loading}>
+          <RefreshCw className={loading && posts ? 'spin' : undefined} />Refresh
+        </button>
+      </header>
+
+      <div className="toolbar">
+        <Segmented<Status>
+          label="Show"
+          value={status}
+          onChange={setStatus}
+          options={[{ value: 'live', label: 'On the wall' }, { value: 'hidden', label: 'Hidden' }, { value: 'all', label: 'All' }]}
+        />
+        <div className="toolbar__end">
+          <Segmented<AudienceFilter>
+            label="Audience"
+            value={audience}
+            onChange={setAudience}
+            options={[{ value: 'all', label: 'Everyone' }, { value: 'public', label: 'Public' }, { value: 'circle', label: 'Circles' }]}
+          />
+        </div>
+      </div>
+
+      {error && (
+        <div className="notice notice--danger" style={{ marginBottom: 16 }}>
+          <Ban /><span style={{ flex: 1 }}>{errorText(error)}</span>
+          <button type="button" className="btn btn--sm" onClick={() => setNonce(n => n + 1)}>Try again</button>
+        </div>
+      )}
+
+      {!posts && loading && (
+        <div className="wall" aria-busy="true">
+          {[150, 210, 180, 240].map((h, i) => (
+            <div key={i} className="post glass" style={{ minHeight: h }}>
+              <div className="post__head"><Skeleton w={30} h={30} r={15} /><Skeleton w={120} h={12} /></div>
+              <Skeleton w="70%" h={20} />
+              <Skeleton h={12} /><Skeleton w="85%" h={12} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {posts && posts.length === 0 && !loading && (
+        <div className="glass"><Empty icon={<MessagesSquare />} title={empty[0]}>{empty[1]}</Empty></div>
+      )}
+
+      {posts && posts.length > 0 && (
+        <div className="wall" style={{ opacity: loading ? 0.55 : 1, transition: 'opacity 0.2s ease' }}>
+          <AnimatePresence initial={false}>
+            {posts.map((post, i) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                index={i}
+                busy={busy === post.id}
+                canOpenPeople={me.role === 'admin'}
+                onHide={() => hide(post)}
+                onRestore={() => restore(post)}
+                onRemove={() => remove(post)}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
+
+      {next && (
+        <div className="table__more">
+          <button type="button" className="btn" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Show older posts'}</button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function PostCard({ post, index, busy, canOpenPeople, onHide, onRestore, onRemove }: {
+  post: WallPost
+  index: number
+  busy: boolean
+  canOpenPeople: boolean
+  onHide: () => void
+  onRestore: () => void
+  onRemove: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const long = post.text.length > 320
+  const author = post.authorName ?? 'Someone'
+  return (
+    <motion.article
+      className={`post glass${post.hidden ? ' post--hidden' : ''}`}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.22 } }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: Math.min(index % PAGE, 10) * 0.045 }}
+    >
+      <div className="post__head">
+        <Avatar id={post.authorId ?? post.id} name={author} photo={post.authorPhoto} size={30} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="ellipsis" style={{ fontWeight: 500, fontSize: 13.5 }}>
+            {canOpenPeople && post.authorId
+              ? <a className="event__link" href={`#/people/${encodeURIComponent(post.authorId)}`}>{author}</a>
+              : author}
+          </div>
+          <div className="faint" style={{ fontSize: 12 }} title={fullDate(post.createdAt)}>{ago(post.createdAt)}</div>
+        </div>
+        <span className={`badge badge--${post.visibility}`}>
+          {post.visibility === 'public' ? <Globe /> : <UsersRound />}{post.visibility === 'public' ? 'Public' : 'Circle'}
+        </span>
+        {post.hidden && <span className="badge badge--hidden"><EyeOff />Hidden</span>}
+      </div>
+
+      {post.title && <h3 className="post__title">{post.title}</h3>}
+      {post.text && <p className={`post__text${long && !open ? ' post__text--clamped' : ''}`}>{post.text}</p>}
+      {long && (
+        <button type="button" className="btn btn--ghost btn--sm" style={{ alignSelf: 'flex-start', marginTop: -6 }} onClick={() => setOpen(o => !o)}>
+          {open ? 'Show less' : 'Read all'}
+        </button>
+      )}
+
+      {(post.mood || post.tags.length > 0 || post.inStory) && (
+        <div className="post__meta">
+          {post.mood && <span style={{ textTransform: 'capitalize' }}>{post.mood}</span>}
+          {post.inStory && <span><Clock />In stories</span>}
+          {post.tags.slice(0, 5).map(t => <span key={t} className="tag">#{t}</span>)}
+        </div>
+      )}
+
+      {post.hidden && post.moderation && (
+        <div className="post__mod">
+          Hidden {ago(post.moderation.hiddenAt)}{post.moderation.hiddenBy ? ` by ${post.moderation.hiddenBy}` : ''}
+          {post.moderation.reason ? <>: <b>{post.moderation.reason}</b></> : null}
+        </div>
+      )}
+
+      <div className="post__foot">
+        <div className="post__meta">
+          <span title="Likes"><Heart />{post.likeCount}</span>
+          <span title="Comments"><MessageCircle />{post.commentCount}</span>
+        </div>
+        <div className="actions">
+          {post.hidden
+            ? <button type="button" className="btn btn--sm" disabled={busy} onClick={onRestore}><Eye />Put back</button>
+            : <button type="button" className="btn btn--sm" disabled={busy} onClick={onHide}><EyeOff />Hide</button>}
+          <button type="button" className="btn btn--sm" disabled={busy} onClick={onRemove}><Trash />Remove</button>
+        </div>
+      </div>
+    </motion.article>
+  )
+}

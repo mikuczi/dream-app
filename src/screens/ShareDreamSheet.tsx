@@ -83,7 +83,7 @@ export function ShareDreamSheet({ dream, onClose, onShareToStory, onAddFriends }
           onClick={handleShare}
           disabled={shared}
         >
-          {shared ? 'Shared ✓' : 'Share'}
+          {shared ? 'Shared' : 'Share'}
         </button>
       </div>
     </div>

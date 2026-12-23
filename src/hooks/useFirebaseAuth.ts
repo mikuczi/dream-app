@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react'
+import { Capacitor } from '@capacitor/core'
 import {
   auth, CONFIGURED,
   GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, fbSignOut,
   onAuthStateChanged, type FBUser,
 } from '../lib/firebase'
+import { signInNative, type NativeProvider } from '../lib/nativeSignIn'
+
+const NATIVE = Capacitor.isNativePlatform()
 
 export type AuthStatus = 'loading' | 'signed-in' | 'signed-out'
 
@@ -11,25 +15,50 @@ export interface FirebaseAuthState {
   fbUser:   FBUser | null
   status:   AuthStatus
   signIn:   () => Promise<void>
+  /** iPhone app only */
+  signInWithApple: () => Promise<void>
   signOut:  () => Promise<void>
   configured: boolean
+  authError: string | null
 }
 
-// True when running as an installed PWA (standalone display mode) or on
-// a touch-only mobile device. In these contexts popups are blocked or
-// unreliable — redirect is the only option.
+function describeAuthError(code: string): string {
+  if (code === 'auth/unauthorized-domain') return 'This domain is not authorised for sign-in yet.'
+  if (code === 'auth/network-request-failed') return 'No connection. Check your internet and try again.'
+  if (code === 'offline') return 'No connection. Check your internet and try again.'
+  if (code === 'auth/operation-not-allowed') return 'This way of signing in isn’t switched on yet. Try the other one.'
+  if (code === 'timeout') return 'Sign-in took too long. Please try again.'
+  return `Sign-in failed (${code || 'unknown error'}). Please try again.`
+}
+
+// Never leave the button on "Signing in…" forever if the popup result never arrives.
+const POPUP_TIMEOUT_MS = 120_000
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject({ code: 'timeout' }), ms)
+    p.then(v => { clearTimeout(t); resolve(v) }, e => { clearTimeout(t); reject(e) })
+  })
+}
+
+// Only force redirect when running as an installed PWA (standalone display mode)
+// where window.open / popups are blocked by the OS.
+//
+// On regular mobile browsers (iOS Safari, Chrome Android) we prefer popup:
+// it opens a new tab, avoids Safari ITP wiping IndexedDB state on full-page
+// navigation, and returns auth result via postMessage instead of a redirect
+// round-trip that ITP can silently break.
 function shouldUseRedirect(): boolean {
   if (typeof window === 'undefined') return false
-  const standalone =
+  return (
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as any).standalone === true
-  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-  return standalone || mobile
+  )
 }
 
 export function useFirebaseAuth(): FirebaseAuthState {
   const [fbUser, setFbUser] = useState<FBUser | null>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
+  const [authError, setAuthError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!auth || !CONFIGURED) {
@@ -47,14 +76,17 @@ export function useFirebaseAuth(): FirebaseAuthState {
     //
     // Fix: after getRedirectResult resolves, always apply auth.currentUser so
     // we never get stuck regardless of which callback won the race.
-    let redirectResolved = false
+    let redirectResolved = NATIVE // the iPhone app never redirects
 
     function applyUser(user: FBUser | null) {
-      setFbUser(user)
-      setStatus(user ? 'signed-in' : 'signed-out')
+      // Anonymous accounts only back dream readings for people without an account;
+      // for the rest of the app they count as signed out.
+      const real = user && !user.isAnonymous ? user : null
+      setFbUser(real)
+      setStatus(real ? 'signed-in' : 'signed-out')
     }
 
-    getRedirectResult(auth)
+    if (!NATIVE) getRedirectResult(auth)
       .then(result => {
         redirectResolved = true
         // If there was no redirect result, onAuthStateChanged(null) was already
@@ -64,6 +96,7 @@ export function useFirebaseAuth(): FirebaseAuthState {
       .catch(err => {
         console.error('[auth] getRedirectResult error:', err)
         redirectResolved = true
+        if (err?.code) setAuthError(describeAuthError(err.code))
         applyUser(auth!.currentUser)
       })
 
@@ -74,8 +107,26 @@ export function useFirebaseAuth(): FirebaseAuthState {
     return unsub
   }, [])
 
-  async function signIn() {
+  async function native(provider: NativeProvider) {
     if (!auth) return
+    setAuthError(null)
+    try {
+      const user = await signInNative(provider)
+      // An anonymous account that becomes a real one keeps its id, so Firebase doesn't announce it.
+      setFbUser(user)
+      setStatus('signed-in')
+    } catch (err: any) {
+      const code = err?.code ?? ''
+      if (code === 'cancelled' || code === 'busy') return
+      console.error('[auth] native sign-in failed:', code, err)
+      setAuthError(describeAuthError(code))
+    }
+  }
+
+  async function signIn() {
+    if (NATIVE) return native('google')
+    if (!auth) return
+    setAuthError(null)
     const provider = new GoogleAuthProvider()
     provider.setCustomParameters({ prompt: 'select_account' })
 
@@ -90,15 +141,24 @@ export function useFirebaseAuth(): FirebaseAuthState {
     // COOP:same-origin no longer causes 40s polling hangs.
     // Fallback to redirect if the popup is blocked or hits any unexpected error.
     try {
-      await signInWithPopup(auth, provider)
+      await withTimeout(signInWithPopup(auth, provider), POPUP_TIMEOUT_MS)
     } catch (err: any) {
       const code = err?.code ?? ''
+      console.warn('[auth] popup sign-in error:', code, err)
+      if (code === 'timeout' || code === 'auth/unauthorized-domain' || code === 'auth/network-request-failed') {
+        setAuthError(describeAuthError(code))
+        return
+      }
       // User deliberately closed the popup — let them retry, don't redirect.
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return
       }
       console.warn('[auth] popup failed, falling back to redirect:', code)
-      await signInWithRedirect(auth, provider)
+      try {
+        await signInWithRedirect(auth, provider)
+      } catch (e: any) {
+        setAuthError(describeAuthError(e?.code ?? code))
+      }
     }
   }
 
@@ -107,5 +167,5 @@ export function useFirebaseAuth(): FirebaseAuthState {
     await fbSignOut(auth)
   }
 
-  return { fbUser, status, signIn, signOut, configured: CONFIGURED }
+  return { fbUser, status, signIn, signInWithApple: () => native('apple'), signOut, configured: CONFIGURED, authError }
 }

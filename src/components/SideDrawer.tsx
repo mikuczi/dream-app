@@ -127,7 +127,7 @@ const I_circle = (
 const NAV_SECTIONS: NavSection[] = [
   {
     items: [
-      { id: 'journal',  label: 'Journal',        icon: I.journal  },
+      { id: 'me',  label: 'Journal',        icon: I.journal  },
       { id: 'social',   label: 'Community',       icon: I.social   },
       { id: 'circle',   label: 'Dream Circle',    icon: I_circle   },
     ],

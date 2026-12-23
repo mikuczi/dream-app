@@ -1,185 +1,83 @@
 .recording-screen {
   position: absolute;
   inset: 0;
-  background: var(--bg);
   display: flex;
   flex-direction: column;
+  background: var(--bg);
   overflow: hidden;
 }
-
-/* Cancel button — top left overlay */
-.recording-cancel {
-  position: absolute;
-  top: 52px;
-  left: 20px;
-  z-index: 2;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  color: var(--text-secondary);
-  border-radius: 50%;
-  transition: color 0.15s, background 0.15s;
-  -webkit-tap-highlight-color: transparent;
-}
-.recording-cancel:active { opacity: 0.6; }
-
-/* Center content — overlaid on halo */
-.recording-center {
+.recording-rings {
   position: absolute;
   inset: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 80px 32px 120px;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  /* Dark radial fade so text is always readable over the animation */
-  background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(8,8,8,0.75) 0%, rgba(8,8,8,0.3) 70%, transparent 100%);
+  /* quieter behind the words */
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, rgba(0, 0, 0, 0.16) 66%);
+  mask-image: linear-gradient(to bottom, #000 50%, rgba(0, 0, 0, 0.16) 66%);
 }
 
-/* Status dots */
-.recording-status {
+.recording-top {
+  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-top: 24px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: var(--top) 14px 0;
 }
-
-.recording-dots {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
-
-.recording-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--text-secondary);
-  animation: pulseDot 1.4s ease-in-out infinite;
-}
-.recording-dot:nth-child(1) { animation-delay: 0s; }
-.recording-dot:nth-child(2) { animation-delay: 0.18s; }
-.recording-dot:nth-child(3) { animation-delay: 0.36s; }
-
-.recording-status-text {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--text-tertiary);
-  text-transform: lowercase;
-}
-
-/* Placeholder */
-.recording-placeholder-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.recording-placeholder {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 30px;
-  color: rgba(240, 240, 240, 0.95);
-  text-align: center;
-  line-height: 1.4;
-  text-shadow: 0 2px 20px rgba(0,0,0,0.95), 0 0 40px rgba(0,0,0,0.7);
-}
-
-.recording-cta-hint {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  letter-spacing: 0.08em;
-  text-align: center;
-}
-
-/* Live transcript */
-.recording-transcript-text {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 20px;
-  line-height: 1.55;
-  color: rgba(255, 255, 255, 0.92);
-  text-align: center;
-  word-break: break-word;
-  overflow-y: auto;
-  max-height: 50vh;
-  text-shadow: 0 1px 16px rgba(0,0,0,0.9), 0 0 32px rgba(0,0,0,0.6);
-}
-
-.recording-interim {
-  color: rgba(255, 255, 255, 0.55);
-  animation: interimFade 0.3s ease-in forwards;
-}
-
-@keyframes interimFade {
-  from { color: rgba(255,255,255,0.3); }
-  to   { color: rgba(255,255,255,0.55); }
-}
-
-/* Each word fades in as it's finalized */
-.recording-transcript-text span.word {
-  animation: wordReveal 0.25s ease-out both;
-}
-@keyframes wordReveal {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.recording-unsupported {
+.recording-languages { display: flex; gap: 2px; }
+.recording-languages button {
+  min-height: 40px;
+  padding: 0 10px;
   font-size: 14px;
   color: var(--text-secondary);
-  text-align: center;
-  line-height: 1.6;
-  padding: 24px;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
 }
+.recording-languages .is-on { color: var(--text-primary); font-weight: 600; }
 
-/* Bottom controls */
-.recording-bottom {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  padding: 16px 24px max(56px, env(safe-area-inset-bottom, 56px));
+/* The words sit under the rings and grow upwards, older lines fading out */
+.recording-words {
+  position: relative;
+  margin-top: auto;
+  height: 38%;
+  padding: 36px 28px 4px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 34%);
+  mask-image: linear-gradient(to bottom, transparent, #000 34%);
+  scrollbar-width: none;
+}
+.recording-words::-webkit-scrollbar { display: none; }
+.recording-said, .recording-hint { margin-top: auto; }
+.recording-said {
+  font-size: 24px;
+  line-height: 1.36;
+  letter-spacing: -0.012em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.recording-partial { color: var(--text-secondary); }
+.recording-hint { animation: rise-in 0.7s var(--ease-out) both; }
+.recording-heading {
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+  font-weight: 500;
+}
+.recording-sub { margin-top: 8px; font-size: 16px; color: var(--text-secondary); }
+
+.recording-bottom {
+  position: relative;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   gap: 10px;
-  background: linear-gradient(to top, var(--bg) 60%, transparent);
+  padding: 18px 20px calc(env(safe-area-inset-bottom, 0px) + 18px);
 }
-
-.recording-word-count {
-  text-align: center;
-  font-size: 11px;
-  color: var(--text-tertiary);
-  letter-spacing: 0.06em;
-  font-family: var(--font-ui);
-  min-height: 16px;
+.recording-time, .recording-note {
+  padding: 0 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
-
-.recording-done-btn {
-  width: 100%;
-  height: 52px;
-  background: var(--text-primary);
-  color: var(--bg);
-  font-family: var(--font-ui);
-  font-size: 15px;
-  font-weight: 600;
-  border-radius: var(--radius-md);
-  letter-spacing: 0.02em;
-  transition: opacity 0.15s, transform 0.12s;
-  -webkit-tap-highlight-color: transparent;
-}
-.recording-done-btn:disabled { opacity: 0.2; cursor: default; }
-.recording-done-btn:not(:disabled):active { transform: scale(0.98); opacity: 0.85; }

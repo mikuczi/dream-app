@@ -1,131 +1,90 @@
 import { useState } from 'react'
 import './PaywallScreen.css'
+import { DoorMark } from '../components/DoorMark'
+import { FOUNDING_PLACES, FREE_PATTERN_DAYS, FREE_READINGS, PAYMENTS_OPEN, PRICE } from '../lib/plan'
 
 interface PaywallScreenProps {
   onClose: () => void
-  onSubscribe?: (tier: 'premium' | 'ai') => void
   userId?: string
 }
 
-const PREMIUM_FEATURES = [
-  { icon: '✦',  text: 'Dream Constellation map' },
-  { icon: '🔮', text: 'Recurring pattern insights' },
-  { icon: '📊', text: 'Dream statistics & export' },
+type Period = 'year' | 'month'
+
+const PERIODS: { id: Period; name: string; price: string; note: string }[] = [
+  { id: 'year', name: 'A year', price: PRICE.year, note: `About ${PRICE.yearPerMonth} a month` },
+  { id: 'month', name: 'A month', price: PRICE.month, note: 'Stop any time' },
 ]
 
-const AI_FEATURES = [
-  { icon: '🤖', text: 'AI dream analysis' },
-  { icon: '💬', text: 'Ask Your Dreams (AI chat)' },
-  { icon: '◉',  text: 'Private Dream Circle' },
+const COMPARE = [
+  { what: 'Dreams', free: 'No limit', paid: 'No limit' },
+  { what: 'AI readings', free: `${FREE_READINGS}, then 1 a month`, paid: 'For every dream' },
+  { what: 'Patterns', free: `Last ${FREE_PATTERN_DAYS} days`, paid: 'All your dreams' },
 ]
 
-export function PaywallScreen({ onClose, onSubscribe, userId }: PaywallScreenProps) {
-  const [selected,  setSelected]  = useState<'premium' | 'ai'>('ai')
+export function PaywallScreen({ onClose, userId }: PaywallScreenProps) {
+  const [period, setPeriod] = useState<Period>('year')
   const [checkingOut, setCheckingOut] = useState(false)
+  const [error, setError] = useState('')
 
   async function handleCheckout() {
-    const backendUrl = import.meta.env.VITE_BACKEND_URL
-    if (!backendUrl || !userId) {
-      onSubscribe?.(selected)
-      onClose()
-      return
-    }
+    if (!PAYMENTS_OPEN) return onClose()
+    if (!userId) return setError('Sign in first, so the plan stays with your account.')
+    setError('')
     setCheckingOut(true)
     try {
-      const res = await fetch(`${backendUrl}/create-checkout-session`, {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/create-checkout-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tier: selected, userId }),
+        body: JSON.stringify({ period, userId }),
       })
-      const data = await res.json()
-      if (data.url) {
-        window.location.href = data.url
-      } else {
-        onSubscribe?.(selected)
-        onClose()
-      }
-    } catch {
-      onSubscribe?.(selected)
-      onClose()
-    } finally {
+      const { url } = await res.json()
+      if (!url) throw new Error(`checkout answered ${res.status}`)
+      window.location.href = url
+    } catch (err) {
+      console.error('[paywall] checkout failed:', err)
+      setError('The payment page didn’t open. Nothing was charged. Try again in a moment.')
       setCheckingOut(false)
     }
   }
 
   return (
     <div className="paywall-overlay" onClick={onClose}>
-      <div className="paywall-sheet" onClick={e => e.stopPropagation()}>
+      <div className="paywall-sheet" role="dialog" aria-modal="true" aria-labelledby="paywall-title" onClick={e => e.stopPropagation()}>
         <div className="paywall-handle" />
 
         <div className="paywall-header">
-          <span className="paywall-star">✦</span>
-          <h2 className="paywall-title">Unlock reverie</h2>
-          <p className="paywall-sub">Everything you need to understand your dreams.</p>
+          <span className="paywall-star"><DoorMark size={56} /></span>
+          <h2 className="paywall-title" id="paywall-title">Open more doors</h2>
+          <p className="paywall-sub">Telling and keeping your dreams stays free.</p>
         </div>
 
-        {/* Tier selector */}
         <div className="paywall-tiers">
-          <button
-            className={`paywall-tier ${selected === 'premium' ? 'selected' : ''}`}
-            onClick={() => setSelected('premium')}
-          >
-            <div className="paywall-tier-top">
-              <span className="paywall-tier-name">Premium</span>
-              <span className="paywall-tier-price">$4.99<span className="paywall-tier-per">/mo</span></span>
-            </div>
-            <p className="paywall-tier-desc">Patterns, insights & constellation map</p>
-          </button>
-
-          <button
-            className={`paywall-tier paywall-tier-ai ${selected === 'ai' ? 'selected' : ''}`}
-            onClick={() => setSelected('ai')}
-          >
-            <div className="paywall-tier-badge">Best value</div>
-            <div className="paywall-tier-top">
-              <span className="paywall-tier-name">Premium + AI</span>
-              <span className="paywall-tier-price">$9.99<span className="paywall-tier-per">/mo</span></span>
-            </div>
-            <p className="paywall-tier-desc">Everything + AI analysis & chat</p>
-          </button>
+          {PERIODS.map(p => (
+            <button key={p.id} className={`paywall-tier ${period === p.id ? 'selected' : ''}`} aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>
+              <span className="paywall-tier-name">{p.name}</span>
+              <span className="paywall-tier-price">{p.price}</span>
+              <span className="paywall-tier-desc">{p.note}</span>
+            </button>
+          ))}
         </div>
 
-        {/* Feature list */}
-        <div className="paywall-features">
-          <div className="paywall-feature-group">
-            <p className="paywall-feature-group-label">Premium</p>
-            {PREMIUM_FEATURES.map(f => (
-              <div key={f.text} className="paywall-feature-row">
-                <span className="paywall-feature-check">✓</span>
-                <span className="paywall-feature-icon">{f.icon}</span>
-                <span className="paywall-feature-text">{f.text}</span>
-              </div>
-            ))}
-          </div>
+        {/* Nothing counts the founding places yet, so they are only announced, not sold */}
+        {!PAYMENTS_OPEN && <p className="paywall-founding">The first {FOUNDING_PLACES} people will pay {PRICE.founding} for their first year.</p>}
 
-          <div className={`paywall-feature-group ${selected !== 'ai' ? 'paywall-feature-group-dim' : ''}`}>
-            <p className="paywall-feature-group-label">AI Add-on</p>
-            {AI_FEATURES.map(f => (
-              <div key={f.text} className="paywall-feature-row">
-                <span className="paywall-feature-check">{selected === 'ai' ? '✓' : '·'}</span>
-                <span className="paywall-feature-icon">{f.icon}</span>
-                <span className="paywall-feature-text">{f.text}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <table className="paywall-compare">
+          <thead><tr><td /><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>
+          <tbody>{COMPARE.map(r => <tr key={r.what}><th scope="row">{r.what}</th><td>{r.free}</td><td>{r.paid}</td></tr>)}</tbody>
+        </table>
 
         <div className="paywall-cta">
-          <button
-            className="paywall-subscribe-btn"
-            onClick={handleCheckout}
-            disabled={checkingOut}
-          >
-            {checkingOut ? 'Redirecting…' : 'Start free 7-day trial →'}
+          {error && <p className="paywall-error" role="alert">{error}</p>}
+          <button className="paywall-subscribe-btn" onClick={handleCheckout} disabled={checkingOut}>
+            {checkingOut ? 'Opening the payment page…' : PAYMENTS_OPEN ? 'Continue' : 'OK'}
           </button>
           <p className="paywall-legal">
-            {selected === 'premium' ? '$4.99' : '$9.99'}/month after trial · Cancel anytime
+            {PAYMENTS_OPEN ? `${period === 'year' ? `${PRICE.year} a year` : `${PRICE.month} a month`}. Stop any time.` : 'Payments aren’t open yet, so nothing is charged.'}
           </p>
-          <button className="paywall-dismiss" onClick={onClose}>Maybe later</button>
+          {PAYMENTS_OPEN && <button className="paywall-dismiss" onClick={onClose}>Maybe later</button>}
         </div>
       </div>
     </div>

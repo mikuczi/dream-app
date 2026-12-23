@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react'
 import './DreamConstellationScreen.css'
 import type { Dream } from '../types/dream'
 import { buildConstellation, generateBgStars, type DreamNode } from '../utils/dreamConstellation'
+import { MoodMark } from '../components/MoodMark'
 
 interface DreamConstellationScreenProps {
   dreams: Dream[]
@@ -16,11 +17,7 @@ const MOOD_COLOR: Record<string, string> = {
   joyful:   '#f4c97b',
   anxious:  '#e09060',
   scary:    '#e05a6b',
-  strange:  '#9B8CFF',
-}
-
-const MOOD_EMOJI: Record<string, string> = {
-  peaceful: '🌙', joyful: '✨', anxious: '🌀', scary: '◈', strange: '🔮',
+  strange:  '#f1e3cc',
 }
 
 const BG_STARS = generateBgStars(70)
@@ -126,13 +123,13 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
                 onClick={() => setMoodFilter(active ? null : m)}
                 title={m}
               >
-                {MOOD_EMOJI[m]}
+                <MoodMark mood={m} size={20} />
               </button>
             )
           })}
           {moodFilter && (
             <button className="cs-mood-clear" onClick={() => setMoodFilter(null)}>
-              Clear ✕
+              Clear
             </button>
           )}
         </div>
@@ -214,7 +211,7 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
                 <line
                   key={e.id}
                   x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                  stroke="rgba(200,190,255,1)"
+                  stroke="#f1e3cc"
                   strokeWidth={isHighlit ? thickness * 2 : thickness}
                   strokeOpacity={isHighlit ? Math.min(opacity * 2.5, 0.8) : opacity}
                   strokeDasharray={isDashed ? '4 6' : undefined}
@@ -224,7 +221,7 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
 
             {/* ── Nodes ─────────────────────────────────── */}
             {nodes.map(n => {
-              const color    = MOOD_COLOR[n.mood] ?? '#9B8CFF'
+              const color    = MOOD_COLOR[n.mood ?? 'strange']
               const isSelected = selectedNode?.id === n.id
               const isRelated  = selectedNode
                 ? edges.some(e => (e.fromId === selectedNode.id && e.toId === n.id) || (e.toId === selectedNode.id && e.fromId === n.id))
@@ -253,7 +250,7 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
                     fill={`${color}28`}
                     stroke={color}
                     strokeWidth={isSelected ? 2 : 1.2}
-                    filter={`url(#glow-${n.mood})`}
+                    filter={`url(#glow-${n.mood ?? 'strange'})`}
                   />
 
                   {/* Lucid badge */}
@@ -318,14 +315,14 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
             <div className="cs-sheet-handle"/>
             <div className="cs-sheet-top">
               <span className="cs-sheet-mood-icon">
-                {MOOD_EMOJI[selectedNode.mood] ?? '💭'}
+                <MoodMark mood={selectedNode.mood} size={26} />
               </span>
               <div className="cs-sheet-meta">
                 <p className="cs-sheet-title">{selectedNode.title}</p>
                 <p className="cs-sheet-date">{formatDate(selectedNode.createdAt)}</p>
               </div>
               {selectedNode.connectionCount > 0 && (
-                <div className="cs-sheet-conn" style={{ borderColor: `${MOOD_COLOR[selectedNode.mood]}44` }}>
+                <div className="cs-sheet-conn" style={{ borderColor: `${MOOD_COLOR[selectedNode.mood ?? 'strange']}44` }}>
                   <span className="cs-sheet-conn-val">{selectedNode.connectionCount}</span>
                   <span className="cs-sheet-conn-label">links</span>
                 </div>

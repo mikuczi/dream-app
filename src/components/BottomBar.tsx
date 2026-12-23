@@ -1,69 +1,101 @@
-import './BottomBar.css'
+import { useEffect, useRef, useState } from 'react'
+import { haptic } from '../lib/haptics'
 
-export type ActiveView = 'journal' | 'gallery' | 'symbols' | 'characters' | 'places'
-  | 'collections' | 'dashboard' | 'digest' | 'drafts' | 'bookmarks'
-  | 'insights' | 'ask' | 'library' | 'social' | 'me' | 'circle' | 'constellation'
+export type ActiveView =
+  | 'patterns' | 'gallery' | 'symbols' | 'characters' | 'places' | 'collections'
+  | 'dashboard' | 'digest' | 'drafts' | 'bookmarks' | 'insights' | 'ask' | 'library'
+  | 'social' | 'me' | 'circle' | 'constellation'
 
-interface BottomBarProps {
-  onMenu: () => void
-  onAdd: () => void
-  onSocial: () => void
-  onHome: () => void
-  onProfile: () => void
-  homeActive?: boolean
-  socialActive?: boolean
-  profileActive?: boolean
+export type RootTab = 'patterns' | 'social' | 'me'
+
+const TABS: { id: RootTab; label: string; icon: JSX.Element }[] = [
+  {
+    id: 'social', label: 'Home',
+    icon: (
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.2Z" />
+        <path d="M9.5 20.5V15a2.5 2.5 0 0 1 5 0v5.5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'patterns', label: 'Patterns',
+    icon: (
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+        <path d="M10 3c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6Z" />
+        <path d="M17.5 13.5c.3 1.9 1.2 2.8 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.2 2.7-1.1 3-3Z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'me', label: 'You',
+    icon: (
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="10" r="3.1" />
+        <path d="M6.3 18.6c1.3-2.2 3.3-3.4 5.7-3.4s4.4 1.2 5.7 3.4" />
+      </svg>
+    ),
+  },
+]
+
+/** Which tab a screen belongs to */
+export function tabOf(view: ActiveView): RootTab {
+  if (view === 'social' || view === 'circle') return 'social'
+  if (view === 'me') return 'me'
+  return 'patterns'
 }
 
-export function BottomBar({ onMenu, onAdd, onSocial, onHome, onProfile, homeActive, socialActive, profileActive }: BottomBarProps) {
+interface BottomBarProps {
+  active: ActiveView
+  onSelect: (tab: RootTab) => void
+  onRecord: () => void
+  /** Small dot on Home when something new is waiting */
+  homeBadge?: boolean
+}
+
+/** Floating liquid-glass tab bar with a separate round record button (iOS 26 style). */
+export function BottomBar({ active, onSelect, onRecord, homeBadge }: BottomBarProps) {
+  const current = tabOf(active)
+  const index = TABS.findIndex(t => t.id === current)
+  const [moving, setMoving] = useState(false)
+  const last = useRef(index)
+
+  useEffect(() => {
+    if (last.current === index) return
+    last.current = index
+    setMoving(true)
+    const t = setTimeout(() => setMoving(false), 520)
+    return () => clearTimeout(t)
+  }, [index])
+
   return (
-    <nav className="bottom-bar">
-      {/* ≡ Menu */}
-      <button className="bb-btn" onClick={onMenu} aria-label="Menu">
-        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-          <line x1="3" y1="6"  x2="19" y2="6"  stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-          <line x1="3" y1="11" x2="19" y2="11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-          <line x1="3" y1="16" x2="19" y2="16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-        </svg>
-      </button>
-
-      {/* 👥 Social — left of add */}
-      <button className={`bb-btn ${socialActive ? 'active' : ''}`} onClick={onSocial} aria-label="Community">
-        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-          <circle cx="8"  cy="9"  r="3.5" stroke="currentColor" strokeWidth="1.4"/>
-          <circle cx="15" cy="7"  r="2.5" stroke="currentColor" strokeWidth="1.4"/>
-          <path d="M2 19c0-3 2.5-5 6-5s6 2 6 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-          <path d="M15 14c2.5 0.5 4 2 4 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-        </svg>
-      </button>
-
-      {/* + Add dream */}
-      <button className="bb-btn bb-add-btn" onClick={onAdd} aria-label="Record dream">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10.5" stroke="currentColor" strokeWidth="1.5"/>
-          <line x1="12" y1="7" x2="12" y2="17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-          <line x1="7"  y1="12" x2="17" y2="12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-        </svg>
-      </button>
-
-      {/* 📖 Journal */}
-      <button className={`bb-btn ${homeActive ? 'active' : ''}`} onClick={onHome} aria-label="Journal">
-        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-          <rect x="4" y="2" width="14" height="18" rx="2" stroke="currentColor" strokeWidth="1.4"/>
-          <line x1="4" y1="2" x2="4" y2="20" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
-          <line x1="8" y1="7" x2="15" y2="7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-          <line x1="8" y1="11" x2="15" y2="11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-          <line x1="8" y1="15" x2="12" y2="15" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-        </svg>
-      </button>
-
-      {/* 👤 Profile */}
-      <button className={`bb-btn ${profileActive ? 'active' : ''}`} onClick={onProfile} aria-label="Profile">
-        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-          <circle cx="11" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.4"/>
-          <path d="M4 19c0-3.866 3.134-7 7-7h0c3.866 0 7 3.134 7 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-        </svg>
-      </button>
-    </nav>
+    <>
+      <div className="fnav-scrim" aria-hidden="true" />
+      <nav className="fnav" aria-label="Main">
+        <div className="fnav-pill glass" role="tablist">
+          <span className={`fnav-lens ${moving ? 'is-moving' : ''}`} style={{ '--i': index } as React.CSSProperties} aria-hidden="true" />
+          {TABS.map(t => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={t.id === current}
+              className={`fnav-tab ${t.id === current ? 'active' : ''}`}
+              onClick={() => { if (t.id !== current) haptic('selection'); onSelect(t.id) }}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+              {t.id === 'social' && homeBadge && <span className="fnav-badge" />}
+            </button>
+          ))}
+        </div>
+        <button className="fnav-record" onClick={() => { haptic('medium'); onRecord() }} aria-label="Record a dream">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+          </svg>
+        </button>
+      </nav>
+    </>
   )
 }

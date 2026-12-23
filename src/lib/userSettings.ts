@@ -1,0 +1,107 @@
+import { doc, getDoc, setDoc, runTransaction, deleteDoc } from 'firebase/firestore'
+import { db } from './firebase'
+import { DEFAULT_REMINDERS, type ReminderPrefs } from '../utils/reminderSchedule'
+
+/**
+ * Each person's own settings. Kept in users/{uid}/private/settings, which only that
+ * person can read or write (database rules). Never shown to anyone else.
+ */
+export interface UserSettings {
+  reminders: ReminderPrefs
+  /** Get a reading automatically after recording. Off = dreams are only read when asked. */
+  autoRead: boolean
+  /** Show my star sign on my public profile */
+  showSign: boolean
+  /** Birthday, ISO date. Private: used only for readings. */
+  dob?: string
+  /** How often they remember dreams, 0 (almost never) to 4 (every night) */
+  recall?: number
+  goals?: string[]
+  /** May recordings go to our server for a more accurate transcript? Asked once, after the first recording. */
+  cloudVoice?: 'on' | 'off'
+  /** When they asked to hear about the dream course (ISO). Missing = don't write to them. */
+  courseNews?: string | null
+  /** They asked for a dream twin, so others can be matched with them too. Off unless they say so. */
+  twin?: boolean
+  updatedAt?: number
+  /** Set once onboarding is finished, so a second device skips it */
+  onboardedAt?: number
+}
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  reminders: DEFAULT_REMINDERS,
+  autoRead: true,
+  showSign: true,
+}
+
+const KEY = 'dj_settings'
+
+export function loadLocalSettings(): UserSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (raw && typeof raw === 'object') return { ...DEFAULT_SETTINGS, ...raw, reminders: { ...DEFAULT_REMINDERS, ...(raw.reminders ?? {}) } }
+  } catch { /* fall through */ }
+  return DEFAULT_SETTINGS
+}
+
+export function storeLocalSettings(s: UserSettings) {
+  localStorage.setItem(KEY, JSON.stringify(s))
+}
+
+export function clearLocalSettings() {
+  localStorage.removeItem(KEY)
+}
+
+export async function fetchSettings(uid: string): Promise<UserSettings | null> {
+  if (!db) return null
+  const snap = await getDoc(doc(db, 'users', uid, 'private', 'settings'))
+  if (!snap.exists()) return null
+  const raw = snap.data() as Partial<UserSettings>
+  return { ...DEFAULT_SETTINGS, ...raw, reminders: { ...DEFAULT_REMINDERS, ...(raw.reminders ?? {}) } }
+}
+
+export async function saveSettings(uid: string, s: UserSettings): Promise<void> {
+  if (!db) return
+  await setDoc(doc(db, 'users', uid, 'private', 'settings'), s, { merge: true })
+}
+
+export type ClaimResult = 'ok' | 'taken' | 'invalid' | 'offline'
+
+/** Reserves a username so profile links (/u/name) point to one person only. */
+export async function claimUsername(uid: string, name: string, previous?: string): Promise<ClaimResult> {
+  if (!/^[a-z0-9_]{2,20}$/.test(name)) return 'invalid'
+  if (!db) return 'offline'
+  const database = db
+  try {
+    const result = await runTransaction(database, async tx => {
+      const ref = doc(database, 'usernames', name)
+      const snap = await tx.get(ref)
+      if (snap.exists() && snap.data().uid !== uid) return 'taken' as const
+      if (!snap.exists()) tx.set(ref, { uid, createdAt: new Date().toISOString() })
+      return 'ok' as const
+    })
+    if (result === 'ok' && previous && previous !== name) {
+      // Free the old name; it only goes if it was ours (rules check that)
+      deleteDoc(doc(database, 'usernames', previous)).catch(() => {})
+    }
+    return result
+  } catch (err) {
+    console.error('[username] claim failed:', err)
+    return 'offline'
+  }
+}
+
+/** Who a username belongs to. Readable without signing in, so invite links can resolve. */
+export async function resolveUsername(name: string): Promise<string | null> {
+  if (!db) return null
+  try {
+    const snap = await getDoc(doc(db, 'usernames', name))
+    return snap.exists() ? (snap.data().uid as string) : null
+  } catch { return null }
+}
+
+/** Public link to a profile, for sharing */
+export function profileLink(username: string): string {
+  const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app'
+  return `${base.replace(/\/$/, '')}/u/${username}`
+}

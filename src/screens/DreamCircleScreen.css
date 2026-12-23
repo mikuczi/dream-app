@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 52px 16px 12px;
+  padding: calc(var(--top) + 4px) 16px 12px;
   position: sticky;
   top: 0;
   background: var(--bg);
@@ -30,7 +30,6 @@
   font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
-  letter-spacing: 0.02em;
 }
 
 /* ── Hero ────────────────────────────────────────────────── */
@@ -46,7 +45,7 @@
 .circle-badge {
   width: 80px; height: 80px;
   border-radius: 50%;
-  border: 1px solid rgba(155,140,255,0.3);
+  border: 1px solid rgba(241, 227, 204,0.3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -91,7 +90,6 @@
 
 .circle-name {
   font-family: var(--font-display);
-  font-style: italic;
   font-size: 28px;
   font-weight: 400;
   color: var(--text-primary);
@@ -99,7 +97,6 @@
 
 .circle-name-input {
   font-family: var(--font-display);
-  font-style: italic;
   font-size: 28px;
   font-weight: 400;
   color: var(--text-primary);
@@ -174,10 +171,8 @@
 
 .circle-section-title {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-tertiary);
 }
 
@@ -294,7 +289,7 @@
 .circle-member-zodiac,
 .circle-member-role {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
@@ -342,7 +337,7 @@
 
 .circle-dream-tags {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   flex-shrink: 0;
 }
@@ -381,8 +376,6 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   padding: 0 20px 12px;
 }
 
@@ -505,8 +498,8 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--text-primary);
-  background: rgba(155, 140, 255, 0.15);
-  border: 1px solid rgba(155, 140, 255, 0.3);
+  background: rgba(241, 227, 204, 0.15);
+  border: 1px solid rgba(241, 227, 204, 0.3);
   border-radius: var(--radius-md);
   padding: 10px 14px;
   text-decoration: none;
@@ -536,10 +529,9 @@
 
 .circle-inv-status {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 8px;
   border-radius: 100px;
-  letter-spacing: 0.04em;
 }
 
 .circle-inv-pending  { background: rgba(240,180,30,0.15); color: #f0c840; }
@@ -553,8 +545,7 @@
   padding: 12px 20px 4px;
   color: var(--text-tertiary);
   font-family: var(--font-ui);
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-size: 12px;
 }
 
 .circle-sheet-divider::before,
@@ -594,7 +585,6 @@
 
 .circle-profile-name {
   font-family: var(--font-display);
-  font-style: italic;
   font-size: 20px;
   color: var(--text-primary);
 }
@@ -632,9 +622,9 @@
 }
 
 .circle-profile-add {
-  background: rgba(155, 140, 255, 0.15);
-  border: 1px solid rgba(155, 140, 255, 0.3);
-  color: #9B8CFF;
+  background: rgba(241, 227, 204, 0.15);
+  border: 1px solid rgba(241, 227, 204, 0.3);
+  color: var(--accent);
 }
 
 .circle-profile-remove-circle {
@@ -648,10 +638,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #9B8CFF;
+  background: var(--accent);
   color: #fff;
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   width: 18px;
   height: 18px;
@@ -720,9 +710,9 @@
 }
 
 .circle-received-accept {
-  background: rgba(155, 140, 255, 0.15);
-  border: 1px solid rgba(155, 140, 255, 0.3);
-  color: #9B8CFF;
+  background: rgba(241, 227, 204, 0.15);
+  border: 1px solid rgba(241, 227, 204, 0.3);
+  color: var(--accent);
 }
 
 .circle-received-reject {

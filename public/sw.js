@@ -1,4 +1,4 @@
-// ── reverie Service Worker ──────────────────────────────────
+// ── Speak with Dreams Service Worker ──────────────────────────────────
 // Firebase Cloud Messaging background handler
 // importScripts is only executed when the FCM SDK is present
 try {
@@ -11,7 +11,7 @@ try {
     firebase.initializeApp(JSON.parse(fbConfig))
     const messaging = firebase.messaging()
     messaging.onBackgroundMessage(payload => {
-      const { title = 'reverie', body = 'You have a new notification' } = payload.notification ?? {}
+      const { title = 'Speak with Dreams', body = 'You have a new notification' } = payload.notification ?? {}
       self.registration.showNotification(title, {
         body,
         icon: '/pwa-192x192.png',
@@ -23,10 +23,10 @@ try {
   }
 } catch { /* FCM not available or config not injected */ }
 
-const CACHE_SHELL   = 'reverie-shell-v2'
-const CACHE_IMAGES  = 'reverie-images-v2'
+const CACHE_SHELL   = 'dreams-shell-v4'
+const CACHE_IMAGES  = 'dreams-images-v5'
 
-const SHELL_URLS = ['/', '/index.html']
+const SHELL_URLS = ['/app']
 
 // ── Install: pre-cache the app shell ───────────────────────
 self.addEventListener('install', e => {
@@ -57,6 +57,10 @@ self.addEventListener('fetch', e => {
   // Skip non-GET and cross-origin (Firebase, Google Fonts, etc.)
   if (request.method !== 'GET') return
   if (url.origin !== self.location.origin) return
+  // Firebase sign-in pages are proxied from firebaseapp.com: never cache or rewrite them
+  if (url.pathname.startsWith('/__/')) return
+  // The website (sales page, Learn, Academy, free reading, course) is not part of the app
+  if (url.pathname === '/' || /^\/(site|learn|academy|reading|course)(\/|$)|^\/(sitemap\.xml|robots\.txt)$/.test(url.pathname)) return
 
   // Images / photos → cache-first, background update
   if (/\.(png|jpe?g|svg|ico|webp)(\?.*)?$/.test(url.pathname) || url.pathname.startsWith('/photos/')) {
@@ -79,7 +83,7 @@ self.addEventListener('fetch', e => {
           caches.open(CACHE_SHELL).then(c => c.put(request, clone))
           return res
         })
-        .catch(() => caches.match('/') )
+        .catch(() => caches.match('/app') )
     )
     return
   }
@@ -105,7 +109,7 @@ async function cacheFirst(request, cacheName) {
 // ── Push notifications ───────────────────────────────────────
 self.addEventListener('push', e => {
   const data = e.data?.json() ?? {
-    title: 'reverie',
+    title: 'Speak with Dreams',
     body: 'Did you dream last night? Log it now.',
   }
   e.waitUntil(

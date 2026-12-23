@@ -4,7 +4,7 @@ export interface DreamNode {
   id: string
   title: string
   createdAt: string
-  mood: string
+  mood?: string
   tags: string[]
   isLucid: boolean
   x: number
@@ -121,7 +121,7 @@ export function buildConstellation(dreams: Dream[]): DreamConstellation {
   for (let i = 0; i < capped.length; i++) {
     for (let j = i + 1; j < capped.length; j++) {
       const reasons = capped[i].tags.filter(t => capped[j].tags.includes(t))
-      const moodMatch = capped[i].mood === capped[j].mood
+      const moodMatch = Boolean(capped[i].mood) && capped[i].mood === capped[j].mood
       const weight = reasons.length + (moodMatch ? 0.4 : 0)
       if (weight < 0.5) continue
       rawEdges.push({
@@ -140,8 +140,8 @@ export function buildConstellation(dreams: Dream[]): DreamConstellation {
       id: `mood-${d.id}--${d2.id}`,
       fromId: d.id,
       toId:   capped[i + 1 + j].id,
-      weight: d.mood === d2.mood ? 0.5 : 0.1,
-      reasons: d.mood === d2.mood ? [d.mood] : [],
+      weight: d.mood && d.mood === d2.mood ? 0.5 : 0.1,
+      reasons: d.mood && d.mood === d2.mood ? [d.mood] : [],
     })).filter(e => e.weight > 0.3)
   )
 

@@ -15,7 +15,8 @@ src/
   components/                — reusable UI primitives
     BottomBar.tsx/css        — 5-tab bottom navigation
     SideDrawer.tsx/css       — left slide-out menu (all screens)
-    DreamHalo.tsx            — canvas-based animated recording orb
+    VoiceRings.tsx           — the recording rings, moved by the voice
+    DoorMark.tsx             — the logo: a lit or almost closed door
     PhoneInput.tsx/css       — phone number input
   screens/                   — one file + one CSS file per screen
   hooks/                     — useDreams, useFirebaseAuth, useSpeechRecognition
@@ -37,22 +38,21 @@ public/
 **IMPORTANT: Never hardcode any color, size, spacing, shadow, radius, or typography value.**
 All tokens are CSS custom properties defined in `src/styles/global.css`.
 
+**Look, voice and words are in [`brand/BRAND.md`](brand/BRAND.md). Read it before you design or write anything people will see.** The short version:
+
 ### Colors
 
 ```css
-/* Backgrounds */
---bg: #080808                               /* app background (almost black) */
---bg-elevated: #111111                      /* cards, modals */
---bg-card: #141414                          /* card background */
-
-/* Text */
---text-primary: #f0f0f0                     /* main text */
---text-secondary: #888                      /* secondary / muted */
---text-tertiary: #444                       /* hint / disabled */
-
-/* Borders */
---border: rgba(255, 255, 255, 0.07)         /* default subtle border */
---border-strong: rgba(255, 255, 255, 0.14)  /* stronger border */
+--bg: #07090c                               /* night: the app background */
+--bg-elevated: #11151b                      /* tiles, sheets, tab bar */
+--bg-card: #141a22                          /* quiet buttons, cards */
+--text-primary: #f3ece1                     /* main text */
+--text-secondary: rgba(243, 236, 225, 0.66) /* second line, labels */
+--text-tertiary: rgba(243, 236, 225, 0.42)  /* marks and switched-off things, not text people need */
+--border: rgba(255, 255, 255, 0.08)
+--border-strong: rgba(255, 255, 255, 0.16)
+--lamp: #f1e3cc                             /* the one light: main button, lit nights */
+--on-lamp: #14171c                          /* text on lamp */
 ```
 
 This is a **dark-mode-only** app. No light mode. No arbitrary hex values.
@@ -60,27 +60,26 @@ This is a **dark-mode-only** app. No light mode. No arbitrary hex values.
 ### Typography
 
 ```css
---font-display: 'Instrument Serif', Georgia, serif   /* dream titles, headings */
---font-ui: 'Space Grotesk', system-ui, sans-serif    /* body text, labels, UI */
+--font-ui: 'Albert Sans', ...               /* everything */
+--font-display: var(--font-ui)              /* the same face, kept for older styles */
 ```
 
-**Usage pattern:**
-- Dream titles: `font-family: var(--font-display); font-style: italic;`
-- Section headers: `font-family: var(--font-display); font-size: 22px; font-style: italic;`
-- Body / UI: `font-family: var(--font-ui);` with weights 300/400/500/600
-- Labels: `font-family: var(--font-ui); font-size: 10–12px; text-transform: uppercase; letter-spacing: 0.04–0.12em;`
+- Screen headline: 46px, weight 300, line-height 1, letter-spacing -0.035em
+- Section heading: 20px, weight 500, letter-spacing -0.01em
+- Text: 17px, weight 400, line-height 1.5
+- Labels: 14 to 15px in `--text-secondary`
+- Sentence case. No italics, no uppercase labels, no serif.
 
 ### Spacing & Layout
 
 ```css
---screen-max: 390px           /* max viewport width */
---radius-sm: 8px
---radius-md: 12px
---radius-lg: 16px
---radius-xl: 24px
---tab-bar-height: 64px        /* bottom nav height */
---safe-area-top: env(safe-area-inset-top, 0px)
---safe-area-bottom: env(safe-area-inset-bottom, 0px)
+--screen-max: 430px
+--radius-sm: 10px
+--radius-md: 14px
+--radius-lg: 20px                           /* tiles */
+--radius-xl: 28px                           /* sheets */
+--top                                       /* every screen starts below the clock */
+--nav-clearance                             /* room for the floating tab bar */
 ```
 
 ---
@@ -164,7 +163,8 @@ All reusable components are in `src/components/`. Check before creating new ones
 |-----------|------|---------|
 | `BottomBar` | `BottomBar.tsx` | 5-tab bottom navigation |
 | `SideDrawer` | `SideDrawer.tsx` | Left slide-out full-screen nav |
-| `DreamHalo` | `DreamHalo.tsx` | Canvas-based animated recording orb (5 concentric rings, breathing, ripple) |
+| `VoiceRings` | `VoiceRings.tsx` | Canvas rings that travel outward and bend with the voice, only while recording |
+| `DoorMark` | `DoorMark.tsx` | The logo. `lit={false}` is the almost closed door for empty screens |
 | `PhoneInput` | `PhoneInput.tsx` | Phone number input with country code |
 
 ---
@@ -221,7 +221,7 @@ interface User {
 ## App Features Overview
 
 ### Voice Recording
-- `RecordingScreen` + `DreamHalo` canvas orb (teal/cyan gradient, breathing animation)
+- `RecordingScreen` + `VoiceRings` canvas (thin paper-coloured rings around a small lamp dot)
 - Web Speech API via `useSpeechRecognition` hook
 - Live transcript overlay, word counter, "Save Dream" button
 
@@ -244,12 +244,12 @@ interface User {
 
 ### Gamification
 - `data/badges.ts`: 11 unlockable badge achievements
-- Badge toast appears top-center (`rgba(30, 20, 50, 0.92)` background) with spring animation
+- Badge toast appears top-center (`var(--bg-elevated)` background) with spring animation
 - Profile screen (`MeScreen`) shows badge grid + paywall CTA
 
 ### Paywall
 - `PaywallScreen`: dual-tier (Premium + AI subscription)
-- Purple accent color for premium features
+- Same colours as the rest of the app: lamp, no purple
 
 ---
 
@@ -261,7 +261,7 @@ interface User {
 
 **Notification panel** (App.tsx):
 - Bell icon top-right, z-index 110
-- Red dot for unread: `background: #e05a6b`
+- Lamp-coloured dot for unread: `var(--lamp)`
 - Dropdown with "Clear all"
 
 **Morning check-in modal**:
@@ -293,7 +293,7 @@ npm run preview  # Preview production build
 
 1. **Dark mode only** — never add light mode styles or white/light backgrounds
 2. **No hardcoded values** — always use `var(--token)` from `global.css`
-3. **No new fonts** — only `Instrument Serif` (display) and `Space Grotesk` (UI)
+3. **No new fonts** — only `Albert Sans`
 4. **Colocated CSS** — every new component/screen gets its own `.css` file
 5. **TypeScript** — this project uses `.tsx`/`.ts`, not `.jsx`/`.js`
 6. **Fade transitions only** — no horizontal slide animations

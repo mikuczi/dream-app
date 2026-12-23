@@ -8,7 +8,7 @@ export interface Dream {
   transcript: string
   notes?: string          // additional user notes
   artwork?: string        // URL or gradient CSS string
-  mood: DreamMood
+  mood?: DreamMood        // only when the dreamer named a feeling
   lucid: boolean
   clarity: number         // 1–5
   recurring: boolean
@@ -20,7 +20,12 @@ export interface Dream {
   inStory: boolean              // added to dream story (24h visible)
   inFeed: boolean               // mirrored to social feed
   thumbnailUrl?: string         // auto-assigned from pool on save
+  source?: 'app' | 'whatsapp'   // where the dream was recorded
+  /** Where a dream sent from WhatsApp is in processing. Missing means it is ready. */
+  status?: 'transcribing' | 'reading' | 'imaging' | 'ready' | 'failed'
   interpretations?: DreamInterpretation[]
+  reflection?: string           // a question to carry through the day, from the reading
+  supportNote?: string          // gentle pointer to support, only when the dream mentions a crisis
   comments?: Comment[]
   bookmarked?: boolean
 }
@@ -86,7 +91,7 @@ export interface FeedPost {
   dreamId: string
   title: string
   transcript: string
-  mood: DreamMood
+  mood?: DreamMood
   tags: string[]
   visibility: 'circle' | 'public'
   circleId?: string

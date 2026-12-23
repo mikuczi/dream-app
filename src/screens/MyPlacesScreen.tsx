@@ -58,7 +58,6 @@ export function MyPlacesScreen({ dreams }: Props) {
         ) : (
           sorted.map(([place, count]) => (
             <div key={place} className="place-row">
-              <div className="place-icon">◌</div>
               <div className="place-info">
                 <span className="place-name">{place}</span>
                 <span className="place-count">{count} dream{count !== 1 ? 's' : ''}</span>

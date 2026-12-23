@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import './UserProfileScreen.css'
 import { fetchPublicProfile, fetchPublicFeed } from '../lib/firestore'
 import type { FeedPost } from '../types/dream'
+import { MoodMark } from '../components/MoodMark'
 
 interface UserProfileScreenProps {
   targetUid: string
@@ -27,10 +28,6 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
       setDreams(feed.filter(p => p.authorId === targetUid))
     }).catch(() => {}).finally(() => setLoading(false))
   }, [targetUid])
-
-  const moodEmoji: Record<string, string> = {
-    peaceful: '🌙', joyful: '✨', anxious: '🌀', strange: '🔮', sad: '💧', angry: '🔥',
-  }
 
   return (
     <div className="userprofile-screen overlay-screen screen-enter">
@@ -84,7 +81,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
 
             {/* Public dreams */}
             <div className="userprofile-dreams-header">
-              <span className="userprofile-dreams-title">Public Dreams</span>
+              <span className="userprofile-dreams-title">Dreams they share</span>
               <span className="userprofile-dreams-count">{dreams.length}</span>
             </div>
 
@@ -96,7 +93,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
               <div className="userprofile-dreams">
                 {dreams.map(d => (
                   <div key={d.id} className="userprofile-dream-card">
-                    <span className="userprofile-dream-mood">{moodEmoji[d.mood] ?? '💭'}</span>
+                    <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={22} /></span>
                     <div className="userprofile-dream-body">
                       <h3 className="userprofile-dream-title">{d.title}</h3>
                       <p className="userprofile-dream-text">

@@ -1,0 +1,10 @@
+// Sources used by more than one article
+export const NIELSEN = ['Nielsen et al., The Typical Dreams of Canadian University Students, Dreaming, 2003', 'https://link.springer.com/article/10.1023/B:DREM.0000003144.40929.0b']
+export const YOUGOV = ['What do Americans dream about? YouGov poll of 1,000 US adults, 2022', 'https://yougov.com/en-us/articles/44813-what-do-americans-dream-about-yougov-poll']
+export const NINDS = ['Brain Basics: Understanding Sleep, US National Institute of Neurological Disorders and Stroke', 'https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-understanding-sleep']
+export const DOMHOFF = ['Domhoff on the continuity between dreams and waking life, Dreaming, 2017', 'https://dreams.ucsc.edu/Library/domhoff_2017.html']
+export const REVONSUO = ['Revonsuo, The reinterpretation of dreams, Behavioral and Brain Sciences, 2000', 'https://www.cambridge.org/core/journals/behavioral-and-brain-sciences/article/reinterpretation-of-dreams-an-evolutionary-hypothesis-of-the-function-of-dreaming/EE0E7DB39E361540D2DDA79C262EDA7E']
+export const AASM = ['Position paper on nightmare disorder in adults, American Academy of Sleep Medicine, 2018', 'https://pubmed.ncbi.nlm.nih.gov/29852917/']
+export const SHARING = ['Blagrove et al., Testing the Empathy Theory of Dreaming, Frontiers in Psychology, 2019', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6596280/']
+export const RANKER = ['People are sharing the weirdest dreams they’ve ever had, a collection from Reddit, Ranker', 'https://www.ranker.com/list/weird-dream-stories-reddit/kendall-kroll']
+export const BORED = ['Weird dreams people shared online, Bored Panda, 2023', 'https://www.boredpanda.com/weird-dreams/']

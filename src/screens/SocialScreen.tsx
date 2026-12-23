@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react'
 import './SocialScreen.css'
+import { VoiceInput } from '../components/VoiceInput'
 import type { CommunityDream } from '../data/mockCommunity'
-import { FEED_DREAMS, COMMUNITY_USERS } from '../data/mockCommunity'
+import { COMMUNITY_USERS, STORY_DREAMS } from '../data/mockCommunity'
 import type { Dream, Comment, AppNotification, FeedPost } from '../types/dream'
 import { getSharedPatterns } from '../utils/dreamConnections'
 import type { DreamCircle } from './DreamCircleScreen'
 import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchCircleFeedByMemberIds } from '../lib/firestore'
+import { MoodMark } from '../components/MoodMark'
+import { DoorMark } from '../components/DoorMark'
 
 interface SocialScreenProps {
   onOpenStory: (index: number) => void
@@ -35,7 +38,7 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
     userId: p.authorId,
     title: p.title,
     text: p.transcript.slice(0, 180) + (p.transcript.length > 180 ? '…' : ''),
-    visual: 'radial-gradient(ellipse at 50% 30%, #1a1030 0%, #080510 100%)',
+    visual: '#1a2230',
     mood: p.mood,
     tags: p.tags.slice(0, 3),
     likes: p.likeCount ?? 0, comments: p.commentCount ?? 0, saves: 0,
@@ -46,7 +49,7 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
   }
 }
 
-export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, onFollow, onViewProfile }: SocialScreenProps) {
+export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, onFollow, onViewProfile }: SocialScreenProps) {
   const [viewedSet,       setViewedSet]       = useState<Set<string>>(new Set())
   const [socialTab,       setSocialTab]       = useState<SocialTab>('community')
   const [sort,            setSort]            = useState<FeedSort>('recent')
@@ -63,33 +66,24 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
 
   useEffect(() => {
     return subscribePublicFeed(30, posts => {
-      // Use real Firestore data when available; fall back to mock content
-      // so the feed never looks empty to a first-time user.
-      setLiveFeed(posts.length > 0 ? posts.map(feedPostToCommunityDream) : FEED_DREAMS)
+      // Real posts only; an empty feed shows the "No dreams shared yet" message
+      setLiveFeed(posts.map(feedPostToCommunityDream))
       setFeedLoading(false)
     })
   }, [])
 
-  // Real story strip from Firestore; fall back to mock story authors
+  // Real story strip from Firestore only (mock users shown separately)
   useEffect(() => {
-    fetchActiveStories(20).then(posts => {
+    fetchActiveStories(20, [currentUserId, ...(circle?.memberIds ?? [])].filter(Boolean) as string[]).then(posts => {
       const map = new Map<string, { name: string; photo?: string }>()
-      if (posts.length > 0) {
-        posts.forEach(p => {
-          if (p.authorId !== currentUserId) {
-            map.set(p.authorId, { name: p.authorName, photo: p.authorPhoto })
-          }
-        })
-      } else {
-        // No live stories yet — seed the strip with mock users so it isn't empty
-        COMMUNITY_USERS.forEach(u => map.set(u.id, { name: u.name }))
-      }
-      setLiveStoryUsers(map)
-    }).catch(() => {
-      COMMUNITY_USERS.forEach(u => {
-        setLiveStoryUsers(prev => new Map([...prev, [u.id, { name: u.name }]]))
+      const mockIds = new Set(COMMUNITY_USERS.map(u => u.id))
+      posts.forEach(p => {
+        if (p.authorId !== currentUserId && !mockIds.has(p.authorId)) {
+          map.set(p.authorId, { name: p.authorName, photo: p.authorPhoto })
+        }
       })
-    })
+      setLiveStoryUsers(map)
+    }).catch(() => {})
   }, [currentUserId])
 
   // Circle feed from Firestore
@@ -134,7 +128,7 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
     userId: 'me',
     title: d.title,
     text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
-    visual: d.artwork ?? 'radial-gradient(ellipse at 50% 30%, #1a1030 0%, #080510 100%)',
+    visual: d.artwork ?? '#1a2230',
     mood: d.mood,
     tags: d.tags.slice(0, 3),
     likes: 0, comments: 0, saves: 0,
@@ -154,7 +148,7 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
     .map(d => ({
       id: d.id, userId: 'me', title: d.title,
       text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
-      visual: d.artwork ?? 'radial-gradient(ellipse at 50% 30%, #1a1030 0%, #080510 100%)',
+      visual: d.artwork ?? '#1a2230',
       mood: d.mood, tags: d.tags.slice(0, 3),
       likes: 0, comments: 0, saves: 0,
       timeAgo: 'Just now', liked: false, saved: false,
@@ -169,10 +163,6 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
       })
     : []
 
-  const moodEmoji: Record<string, string> = {
-    peaceful: '🌙', joyful: '✨', anxious: '🌀', strange: '🔮', sad: '💧', angry: '🔥',
-  }
-
   return (
     <div className="social-screen">
 
@@ -182,13 +172,13 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
           className={`social-main-tab ${socialTab === 'community' ? 'active' : ''}`}
           onClick={() => setSocialTab('community')}
         >
-          Community
+          Everyone
         </button>
         <button
           className={`social-main-tab ${socialTab === 'circle' ? 'active' : ''}`}
           onClick={() => setSocialTab('circle')}
         >
-          Dream Circle
+          Circle
           {circle && circle.memberIds.length > 0 && (
             <span className="social-main-tab-dot" />
           )}
@@ -217,8 +207,35 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
                     {myStories.length === 0 && <div className="story-add-badge">+</div>}
                   </div>
                 </div>
-                <span className="story-avatar-name">Your Story</span>
+                <span className="story-avatar-name">You</span>
               </button>
+
+              {/* Mock community users — always shown, open StoryViewer */}
+              {COMMUNITY_USERS.map(u => {
+                const storyIdx = STORY_DREAMS.findIndex(s => s.userId === u.id)
+                if (storyIdx === -1) return null
+                const viewed = viewedSet.has(u.id)
+                return (
+                  <button
+                    key={u.id}
+                    className="story-avatar-btn"
+                    onClick={() => {
+                      setViewedSet(s => new Set([...s, u.id]))
+                      onOpenStory(storyIdx)
+                    }}
+                  >
+                    <div className={`story-ring ${viewed ? 'viewed' : 'unviewed'}`}>
+                      <div className="story-avatar-circle">
+                        {u.avatar
+                          ? <img src={u.avatar} alt={u.name} className="story-avatar-img" />
+                          : <span className="story-avatar-initials">{u.initials}</span>
+                        }
+                      </div>
+                    </div>
+                    <span className="story-avatar-name">{u.name}</span>
+                  </button>
+                )
+              })}
 
               {/* Real Firestore story authors */}
               {[...liveStoryUsers.entries()].map(([uid, info]) => {
@@ -255,7 +272,6 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
           {sharedPatterns.length > 0 && (
             <div className="shared-dreams-section">
               <div className="shared-dreams-header">
-                <span className="shared-dreams-icon">🌙</span>
                 <span className="shared-dreams-title">Shared Dreams</span>
               </div>
               <div className="shared-dreams-row">
@@ -277,7 +293,7 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
 
           {/* Feed header */}
           <div className="social-feed-header">
-            <span className="social-feed-title">Community Dreams</span>
+            <span className="social-feed-title">Shared dreams</span>
             <div className="social-sort-tabs">
               <button className={`social-sort-btn ${sort === 'recent' ? 'active' : ''}`} onClick={() => setSort('recent')}>Recent</button>
               <button className={`social-sort-btn ${sort === 'top'    ? 'active' : ''}`} onClick={() => setSort('top')}>Top</button>
@@ -293,9 +309,9 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
             )}
             {!feedLoading && sortedFeed.length === 0 && (
               <div className="circle-feed-empty">
-                <div className="circle-feed-empty-icon">🌙</div>
+                <div className="circle-feed-empty-icon"><DoorMark size={64} lit={false} /></div>
                 <p className="circle-feed-empty-title">No dreams shared yet</p>
-                <p className="circle-feed-empty-sub">Record a dream and set its visibility to Public to see it here.</p>
+                <p className="circle-feed-empty-sub">Dreams are private until someone opens the door. When they do, you'll see them here.</p>
               </div>
             )}
             {sortedFeed.map(dream => {
@@ -304,12 +320,11 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
               if (!isMe && !user) return null
               const isLiked = liked[dream.id] ?? dream.liked
               const isSaved = saved[dream.id] ?? dream.saved
-              const emoji   = moodEmoji[dream.mood] ?? '💭'
 
               return (
                 <div key={dream.id} className="feed-card" onClick={() => setFocusDream(dream)} style={{ cursor: 'pointer' }}>
                   <div className="feed-card-visual" style={{ background: dream.visual }}>
-                    <span className="feed-card-mood">{emoji}</span>
+                    <span className="feed-card-mood"><MoodMark mood={dream.mood} size={22} /></span>
                   </div>
                   <div className="feed-card-body">
                     <div className="feed-card-user-row">
@@ -387,7 +402,7 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
               >
                 <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
                   <path d="M20 6C14 6 9 11 9 17s5 11 11 11c2 0 4-.5 5.6-1.4C21.2 30.2 18.8 32 16 32 8.3 32 2 25.7 2 18S8.3 4 16 4c1.7 0 3.3.3 4.8.9L20 6z"
-                    fill={circle?.color ?? '#9B8CFF'} opacity="0.8"/>
+                    fill={circle?.color ?? '#f1e3cc'} opacity="0.8"/>
                 </svg>
               </div>
               <div>
@@ -425,10 +440,10 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
           {/* Circle dreams */}
           {mergedCircleFeed.length === 0 ? (
             <div className="circle-feed-empty">
-              <div className="circle-feed-empty-icon">◉</div>
+              <div className="circle-feed-empty-icon"><DoorMark size={64} lit={false} /></div>
               <p className="circle-feed-empty-title">Nothing shared yet</p>
               <p className="circle-feed-empty-sub">
-                Open a dream and tap ··· → Share to Dream Circle to share it privately with your circle.
+                Open one of your dreams, then choose Circle to share it only with these people.
               </p>
             </div>
           ) : (
@@ -437,12 +452,11 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
                 const isMe  = dream.userId === 'me' || dream.userId === currentUserId
                 const name  = isMe ? (myName ?? 'You') : (dream.authorName ?? 'Member')
                 const photo = isMe ? myAvatar : dream.authorPhoto
-                const emoji = moodEmoji[dream.mood] ?? '💭'
                 return (
                   <div key={dream.id} className="feed-card feed-card-circle" onClick={() => setFocusDream(dream)} style={{ cursor: 'pointer' }}>
-                    <div className="feed-card-circle-badge">◉ Circle</div>
+                    <div className="feed-card-circle-badge">Circle</div>
                     <div className="feed-card-visual" style={{ background: dream.visual }}>
-                      <span className="feed-card-mood">{emoji}</span>
+                      <span className="feed-card-mood"><MoodMark mood={dream.mood} size={22} /></span>
                     </div>
                     <div className="feed-card-body">
                       <div className="feed-card-user-row">
@@ -570,16 +584,9 @@ export function SocialScreen({ onOpenMyStory, onAddStory, myName, myAvatar, mySt
                   </div>
                 ))}
                 <div className="feed-detail-comment-input-row">
-                  <input
-                    className="feed-detail-comment-input"
-                    placeholder="Add a comment…"
-                    value={commentInput}
-                    onChange={e => setCommentInput(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') submitComment() }}
-                  />
-                  {commentInput.trim() && (
-                    <button className="feed-detail-comment-send" onClick={submitComment}>Send</button>
-                  )}
+                  <VoiceInput value={commentInput} onChange={setCommentInput} label="Comment" placeholder="Say something about it" maxLength={500}>
+                    {commentInput && <button className="voice-input-side" onClick={submitComment}>Send</button>}
+                  </VoiceInput>
                 </div>
               </div>
 

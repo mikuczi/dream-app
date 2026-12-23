@@ -29,7 +29,7 @@ export function GalleryScreen({ dreams, onOpenDream }: GalleryScreenProps) {
             <div
               key={dream.id}
               className="gallery-item"
-              style={{ background: dream.artwork ?? MOOD_ARTWORK[dream.mood] }}
+              style={{ background: dream.artwork ?? MOOD_ARTWORK[dream.mood ?? 'strange'] }}
               onClick={() => onOpenDream?.(dream)}
             >
               <div className="gallery-item-overlay">

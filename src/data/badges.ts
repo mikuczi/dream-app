@@ -4,21 +4,20 @@ export interface Badge {
   id: string
   name: string
   description: string
-  icon: string
 }
 
 export const BADGES: Badge[] = [
-  { id: 'first-dream',   name: 'First Dream',       description: 'You logged your first dream.',                icon: '🌙' },
-  { id: 'dream-7',       name: 'Dream Explorer',    description: "You've logged 7 dreams.",                    icon: '✦'  },
-  { id: 'dream-30',      name: 'Night Archivist',   description: '30 dreams recorded.',                        icon: '◈'  },
-  { id: 'dream-100',     name: 'Dream Keeper',      description: '100 dreams in your archive.',                icon: '∿'  },
-  { id: 'lucid',         name: 'Lucid Pathfinder',  description: 'You marked your first lucid dream.',         icon: '💜' },
-  { id: 'pattern',       name: 'Pattern Seeker',    description: 'A symbol appeared in 3+ of your dreams.',    icon: '🔮' },
-  { id: 'interpreter',   name: 'Dream Interpreter', description: 'You generated your first AI interpretation.', icon: '✧'  },
-  { id: 'streak-3',      name: '3-Day Dreamer',     description: 'Logged dreams 3 days in a row.',             icon: '🔥' },
-  { id: 'streak-7',      name: 'Week of Dreams',    description: '7-day dream recall streak.',                 icon: '🌟' },
-  { id: 'constellation', name: 'Star Mapper',       description: 'You explored your Dream Constellation.',     icon: '✦'  },
-  { id: 'circle',        name: 'Dream Circle',      description: 'You created your first Dream Circle.',       icon: '◉'  },
+  { id: 'first-dream',   name: 'First Dream',       description: 'You logged your first dream.' },
+  { id: 'dream-7',       name: 'Dream Explorer',    description: "You've logged 7 dreams." },
+  { id: 'dream-30',      name: 'Night Archivist',   description: '30 dreams recorded.' },
+  { id: 'dream-100',     name: 'Dream Keeper',      description: '100 dreams in your archive.' },
+  { id: 'lucid',         name: 'Lucid Pathfinder',  description: 'You marked your first lucid dream.' },
+  { id: 'pattern',       name: 'Pattern Seeker',    description: 'A symbol appeared in 3+ of your dreams.' },
+  { id: 'interpreter',   name: 'Dream Interpreter', description: 'You generated your first AI interpretation.' },
+  { id: 'streak-3',      name: '3-Day Dreamer',     description: 'Logged dreams 3 days in a row.' },
+  { id: 'streak-7',      name: 'Week of Dreams',    description: '7-day dream recall streak.' },
+  { id: 'constellation', name: 'Star Mapper',       description: 'You explored your Dream Constellation.' },
+  { id: 'circle',        name: 'Dream Circle',      description: 'You created your first Dream Circle.' },
 ]
 
 function getStreak(dreams: Dream[]): number {
