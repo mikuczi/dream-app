@@ -1,0 +1,16 @@
+.twin { height: 100%; display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); padding: var(--top) 20px calc(var(--safe-area-bottom) + 24px); }
+.twin::-webkit-scrollbar { display: none; }
+.twin-back { flex: none; width: 48px; height: 48px; margin-left: -14px; display: grid; place-items: center; }
+.twin-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.twin-stage { flex: none; display: grid; place-items: center; padding: 20px 0 32px; }
+
+.twin-say h1 { font-size: 36px; font-weight: 300; line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance; }
+.twin-say p { margin-top: 14px; font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
+.twin-say b { font-weight: 500; color: var(--text-primary); }
+.twin-say .twin-problem { color: var(--dream-rose); }
+
+.twin-do { flex: none; margin-top: auto; padding-top: 28px; display: flex; flex-direction: column; gap: 10px; }
+.twin-age { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; }
+.twin-age input { appearance: auto; -webkit-appearance: auto; flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--lamp); color-scheme: dark; }
+.twin-stop { min-height: 44px; font-size: 15px; color: var(--text-secondary); }

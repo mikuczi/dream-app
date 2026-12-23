@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import './AskDreamsScreen.css'
+import { VoiceInput } from '../components/VoiceInput'
 import type { Dream } from '../types/dream'
 
 interface Props { dreams: Dream[] }
@@ -32,33 +33,8 @@ export function AskDreamsScreen({ dreams }: Props) {
   const [messages, setMessages] = useState<Message[]>([
     { id: '0', role: 'assistant', text: 'Ask me anything about your dreams. I can help you interpret symbols, patterns, and recurring themes.' }
   ])
-  const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [listening, setListening] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
-  const recognitionRef = useRef<SpeechRecognition | null>(null)
-
-  const startListening = useCallback(() => {
-    const SR = (window as typeof window & { SpeechRecognition?: typeof SpeechRecognition; webkitSpeechRecognition?: typeof SpeechRecognition }).SpeechRecognition
-      || (window as typeof window & { webkitSpeechRecognition?: typeof SpeechRecognition }).webkitSpeechRecognition
-    if (!SR) return
-    const rec = new SR()
-    rec.lang = 'en-US'
-    rec.interimResults = true
-    rec.continuous = false
-    rec.onstart = () => setListening(true)
-    rec.onend   = () => setListening(false)
-    rec.onresult = (e: SpeechRecognitionEvent) => {
-      const t = Array.from(e.results).map(r => r[0].transcript).join('')
-      setInput(t)
-    }
-    recognitionRef.current = rec
-    rec.start()
-  }, [])
-
-  const stopListening = useCallback(() => {
-    recognitionRef.current?.stop()
-  }, [])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -68,7 +44,6 @@ export function AskDreamsScreen({ dreams }: Props) {
     if (!text.trim() || loading) return
     const userMsg: Message = { id: Date.now().toString(), role: 'user', text: text.trim() }
     setMessages(prev => [...prev, userMsg])
-    setInput('')
     setLoading(true)
 
     setTimeout(() => {
@@ -110,29 +85,7 @@ export function AskDreamsScreen({ dreams }: Props) {
       )}
 
       <div className="ask-input-bar">
-        <button
-          className={`ask-mic-btn ${listening ? 'active' : ''}`}
-          onClick={listening ? stopListening : startListening}
-          aria-label={listening ? 'Stop dictation' : 'Dictate'}
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <rect x="6" y="1" width="6" height="10" rx="3" stroke="currentColor" strokeWidth="1.4"/>
-            <path d="M3 9a6 6 0 0012 0" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-            <line x1="9" y1="15" x2="9" y2="17" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-          </svg>
-        </button>
-        <input
-          className="ask-input"
-          placeholder={listening ? 'Listening…' : 'Ask about a dream or symbol…'}
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && send(input)}
-        />
-        <button className="ask-send-btn" onClick={() => send(input)} disabled={!input.trim() || loading}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M3 10L17 3l-4 7 4 7L3 10z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-          </svg>
-        </button>
+        <VoiceInput value="" onChange={() => {}} onSaid={send} label="Your question" placeholder="Ask out loud" maxLength={300} />
       </div>
     </div>
   )

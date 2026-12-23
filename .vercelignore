@@ -1,0 +1,14 @@
+# Only what the website build needs leaves this computer.
+/*
+!/src
+!/public
+!/site
+!/scripts
+!/index.html
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/tsconfig.node.json
+!/vite.config.ts
+!/vercel.json
+.DS_Store

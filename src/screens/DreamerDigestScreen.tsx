@@ -21,7 +21,7 @@ export function DreamerDigestScreen({ dreams }: Props) {
   const topTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 5)
 
   const moodCounts: Record<string, number> = {}
-  week.forEach(d => { moodCounts[d.mood] = (moodCounts[d.mood] ?? 0) + 1 })
+  week.forEach(d => { if (d.mood) moodCounts[d.mood] = (moodCounts[d.mood] ?? 0) + 1 })
   const topMood = Object.entries(moodCounts).sort((a, b) => b[1] - a[1])[0]
 
   const tip = TIPS[new Date().getDay() % TIPS.length]

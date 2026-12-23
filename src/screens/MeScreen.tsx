@@ -1,23 +1,32 @@
-import { useMemo } from 'react'
+import { canSignIn } from '../lib/canSignIn'
+import { useMemo, useRef, useState } from 'react'
 import './MeScreen.css'
 import type { Dream, User } from '../types/dream'
-import { getZodiacSymbol, getZodiacElement, ZODIAC_DREAM_DESCRIPTIONS } from '../utils/astro'
+import { getZodiacElement, ZODIAC_DREAM_DESCRIPTIONS } from '../utils/astro'
 import { BADGES, getEarnedBadgeIds, type BadgeFlags } from '../data/badges'
+import { Journal } from './JournalScreen'
+import { DoorMark } from '../components/DoorMark'
 
 interface MeScreenProps {
   user: User | null
+  /** Signed in with a real account (following needs one) */
+  hasAccount: boolean
   dreams: Dream[]
-  onSignOut: () => void
+  readingIds?: Set<string>
+  followingCount: number
+  followerCount: number
+  onPeople: (tab: 'following' | 'followers') => void
+  onOpenDream: (dream: Dream) => void
+  onRecord: () => void
+  onSearch: () => void
   onWhatsApp: () => void
   onSignIn: () => void
-  onRecord: () => void
-  onSettings?: () => void
-  onPaywall?: () => void
+  onSettings: () => void
+  /** Share a link that brings friends in */
+  onInvite: () => void
+  onPaywall: () => void
   badgeFlags?: BadgeFlags
-  todayRecordings?: number
-  dailyLimit?: number
-  circleCount?: number
-  onAvatarUpload?: (dataUrl: string) => void
+  onAvatarUpload: (dataUrl: string) => void
 }
 
 function exportDreams(dreams: Dream[], userName?: string) {
@@ -42,255 +51,133 @@ function exportDreams(dreams: Dream[], userName?: string) {
   const url  = URL.createObjectURL(blob)
   const a    = document.createElement('a')
   a.href     = url
-  a.download = `reverie-dreams-${new Date().toISOString().slice(0, 10)}.json`
+  a.download = `my-dreams-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(url)
 }
 
-function getInitials(name: string) {
+function initials(name: string) {
   const p = name.trim().split(/\s+/)
-  return p.length >= 2 ? (p[0][0] + p[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase()
+  return (p.length > 1 ? p[0][0] + p[1][0] : name.slice(0, 2)).toUpperCase()
 }
 
-function calculateStreak(dreams: Dream[]) {
-  if (!dreams.length) return 0
-  const sorted = [...dreams].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-  const today = new Date(); today.setHours(0, 0, 0, 0)
-  let streak = 0
-  for (let i = 0; i <= 365; i++) {
-    const d = new Date(today); d.setDate(today.getDate() - i)
-    const has = sorted.some(dr => {
-      const t = new Date(dr.createdAt).getTime()
-      return t >= d.getTime() && t < d.getTime() + 86400000
-    })
-    if (has) streak++; else break
-  }
-  return streak
+function Row({ label, detail, onClick }: { label: string; detail?: string; onClick: () => void }) {
+  return (
+    <button className="me-row" onClick={onClick}>
+      <span>{label}{detail && <small>{detail}</small>}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+    </button>
+  )
 }
 
-export function MeScreen({ user, dreams, onSignOut, onWhatsApp, onSignIn, onRecord, onSettings, onPaywall, badgeFlags, todayRecordings = 0, dailyLimit = 3, circleCount = 0, onAvatarUpload }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount, followerCount, onPeople, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
+  const [tab, setTab] = useState<'journal' | 'profile'>('journal')
+  const journal = useRef<HTMLElement>(null)
 
-  // Guest
-  if (!user) {
-    return (
-      <div className="me-screen">
-        <div className="me-scroll">
-          <div className="me-guest">
-            <span className="me-guest-icon">◯</span>
-            <h2 className="me-guest-title">Your profile awaits.</h2>
-            <p className="me-guest-sub">Sign in to save your dreams, unlock your natal chart, and discover your patterns.</p>
-            <button className="me-signin-btn" onClick={onSignIn}>Sign in</button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  const streak    = calculateStreak(dreams)
-  const earnedIds = useMemo(
+  const earned = useMemo(
     () => getEarnedBadgeIds(dreams, badgeFlags ?? { viewedConstellation: false, createdCircle: false }),
     [dreams, badgeFlags]
   )
-  const symbolSet = useMemo(() => {
+  const symbols = useMemo(() => {
     const counts: Record<string, number> = {}
     dreams.forEach(d => d.tags.forEach(t => { counts[t] = (counts[t] ?? 0) + 1 }))
-    return Object.entries(counts).sort((a, b) => b[1] - a[1])
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10)
   }, [dreams])
 
-  const symbolCount  = symbolSet.length
-  const zodiacSymbol = getZodiacSymbol(user.zodiacSign)
-  const zodiacElem   = getZodiacElement(user.zodiacSign)
-  const signName     = user.zodiacSign.charAt(0).toUpperCase() + user.zodiacSign.slice(1)
-  const dreamDesc    = ZODIAC_DREAM_DESCRIPTIONS[user.zodiacSign]
+  if (!user) return null
 
-  const isNew = dreams.length < 3
-
-  const stats = [
-    { value: dreams.length,  label: 'dreams'      },
-    { value: symbolCount,    label: 'symbols'     },
-    { value: circleCount,    label: 'connections' },
-  ]
+  // The star sign is only shown once there is a birthday to read it from
+  const sign = user.dob ? user.zodiacSign.charAt(0).toUpperCase() + user.zodiacSign.slice(1) : null
 
   function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
-    reader.onload = () => { if (typeof reader.result === 'string') onAvatarUpload?.(reader.result) }
+    reader.onload = () => { if (typeof reader.result === 'string') onAvatarUpload(reader.result) }
     reader.readAsDataURL(file)
   }
 
   return (
     <div className="me-screen">
+      <button className="me-settings-btn glass glass-circle" onClick={onSettings} aria-label="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></svg>
+      </button>
+
       <div className="me-scroll">
+        <header className="me-head">
+          <label className="me-avatar">
+            {user.photoURL ? <img src={user.photoURL} alt="" /> : initials(user.name)}
+            <input type="file" accept="image/*" onChange={handleAvatarChange} aria-label="Change your photo" />
+          </label>
+          <h1>{user.name}</h1>
+          {hasAccount && user.username && <p>@{user.username}</p>}
+        </header>
 
-        {/* ── Profile header ─────────────────────────────── */}
-        <div className="me-profile-top">
-          <div className="me-avatar-name-row">
-            <label className="me-avatar me-avatar-upload" title="Change photo">
-              {user.photoURL
-                ? <img src={user.photoURL} alt={user.name} className="me-avatar-img" />
-                : getInitials(user.name)
-              }
-              <span className="me-avatar-edit-badge">✎</span>
-              <input type="file" accept="image/*" className="me-avatar-file-input" onChange={handleAvatarChange} />
-            </label>
-            <div className="me-identity">
-              <h1 className="me-name">{user.name}</h1>
-              <p className="me-bio-line">{zodiacSymbol} {signName} · {zodiacElem} dreamer</p>
-            </div>
-          </div>
-
-          {/* Streak banner */}
-          {streak > 0 && (
-            <div className="me-streak-banner">
-              <div className="me-streak-flame">
-                <svg width="22" height="28" viewBox="0 0 22 28" fill="none">
-                  <path d="M11 2C11 2 16 7 16 12c0 1.5-.4 2.8-1 3.8C15.6 14.6 16 13 16 11c0 0 3 3 3 7a8 8 0 01-16 0c0-5 5-10 5-10s0 4 3 5c-1-2-1-4 0-6 1.5 2 2 4 1.5 5.5C13.5 11.5 14 9 11 2z" fill="rgba(255,160,30,0.9)" stroke="rgba(255,200,60,0.5)" strokeWidth="0.5"/>
-                </svg>
-                <div className="me-streak-ring" style={{ '--streak-pct': `${Math.min(streak / 30, 1) * 100}%` } as React.CSSProperties} />
-              </div>
-              <div className="me-streak-info">
-                <span className="me-streak-count">{streak}</span>
-                <span className="me-streak-label">day streak</span>
-              </div>
-              <div className="me-streak-dots">
-                {Array.from({ length: Math.min(streak, 7) }).map((_, i) => (
-                  <div key={i} className="me-streak-dot" style={{ animationDelay: `${i * 0.08}s` }} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="me-stats-row">
-            {stats.map(s => (
-              <div key={s.label} className="me-stat-item">
-                <span className="me-stat-value">{s.value}</span>
-                <span className="me-stat-label">{s.label}</span>
-              </div>
-            ))}
-          </div>
+        <div className="me-counts">
+          <button onClick={() => { setTab('journal'); journal.current?.scrollIntoView({ behavior: 'smooth' }) }}><b>{dreams.length}</b>{dreams.length === 1 ? 'Dream' : 'Dreams'}</button>
+          <button onClick={() => onPeople('following')}><b>{followingCount}</b>Following</button>
+          <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? 'Follower' : 'Followers'}</button>
         </div>
 
-        {/* ── Dream identity blurb ───────────────────────── */}
-        <div className="me-blurb-section">
-          <p className="me-blurb">{dreamDesc}</p>
+        <div className="me-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'journal'} onClick={() => setTab('journal')}>Journal</button>
+          <button role="tab" aria-selected={tab === 'profile'} onClick={() => setTab('profile')}>Profile</button>
         </div>
 
-        {/* ── Symbols section ────────────────────────────── */}
-        {symbolSet.length > 0 && (
-          <div className="me-section">
-            <p className="me-section-label">Common symbols</p>
-            <div className="me-symbol-chips">
-              {symbolSet.slice(0, 10).map(([tag, count]) => (
-                <span key={tag} className="me-symbol-chip">
-                  {tag}
-                  {count > 1 && <span className="me-chip-count">{count}</span>}
-                </span>
-              ))}
-            </div>
-          </div>
+        {tab === 'journal' && (
+          <section ref={journal}>
+            <Journal dreams={dreams} readingIds={readingIds} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} />
+          </section>
         )}
 
-        {/* ── Badges ─────────────────────────────────────── */}
-        <div className="me-section">
-          <p className="me-section-label">Achievements</p>
-          <div className="me-badges-grid">
-            {BADGES.map(badge => {
-              const earned = earnedIds.has(badge.id)
-              return (
-                <div key={badge.id} className={`me-badge ${earned ? 'earned' : 'locked'}`}>
-                  <span className="me-badge-icon">{badge.icon}</span>
-                  <span className="me-badge-name">{badge.name}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* ── Daily recording limit ──────────────────────── */}
-        <div className="me-section">
-          <p className="me-section-label">Today's recordings</p>
-          <div className="me-limit-bar-wrap">
-            <div className="me-limit-bar">
-              <div
-                className="me-limit-bar-fill"
-                style={{ width: `${Math.min(todayRecordings / dailyLimit, 1) * 100}%` }}
-                data-full={todayRecordings >= dailyLimit}
-              />
-            </div>
-            <span className="me-limit-text">
-              {todayRecordings} / {dailyLimit} free
-              {todayRecordings >= dailyLimit ? ' — limit reached' : ''}
-            </span>
-          </div>
-          {todayRecordings >= dailyLimit && onPaywall && (
-            <button className="me-limit-upgrade-btn" onClick={onPaywall}>
-              Upgrade for unlimited →
-            </button>
-          )}
-        </div>
-
-        {/* ── Paywall CTA ─────────────────────────────────── */}
-        {onPaywall && (
-          <div className="me-section">
-            <button className="me-paywall-cta" onClick={onPaywall}>
-              <div className="me-paywall-cta-left">
-                <span className="me-paywall-star">✦</span>
-                <div>
-                  <p className="me-paywall-title">Unlock Premium</p>
-                  <p className="me-paywall-sub">AI analysis, constellation map & more</p>
-                </div>
-              </div>
-              <span className="me-cta-chevron">›</span>
-            </button>
-          </div>
-        )}
-
-        {/* ── Activation CTAs (contextual) ───────────────── */}
-        {isNew && (
-          <div className="me-activation">
-            {dreams.length === 0 && (
-              <button className="me-cta-row" onClick={onRecord}>
-                <span className="me-cta-icon">▷</span>
-                <span className="me-cta-text">Record your first dream</span>
-                <span className="me-cta-chevron">›</span>
-              </button>
+        {tab === 'profile' && (
+          <div className="me-profile">
+            {!hasAccount && (
+              <section className="me-signin">
+                <h2>Keep your dreams safe</h2>
+                <p>{canSignIn ? 'They are only on this phone. Sign in to back them up and to follow people you know.' : 'They are only on this phone for now. Signing in, to back them up and follow people, is coming soon.'}</p>
+                {canSignIn && <button className="btn-primary" onClick={onSignIn}>Sign in</button>}
+              </section>
             )}
-            <button className="me-cta-row" onClick={onWhatsApp}>
-              <span className="me-cta-icon">💬</span>
-              <span className="me-cta-text">Log dreams via WhatsApp</span>
-              <span className="me-cta-chevron">›</span>
-            </button>
-            <button className="me-cta-row me-cta-muted">
-              <span className="me-cta-icon">✦</span>
-              <span className="me-cta-text">Get your first deep analysis</span>
-              <span className="me-cta-chip">Soon</span>
-            </button>
+
+            {sign && (
+              <section>
+                <h2>{sign}, {getZodiacElement(user.zodiacSign).toLowerCase()}</h2>
+                <p>{ZODIAC_DREAM_DESCRIPTIONS[user.zodiacSign]}</p>
+              </section>
+            )}
+
+            {symbols.length > 0 && (
+              <section>
+                <h2>What comes back</h2>
+                <div className="me-symbols">
+                  {symbols.map(([tag, count]) => <span key={tag}>{tag}{count > 1 && <b>{count}</b>}</span>)}
+                </div>
+              </section>
+            )}
+
+            <section>
+              <h2>Doors you have opened</h2>
+              <p>{earned.size} of {BADGES.length}</p>
+              <ul className="me-badges">
+                {BADGES.map(b => (
+                  <li key={b.id} className={earned.has(b.id) ? 'is-lit' : ''}>
+                    <DoorMark size={52} lit={earned.has(b.id)} />
+                    <span>{b.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="me-rows">
+              <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />
+              <Row label="Invite a friend" onClick={onInvite} />
+              <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />
+              {dreams.length > 0 && <Row label="Export my dreams" onClick={() => exportDreams(dreams, user.name)} />}
+              <Row label="Settings" onClick={onSettings} />
+            </section>
           </div>
         )}
-
-        {/* ── Preferences ────────────────────────────────── */}
-        <div className="me-section me-section-last">
-          {onSettings && (
-            <button className="me-row-btn" onClick={onSettings}>
-              <span className="me-row-label">⚙ Settings</span>
-              <span className="me-row-chevron">›</span>
-            </button>
-          )}
-          <button className="me-row-btn" onClick={onWhatsApp}>
-            <span className="me-row-label">💬 Log via WhatsApp</span>
-            <span className="me-row-chevron">›</span>
-          </button>
-          <button className="me-row-btn" onClick={() => exportDreams(dreams, user?.name)}>
-            <span className="me-row-label">↓ Export my dreams</span>
-            <span className="me-row-chevron">›</span>
-          </button>
-          <button className="me-row-btn me-row-destructive" onClick={onSignOut}>
-            <span className="me-row-label">Sign out</span>
-          </button>
-        </div>
-
-        <div style={{ height: 80 }} />
       </div>
     </div>
   )

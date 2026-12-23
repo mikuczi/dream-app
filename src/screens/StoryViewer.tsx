@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import './StoryViewer.css'
+import { VoiceInput } from '../components/VoiceInput'
 import type { CommunityDream, CommunityUser } from '../data/mockCommunity'
 
 interface StoryViewerProps {
@@ -238,23 +239,14 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
 
       {/* Reply sent toast */}
       {replySent && (
-        <div className="story-toast">Reply sent ✓</div>
+        <div className="story-toast">Reply sent</div>
       )}
 
       {/* Bottom reply bar */}
-      <div className="story-reply-bar">
+      <div className="story-reply-bar" onClick={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
         <div className="story-reply-input-wrap">
-          <input
-            className="story-reply-input"
-            type="text"
-            placeholder={`Reply to ${user.name}'s dream…`}
-            value={replyText}
-            onChange={e => setReplyText(e.target.value)}
-            onClick={e => e.stopPropagation()}
-            onFocus={() => { setInputFocused(true); setPaused(true) }}
-            onBlur={() => { setInputFocused(false); setPaused(false); startRef.current = performance.now() }}
-            onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') handleSendReply() }}
-          />
+          <VoiceInput value={replyText} onChange={setReplyText} label="Reply" placeholder={`Reply to ${user.name}`} maxLength={300}
+            onListening={on => { setInputFocused(on); setPaused(on); if (!on) startRef.current = performance.now() }} />
         </div>
         <button className="story-reply-action" onClick={e => { e.stopPropagation(); setLiked(l => ({ ...l, [dream.id]: !l[dream.id] })) }}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill={isLiked ? 'currentColor' : 'none'}>

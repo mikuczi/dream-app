@@ -1,5 +1,6 @@
 import './BookmarksScreen.css'
 import type { Dream } from '../types/dream'
+import { DoorMark } from '../components/DoorMark'
 
 interface Props { dreams: Dream[]; onOpenDream: (d: Dream) => void }
 
@@ -16,7 +17,7 @@ export function BookmarksScreen({ dreams, onOpenDream }: Props) {
       <div className="bm-scroll">
         {bookmarked.length === 0 ? (
           <div className="bm-empty">
-            <p className="bm-empty-icon">◇</p>
+            <div className="bm-empty-icon"><DoorMark size={64} lit={false} /></div>
             <p className="bm-empty-text">
               Bookmark a dream from its detail page to save it here.
             </p>
@@ -31,7 +32,6 @@ export function BookmarksScreen({ dreams, onOpenDream }: Props) {
                   {d.mood && <> · {d.mood}</>}
                 </span>
               </div>
-              <span className="bm-bookmark-icon">◆</span>
             </button>
           ))
         )}

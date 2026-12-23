@@ -69,7 +69,12 @@ export async function saveFeedPost(post: FeedPost): Promise<void> {
 
 // NOTE: requires Firestore composite index on feed: (inStory ASC, storyExpiresAt ASC)
 // Firestore will log an error with a direct link to create the index on first call.
-export async function fetchActiveStories(count = 20): Promise<FeedPost[]> {
+/**
+ * Stories still within their 24 hours. Circle stories are kept only for members of
+ * that circle (pass the viewer's own id plus the circle member ids).
+ * Firestore security rules must enforce the same thing on the server.
+ */
+export async function fetchActiveStories(count = 20, circleAuthorIds: string[] = []): Promise<FeedPost[]> {
   if (!db) return []
   const q = query(
     collection(db, 'feed'),
@@ -79,7 +84,10 @@ export async function fetchActiveStories(count = 20): Promise<FeedPost[]> {
     limit(count),
   )
   const snap = await getDocs(q)
-  return snap.docs.map(d => d.data() as FeedPost)
+  const allowed = new Set(circleAuthorIds)
+  return snap.docs
+    .map(d => d.data() as FeedPost)
+    .filter(p => p.visibility === 'public' || (p.visibility === 'circle' && allowed.has(p.authorId)))
 }
 
 export async function removeFeedPost(dreamId: string): Promise<void> {
@@ -96,14 +104,16 @@ export async function fetchPublicFeed(count = 30): Promise<FeedPost[]> {
     limit(count),
   )
   const snap = await getDocs(q)
-  return snap.docs.map(d => d.data() as FeedPost)
+  // Posts hidden by moderation never show, even when a query can't exclude them
+  return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.visibility as string) !== 'hidden')
 }
 
 export function subscribePublicFeed(
   count = 30,
   onUpdate: (posts: FeedPost[]) => void,
 ): Unsubscribe {
-  if (!db) return () => {}
+  if (!db) { onUpdate([]); return () => {} }
+  let loaded = false
   const q = query(
     collection(db, 'feed'),
     where('visibility', '==', 'public'),
@@ -111,8 +121,12 @@ export function subscribePublicFeed(
     limit(count),
   )
   return onSnapshot(q,
-    snap => { onUpdate(snap.docs.map(d => d.data() as FeedPost)) },
-    err  => { console.error('[subscribePublicFeed] Firestore error (check rules):', err.code, err.message) }
+    snap => { loaded = true; onUpdate(snap.docs.map(d => d.data() as FeedPost)) },
+    err  => {
+      console.error('[subscribePublicFeed] Firestore error (check rules):', err.code, err.message)
+      // Never leave the feed loading forever; keep posts that already arrived
+      if (!loaded) onUpdate([])
+    }
   )
 }
 
@@ -129,7 +143,8 @@ export async function fetchCircleFeedByMemberIds(memberIds: string[], count = 30
     limit(count),
   )
   const snap = await getDocs(q)
-  return snap.docs.map(d => d.data() as FeedPost)
+  // Posts hidden by moderation never show, even when a query can't exclude them
+  return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.visibility as string) !== 'hidden')
 }
 
 export async function fetchCircleFeed(circleId: string, count = 30): Promise<FeedPost[]> {
@@ -142,7 +157,8 @@ export async function fetchCircleFeed(circleId: string, count = 30): Promise<Fee
     limit(count),
   )
   const snap = await getDocs(q)
-  return snap.docs.map(d => d.data() as FeedPost)
+  // Posts hidden by moderation never show, even when a query can't exclude them
+  return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.visibility as string) !== 'hidden')
 }
 
 // ── Circles ───────────────────────────────────────────────
@@ -190,7 +206,7 @@ export function subscribeDefaultCircle(
   return onSnapshot(doc(db, 'users', uid, 'circles', 'default'), snap => {
     if (!snap.exists()) return
     const d = snap.data()
-    onUpdate({ name: d.name ?? 'Inner Circle', color: d.color ?? '#9B8CFF', memberIds: d.memberIds ?? [] })
+    onUpdate({ name: d.name ?? 'Inner Circle', color: d.color ?? '#f1e3cc', memberIds: d.memberIds ?? [] })
   })
 }
 
@@ -275,6 +291,13 @@ export function subscribeFollowing(uid: string, onUpdate: (uids: string[]) => vo
   return onSnapshot(collection(db, 'users', uid, 'following'), snap => {
     onUpdate(snap.docs.map(d => d.id))
   })
+}
+
+export function subscribeFollowers(uid: string, onUpdate: (uids: string[]) => void): Unsubscribe {
+  if (!db) return () => {}
+  return onSnapshot(collection(db, 'users', uid, 'followers'), snap => {
+    onUpdate(snap.docs.map(d => d.id))
+  }, err => console.warn('[followers] could not load:', err.code))
 }
 
 // ── Comments subcollection ────────────────────────────────
@@ -418,12 +441,12 @@ export async function lookupUserByUsername(
 
 export async function fetchPublicProfile(
   uid: string,
-): Promise<{ name: string; username: string; photoURL?: string; zodiacSign?: string } | null> {
+): Promise<{ name: string; username: string; photoURL?: string; zodiacSign?: string; tier?: string } | null> {
   if (!db) return null
   const snap = await getDoc(doc(db, 'users', uid))
   if (!snap.exists()) return null
   const d = snap.data()
-  return { name: d.name, username: d.username ?? '', photoURL: d.photoURL, zodiacSign: d.zodiacSign }
+  return { name: d.name, username: d.username ?? '', photoURL: d.photoURL, zodiacSign: d.zodiacSign, tier: d.tier }
 }
 
 // ── Circle invitations ────────────────────────────────────
@@ -506,5 +529,6 @@ export async function fetchFollowingFeed(followingUids: string[], count = 30): P
     limit(count),
   )
   const snap = await getDocs(q)
-  return snap.docs.map(d => d.data() as FeedPost)
+  // Posts hidden by moderation never show, even when a query can't exclude them
+  return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.visibility as string) !== 'hidden')
 }

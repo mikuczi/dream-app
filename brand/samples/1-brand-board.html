@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sample 1: the brand on one board, 1600 x 2720</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+body { width: 1600px; height: 2720px; }
+section { padding: 0 80px; }
+.top { height: 720px; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 80px; padding-top: 80px; }
+.top .logo { font-size: 28px; margin-bottom: 190px; }
+.top h1 { font-size: 136px; line-height: 0.94; letter-spacing: -0.05em; }
+.top > svg { height: 560px; width: auto; color: var(--lamp); }
+.label { font-size: 19px; color: var(--text-secondary); margin-bottom: 18px; }
+.palette { margin-top: 96px; }
+.palette ul { display: flex; gap: 10px; }
+.colours li { flex: 1 1 0; height: 300px; padding: 20px; border-radius: 5px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 18px; line-height: 1.35; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.colours .p { color: var(--text-primary); } .colours .d { color: var(--on-lamp); }
+.colours b { font-weight: 500; }
+.palette .dream { gap: 34px; margin-top: 22px; font-size: 18px; color: var(--text-secondary); }
+.dream li { display: flex; align-items: center; gap: 10px; } .dream i { width: 14px; height: 14px; border-radius: 50%; }
+.type { display: grid; grid-template-columns: auto 1fr; gap: 80px; align-items: center; margin-top: 84px; }
+.type strong { font-size: 270px; font-weight: 300; line-height: 0.8; letter-spacing: -0.06em; }
+.type h2 { font-size: 64px; } .type p { margin-top: 20px; font-size: 24px; line-height: 1.45; max-width: 46ch; }
+.pics { display: flex; gap: 10px; height: 420px; margin-top: 88px; padding: 0 80px; }
+.pics i { flex: 1; border-radius: 5px; background-size: cover; } .pics i:nth-child(4) { flex-grow: 2.6; }
+.parts { display: grid; grid-template-columns: 1.35fr 1fr 240px; gap: 80px; align-items: center; margin-top: 84px; }
+.note { display: flex; align-items: center; gap: 16px; height: 76px; padding: 0 22px 0 14px; border-radius: 26px 26px 26px 8px; background: var(--bg-card); box-shadow: inset 0 0 0 1px #f1e3cc24; }
+.play { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--lamp); color: var(--on-lamp); display: grid; place-items: center; }
+.bars { flex: 1; height: 40px; display: flex; align-items: center; gap: 4px; } .bars i { flex: 1; border-radius: 2px; background: var(--lamp); } .bars i:nth-child(n+17) { opacity: 0.35; }
+.tags { display: flex; gap: 8px; margin-top: 22px; } .tags li { padding: 10px 16px; border-radius: 99px; background: #f3ece11f; font-size: 17px; line-height: 1; }
+.btns { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.rings { width: 240px; fill: none; stroke: var(--text-primary); }
+.end { position: absolute; inset: auto 0 0; height: 270px; display: flex; align-items: center; justify-content: space-between; }
+.end h2 { font-size: 76px; letter-spacing: -0.045em; } .end .logo { font-size: 24px; }
+</style>
+<body>
+<section class="top"><div><div class="logo"><svg viewBox="5 0 10 39" fill="currentColor" aria-hidden="true"><path d="M5 0h10v25H5z"/><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7"/></svg><span>Speak with Dreams</span></div><h1>Last night<br>you were<br>somewhere.</h1></div><svg viewBox="5 0 10 39" fill="currentColor" aria-hidden="true"><path d="M5 0h10v25H5z"/><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7"/></svg></section>
+<section class="palette"><p class="label">Mostly night, one lamp</p><ul class="colours"><li class="p" style="background:var(--bg);flex-grow:1.5"><b>Night</b><span>#07090c</span></li><li class="p" style="background:var(--bg-elevated);flex-grow:1"><b>Raised</b><span>#11151b</span></li><li class="p" style="background:var(--bg-card);flex-grow:1"><b>Card</b><span>#141a22</span></li><li class="d" style="background:var(--lamp);flex-grow:2.4"><b>Lamp</b><span>#f1e3cc</span></li><li class="d" style="background:var(--text-primary);flex-grow:1"><b>Paper</b><span>#f3ece1</span></li><li class="p" style="background:var(--day-soft);flex-grow:1"><b>Day soft</b><span>#574f43</span></li><li class="p" style="background:var(--on-lamp);flex-grow:1"><b>On lamp</b><span>#14171c</span></li></ul><ul class="dream"><li>Only for small marks in charts:</li><li><i style="background:var(--dream-teal)"></i>#8097c4</li><li><i style="background:var(--dream-violet)"></i>#a99ab8</li><li><i style="background:var(--dream-rose)"></i>#d79a78</li><li><i style="background:var(--dream-pink)"></i>#b8616a</li></ul></section>
+<section class="type"><strong>Aa</strong><div><h2>Albert Sans, and nothing else.</h2><p class="soft">Headlines are light, large and tight. Text is regular. Sentence case, no italics, no capitals for effect. Zażółć gęślą jaźń: it speaks Polish too.</p></div></section>
+<div class="pics"><i style="background-image:url(../../site/media/learn/fly.jpg);background-position:50% 50%"></i><i style="background-image:url(../../site/media/learn/horses.jpg);background-position:62% 50%"></i><i style="background-image:url(../../site/media/small.jpg);background-position:50.5% 50%"></i><i style="background-image:url(../../site/media/learn/lamp.jpg);background-position:50% 50%"></i><i style="background-image:url(../../site/media/learn/bed.jpg);background-position:62% 50%"></i><i style="background-image:url(../../site/media/learn/horses-mist.jpg);background-position:58% 50%"></i><i style="background-image:url(../../site/media/learn/garden-lamp.jpg);background-position:50% 50%"></i></div>
+<section class="parts">
+  <div><div class="note"><span class="play"><svg width="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="bars"><i style="height:46%"></i><i style="height:60%"></i><i style="height:24%"></i><i style="height:92%"></i><i style="height:70%"></i><i style="height:34%"></i><i style="height:24%"></i><i style="height:24%"></i><i style="height:16%"></i><i style="height:92%"></i><i style="height:40%"></i><i style="height:60%"></i><i style="height:16%"></i><i style="height:46%"></i><i style="height:40%"></i><i style="height:40%"></i><i style="height:78%"></i><i style="height:60%"></i><i style="height:34%"></i><i style="height:24%"></i><i style="height:60%"></i><i style="height:46%"></i><i style="height:16%"></i><i style="height:60%"></i><i style="height:60%"></i><i style="height:46%"></i><i style="height:34%"></i><i style="height:60%"></i><i style="height:60%"></i><i style="height:78%"></i><i style="height:24%"></i><i style="height:28%"></i><i style="height:78%"></i><i style="height:92%"></i><i style="height:40%"></i><i style="height:46%"></i></span><span class="soft" style="font-variant-numeric:tabular-nums">0:27</span></div><ul class="tags"><li>City</li><li>Horses</li><li>Water</li><li>Home</li></ul></div>
+  <div class="btns"><span class="btn">Start your dream journal</span><span class="btn btn-quiet">Keep recording</span></div>
+  <svg class="rings" viewBox="0 0 240 240"><circle cx="120" cy="120" r="22" opacity="0.60"/><circle cx="120" cy="120" r="36" opacity="0.53"/><circle cx="120" cy="120" r="50" opacity="0.45"/><circle cx="120" cy="120" r="64" opacity="0.38"/><circle cx="120" cy="120" r="78" opacity="0.30"/><circle cx="120" cy="120" r="92" opacity="0.22"/><circle cx="120" cy="120" r="106" opacity="0.15"/><circle cx="120" cy="120" r="8" fill="#f1e3cc" stroke="none"/></svg>
+</section>
+<section class="end day"><h2>So, where were you last night?</h2><div class="logo"><svg viewBox="5 0 10 39" fill="currentColor" aria-hidden="true"><path d="M5 0h10v25H5z"/><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7"/></svg><span>Speak with Dreams</span></div></section>
+</body>
+</html>

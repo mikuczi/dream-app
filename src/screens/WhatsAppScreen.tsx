@@ -1,17 +1,50 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { whatsappReady, formatNumber, whatsappUrl, getLinkCode, isWhatsAppConnected } from '../lib/whatsappLink'
 import './WhatsAppScreen.css'
 
 interface WhatsAppScreenProps {
   onBack: () => void
+  /** There is an account (signed in, or this phone's own) for dreams to land in */
+  hasAccount: boolean
 }
 
-export function WhatsAppScreen({ onBack }: WhatsAppScreenProps) {
-  const [copied, setCopied] = useState(false)
+const ERRORS: Record<string, string> = {
+  sign_in_required: 'Your journal isn\'t online yet. Check your connection and try again.',
+  no_account: 'Your journal isn\'t online yet. Check your connection and try again.',
+}
 
-  function handleCopy() {
-    navigator.clipboard.writeText('+18007383743').catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
+  const [connected, setConnected] = useState(false)
+  const [code, setCode] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Check on open, and again whenever the person comes back from WhatsApp.
+  useEffect(() => {
+    if (!whatsappReady || !hasAccount) return
+    let alive = true
+    const check = () => isWhatsAppConnected()
+      .then(c => { if (alive && c) { setConnected(true); setCode(null) } })
+      .catch(() => {})
+    check()
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', onVisible)
+    // While a code is waiting, look every few seconds (the message can arrive any moment).
+    const timer = code ? window.setInterval(check, 4000) : undefined
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVisible); window.clearInterval(timer) }
+  }, [hasAccount, code])
+
+  async function handleConnect() {
+    setBusy(true); setError(null)
+    try {
+      const { code } = await getLinkCode()
+      setCode(code)
+    } catch (err) {
+      const key = err instanceof Error ? err.message : ''
+      setError(ERRORS[key] ?? 'Couldn\'t get a code right now. Try again in a minute.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -19,9 +52,9 @@ export function WhatsAppScreen({ onBack }: WhatsAppScreenProps) {
       {/* Header */}
       <div className="wa-header">
         <button className="wa-back-btn" onClick={onBack} aria-label="Go back">
-          ← back
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
-        <span className="wa-header-title">WhatsApp Journal</span>
+        <span className="wa-header-title">WhatsApp</span>
       </div>
 
       <div className="wa-scroll">
@@ -32,7 +65,7 @@ export function WhatsAppScreen({ onBack }: WhatsAppScreenProps) {
               <div className="wa-chat-header">
                 <div className="wa-chat-avatar" />
                 <div className="wa-chat-name-block">
-                  <span className="wa-chat-name">Reverie</span>
+                  <span className="wa-chat-name">Speak with Dreams</span>
                   <span className="wa-chat-status">
                     <span className="wa-status-dot" />
                     online
@@ -42,7 +75,7 @@ export function WhatsAppScreen({ onBack }: WhatsAppScreenProps) {
               <div className="wa-chat-body">
                 <div className="wa-bubble wa-bubble-right">
                   <div className="wa-voice-note">
-                    <div className="wa-voice-play">▶</div>
+                    <div className="wa-voice-play"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z" /></svg></div>
                     <div className="wa-voice-bars">
                       {Array.from({ length: 22 }, (_, i) => (
                         <div
@@ -58,7 +91,7 @@ export function WhatsAppScreen({ onBack }: WhatsAppScreenProps) {
                   </div>
                 </div>
                 <div className="wa-bubble wa-bubble-left">
-                  <span className="wa-bubble-text">✦ Dream logged. Sweet dreams.</span>
+                  <span className="wa-bubble-text">Got it. Reading your dream…</span>
                 </div>
               </div>
             </div>
@@ -67,37 +100,64 @@ export function WhatsAppScreen({ onBack }: WhatsAppScreenProps) {
 
         {/* Title + description */}
         <div className="wa-content">
-          <h1 className="wa-title">Log dreams without opening the app.</h1>
+          <h1 className="wa-title">Just send a voice note.</h1>
           <p className="wa-desc">
-            Add our number to WhatsApp. Send yourself a voice note when you wake up.
-            We transcribe it, analyze it, and add it to your journal automatically.
+            Send a voice note to the dream line when you wake up. It appears in your journal
+            right away, then gets transcribed and read while you get on with your morning.
           </p>
 
-          {/* Number card */}
-          <div className="wa-number-card">
-            <span className="wa-number">+1 (800) REVERIE</span>
-            <button className="wa-copy-btn" onClick={handleCopy}>
-              {copied ? '✓ Copied' : 'Copy'}
-            </button>
-          </div>
-
-          {/* Steps */}
-          <div className="wa-steps">
-            {[
-              'Add the number to your contacts',
-              'Send a voice note describing your dream',
-              'It appears in your journal within seconds',
-            ].map((step, i) => (
-              <div key={i} className="wa-step">
-                <span className="wa-step-num">{i + 1}</span>
-                <p className="wa-step-text">{step}</p>
+          {!whatsappReady ? (
+            <p className="wa-state">The dream line isn't open yet. It's coming soon.</p>
+          ) : !hasAccount ? (
+            <p className="wa-state">Your journal needs to be online once to connect WhatsApp. Check your connection and come back.</p>
+          ) : connected ? (
+            <>
+              <div className="wa-number-card">
+                <div className="wa-connected">
+                  <span className="wa-connected-label">Connected</span>
+                  <span className="wa-number">{formatNumber()}</span>
+                </div>
+                <a className="wa-copy-btn" href={whatsappUrl()} target="_blank" rel="noopener noreferrer">
+                  Open
+                </a>
               </div>
-            ))}
-          </div>
+              <p className="wa-hint">Send a voice note any time. You'll see it here while it's being read.</p>
+            </>
+          ) : code ? (
+            <>
+              <div className="wa-code-card" role="status">
+                <span className="wa-code-label">Your code</span>
+                <span className="wa-code">{code}</span>
+                <span className="wa-code-hint">Send "LINK {code}" from WhatsApp. It works once, for 15 minutes.</span>
+              </div>
+              <a className="wa-connect-btn" href={whatsappUrl(`LINK ${code}`)} target="_blank" rel="noopener noreferrer">
+                Open WhatsApp and send
+              </a>
+              <p className="wa-hint">Waiting for your message…</p>
+            </>
+          ) : (
+            <>
+              <button className="wa-connect-btn" onClick={handleConnect} disabled={busy}>
+                {busy ? 'Getting your code…' : 'Connect WhatsApp'}
+              </button>
+              <div className="wa-steps">
+                {[
+                  'Tap Connect. WhatsApp opens with a short code typed in',
+                  'Send it, so we know the number is yours',
+                  'From then on, voice notes go straight into your journal',
+                ].map((step, i) => (
+                  <div key={i} className="wa-step">
+                    <span className="wa-step-num">{i + 1}</span>
+                    <p className="wa-step-text">{step}</p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {error && <p className="wa-error" role="alert">{error}</p>}
 
-          {/* Disclaimer */}
           <p className="wa-disclaimer">
-            This feature requires a Reverie account.
+            Voice notes are transcribed and read by AI. They start private in your journal.
           </p>
         </div>
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sample 5: the same post, right and wrong, 1600 x 1130</title>
+<!-- The wrong side breaks the rules on purpose. Never copy from it. -->
+<link rel="stylesheet" href="kit.css">
+<style>
+body { width: 1600px; height: 1130px; display: grid; grid-template-columns: repeat(2, 600px); justify-content: space-between; padding: 72px 120px 0; }
+h2 { font-size: 44px; margin-bottom: 26px; }
+.post { position: relative; width: 600px; height: 750px; overflow: hidden; border-radius: 6px; }
+.why { display: grid; gap: 8px; margin-top: 26px; font-size: 21px; line-height: 1.4; }
+.right { background: url(../../site/media/small.jpg) 35% 100% / auto 126%; }
+.right::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #07090c00 46%, #07090cd9 96%); }
+.right p { position: absolute; z-index: 1; left: 46px; bottom: 42px; width: 440px; font-size: 50px; font-weight: 350; line-height: 1.04; letter-spacing: -0.038em; text-wrap: balance; }
+.wrong { background: radial-gradient(circle at 30% 20%, #a78bfa, transparent 55%), radial-gradient(circle at 80% 75%, #ec4899, transparent 55%), linear-gradient(160deg, #4c1d95, #1e1b4b); color: #fff; text-align: center; font-family: Georgia, serif; }
+.wrong b { position: absolute; inset: 210px 30px auto; font-size: 62px; line-height: 1.12; font-style: italic; text-shadow: 0 0 30px #f0abfc; }
+.wrong u { position: absolute; inset: 460px 0 auto; font: 700 19px system-ui, sans-serif; letter-spacing: 0.14em; text-decoration: none; }
+.wrong s { position: absolute; left: 50%; bottom: 74px; translate: -50% 0; padding: 16px 28px; border-radius: 12px; background: #000; font: 600 20px system-ui, sans-serif; text-decoration: none; white-space: nowrap; }
+.wrong i { position: absolute; font: 56px system-ui; }
+</style>
+<body>
+<div>
+  <h2>Right</h2>
+  <div class="post right"><p>The flowers were taller than our house.</p></div>
+  <ul class="why soft"><li>One place from one dream, with one small light.</li><li>A line somebody would really say.</li><li>Albert Sans, light, lower left, clear of the child.</li><li>Nothing to sell. The caption has the link.</li></ul>
+</div>
+<div>
+  <h2>Wrong</h2>
+  <div class="post wrong"><i style="left:60px;top:80px">✨</i><i style="right:70px;top:120px">🌙</i><i style="left:270px;top:530px">🔮</i><b>Unlock the Secrets of Your Subconscious!</b><u>JOIN 100,000+ DREAMERS</u><s>Download on the App Store</s></div>
+  <ul class="why soft"><li>Purple glow and emoji instead of a real place.</li><li>Big mystical words nobody says out loud.</li><li>A bold italic serif, centred, with a glow and capitals.</li><li>An invented number and an app that isn’t out yet.</li></ul>
+</div>
+</body>
+</html>

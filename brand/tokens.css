@@ -1,0 +1,47 @@
+/* Speak with Dreams: brand values for anything made OUTSIDE the app (posts, slides, mock-ups, emails).
+   Inside the app, use src/styles/global.css. If the two ever disagree, global.css is right: fix this file. */
+:root {
+  /* Night: the ground for almost everything */
+  --bg: #07090c;
+  --bg-elevated: #11151b;
+  --bg-card: #141a22;
+  --text-primary: #f3ece1;
+  --text-secondary: rgba(243, 236, 225, 0.66);
+  --text-tertiary: rgba(243, 236, 225, 0.42);   /* marks and unlit things, not text people must read */
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --unlit: rgba(243, 236, 225, 0.12);           /* a door with no dream behind it */
+
+  /* Lamp: the one light */
+  --lamp: #f1e3cc;
+  --on-lamp: #14171c;
+
+  /* Morning: the light part of the website. Put these on a lamp-coloured section. */
+  --day-bg: #f1e3cc;
+  --day-text: #14171c;
+  --day-soft: #574f43;
+
+  /* Dream colours: small marks in charts, never backgrounds or text */
+  --dream-teal: #8097c4;
+  --dream-violet: #a99ab8;
+  --dream-rose: #d79a78;
+  --dream-pink: #b8616a;
+
+  /* Type: one family */
+  --font-ui: 'Albert Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  /* Shape */
+  --door: 4px;            /* doors and pictures: almost square */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;      /* tiles */
+  --radius-xl: 28px;      /* sheets */
+  --pill: 999px;          /* buttons, tags */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Film grain, laid over the whole picture at 5 to 7% */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}

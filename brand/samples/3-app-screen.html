@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sample 3: an app screen, 390 x 844</title>
+<!-- A made-up "Your week" screen that shows the app's parts together. It is not in the app.
+     In the app, use the real parts: NightDoors, BottomBar, .btn-quiet.
+     The record button is the bright one here, so the button on the page is quiet.
+     The Patterns icon (five doors) is a suggestion; the app still shows two sparkles. -->
+<link rel="stylesheet" href="kit.css">
+<style>
+body { width: 390px; height: 844px; }
+main { padding: 62px 20px 0; }
+.when { font-size: 15px; }
+h1 { margin: 10px 0 24px; font-size: 46px; letter-spacing: -0.035em; }
+.doors { display: flex; align-items: flex-end; gap: 5px; height: 188px; }
+.doors i { flex: 1; height: 34%; border-radius: var(--door); background: var(--unlit); }
+.doors .lit { height: 74%; flex-grow: 1.8; background: var(--lamp); }
+.doors .open { height: 100%; flex-grow: 7; background: url(../../public/photos/night/water.jpg) 50% 45% / cover; }
+.days { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; }
+.quote { margin-top: 22px; font-size: 17px; line-height: 1.4; }
+.quote small { display: block; margin-top: 4px; font-size: 14px; }
+.ask { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 28px; font-weight: 300; line-height: 1.14; letter-spacing: -0.025em; color: var(--lamp); text-wrap: balance; }
+.btn { width: 100%; min-height: 52px; margin-top: 24px; font-size: 16px; font-weight: 600; }
+nav { position: absolute; left: 0; right: 0; bottom: 0; height: 104px; display: flex; justify-content: center; align-items: center; gap: 10px; padding-bottom: 14px; background: var(--bg); border-top: 0.5px solid var(--border); }
+.tabs { display: flex; padding: 5px; border-radius: var(--pill); background: var(--bg-elevated); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); }
+.tabs span { width: 62px; height: 52px; border-radius: var(--pill); display: grid; place-items: center; align-content: center; gap: 3px; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--text-secondary); }
+.tabs .on { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); }
+.tabs svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rec { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--lamp); color: var(--on-lamp); }
+</style>
+<body>
+<main>
+  <p class="when soft">Your week, 14 to 20 December</p>
+  <h1>Water keeps finding you.</h1>
+  <div class="doors" role="img" aria-label="Seven nights. Tuesday, Thursday and Saturday are lit; Thursday is open."><i></i><i class="lit"></i><i></i><i class="open"></i><i></i><i class="lit"></i><i></i></div>
+  <p class="quote">“I was home, but underwater. The lamp was still on.”<small class="soft">Thursday, 6:12</small></p>
+  <p class="ask">What have you said yes to that is up to your ankles now?</p>
+  <div class="btn btn-quiet">Open the three dreams</div>
+</main>
+<nav>
+  <div class="tabs">
+    <span><svg viewBox="0 0 24 24"><path d="M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.2Z"/><path d="M9.5 20.5V15a2.5 2.5 0 0 1 5 0v5.5"/></svg>Home</span>
+    <span class="on"><svg viewBox="0 0 24 24"><path d="M4 20V13M8 20V13M12 20V4M16 20V13M20 20V13"/></svg>Patterns</span>
+    <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3.1"/><path d="M6.3 18.6c1.3-2.2 3.3-3.4 5.7-3.4s4.4 1.2 5.7 3.4"/></svg>You</span>
+  </div>
+  <div class="rec"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></div>
+</nav>
+</body>
+</html>

@@ -1,0 +1,96 @@
+
+> dream-journal@0.1.0 build
+> tsc && vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 150 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                      1.80 kB │ gzip:   0.75 kB
+dist/assets/GalleryScreen-D_6J96X7.css               1.23 kB │ gzip:   0.56 kB
+dist/assets/BookmarksScreen-BuLKBAJf.css             1.28 kB │ gzip:   0.50 kB
+dist/assets/MySymbolsScreen-BPfd0rOX.css             1.36 kB │ gzip:   0.51 kB
+dist/assets/DraftsScreen-BPPSSeF_.css                1.42 kB │ gzip:   0.52 kB
+dist/assets/MyPlacesScreen-C-bq9CW0.css              1.50 kB │ gzip:   0.54 kB
+dist/assets/MyCharactersScreen-CBDckYDE.css          1.55 kB │ gzip:   0.53 kB
+dist/assets/CollectionsScreen-CQ70Gfyo.css           1.59 kB │ gzip:   0.56 kB
+dist/assets/LibraryScreen-BuEZfULB.css               1.82 kB │ gzip:   0.61 kB
+dist/assets/VoiceQuestionsScreen-BtsDxQR1.css        1.89 kB │ gzip:   0.73 kB
+dist/assets/SearchScreen-C8OVgJqN.css                1.90 kB │ gzip:   0.60 kB
+dist/assets/DashboardScreen-DjI2WQ5P.css             2.18 kB │ gzip:   0.70 kB
+dist/assets/DreamerDigestScreen-0bUHy2zQ.css         2.44 kB │ gzip:   0.65 kB
+dist/assets/AskDreamsScreen-05fUx_UY.css             2.68 kB │ gzip:   0.88 kB
+dist/assets/PaywallScreen-DQpQ15y0.css               3.48 kB │ gzip:   1.00 kB
+dist/assets/UserProfileScreen-CYECo-fS.css           3.90 kB │ gzip:   1.05 kB
+dist/assets/SettingsScreen-D3dwtRmx.css              4.01 kB │ gzip:   1.32 kB
+dist/assets/DailyLimitPaywall-DBNCHKHf.css           4.46 kB │ gzip:   1.23 kB
+dist/assets/RecordingScreen-M8Ujh-JP.css             4.66 kB │ gzip:   1.39 kB
+dist/assets/StoryViewer-DsDqwmeM.css                 4.76 kB │ gzip:   1.35 kB
+dist/assets/DreamConstellationScreen-DnLF5Fiw.css    4.94 kB │ gzip:   1.23 kB
+dist/assets/PatternsScreen-ClBe8rYk.css              4.96 kB │ gzip:   1.58 kB
+dist/assets/WhatsAppScreen-DAnk4_uN.css              5.09 kB │ gzip:   1.29 kB
+dist/assets/InsightsScreen-DZ3RJ3JJ.css              6.82 kB │ gzip:   1.53 kB
+dist/assets/LogScreen-aayc5O1o.css                   7.61 kB │ gzip:   1.70 kB
+dist/assets/MeScreen-CdoErq-K.css                    8.60 kB │ gzip:   2.06 kB
+dist/assets/JournalScreen-BGDAZdoZ.css              11.79 kB │ gzip:   2.49 kB
+dist/assets/DreamCircleScreen-nIp0fZb1.css          11.86 kB │ gzip:   2.27 kB
+dist/assets/SocialScreen-Ca_DoKgP.css               12.16 kB │ gzip:   2.52 kB
+dist/assets/DreamDetailScreen-DhnrPTLA.css          15.48 kB │ gzip:   3.22 kB
+dist/assets/index-DZY9f5L6.css                      34.97 kB │ gzip:   8.48 kB
+dist/assets/index-CBTaSlaa.js                        0.55 kB │ gzip:   0.38 kB
+dist/assets/index-CqJvX5CO.js                        0.60 kB │ gzip:   0.36 kB
+dist/assets/web-DiUf4Wfz.js                          0.80 kB │ gzip:   0.24 kB
+dist/assets/web-lWCg3MYF.js                          1.00 kB │ gzip:   0.49 kB
+dist/assets/BookmarksScreen-trS4mUtg.js              1.13 kB │ gzip:   0.51 kB
+dist/assets/MySymbolsScreen--sQs_ABI.js              1.16 kB │ gzip:   0.50 kB
+dist/assets/GalleryScreen-D2Zxgk_l.js                1.29 kB │ gzip:   0.57 kB
+dist/assets/DraftsScreen-CNIqtUEC.js                 1.45 kB │ gzip:   0.64 kB
+dist/assets/MyCharactersScreen-CkBXGYLX.js           1.85 kB │ gzip:   0.83 kB
+dist/assets/CollectionsScreen-C7AGIBJM.js            2.07 kB │ gzip:   0.76 kB
+dist/assets/MyPlacesScreen-ChpHGkV6.js               2.10 kB │ gzip:   0.96 kB
+dist/assets/SearchScreen-3kT77gi2.js                 2.22 kB │ gzip:   0.95 kB
+dist/assets/DreamerDigestScreen-Dg7zdicF.js          2.83 kB │ gzip:   0.97 kB
+dist/assets/DashboardScreen-DjMlqpXN.js              2.92 kB │ gzip:   1.03 kB
+dist/assets/LibraryScreen-CTp_o_jH.js                3.02 kB │ gzip:   1.28 kB
+dist/assets/UserProfileScreen-DyffJg7c.js            3.07 kB │ gzip:   1.13 kB
+dist/assets/useSpeechRecognition-fTSKYqf5.js         3.21 kB │ gzip:   1.41 kB
+dist/assets/PaywallScreen-CQn45Xgn.js                3.27 kB │ gzip:   0.98 kB
+dist/assets/DailyLimitPaywall-Y7YXcqGw.js            3.40 kB │ gzip:   1.23 kB
+dist/assets/AskDreamsScreen-DW03DGeL.js              3.91 kB │ gzip:   1.79 kB
+dist/assets/web-CDbAOO7P.js                          4.59 kB │ gzip:   1.36 kB
+dist/assets/RecordingScreen-BjjBc6j_.js              4.99 kB │ gzip:   2.11 kB
+dist/assets/WhatsAppScreen-DgQYpoJE.js               5.33 kB │ gzip:   2.01 kB
+dist/assets/VoiceQuestionsScreen-CCHzGLvt.js         6.16 kB │ gzip:   2.75 kB
+dist/assets/StoryViewer-WA5PJhbJ.js                  6.24 kB │ gzip:   1.97 kB
+dist/assets/SettingsScreen-CWmqduLl.js               6.80 kB │ gzip:   2.80 kB
+dist/assets/PatternsScreen-LibFHKPd.js               7.20 kB │ gzip:   2.56 kB
+dist/assets/InsightsScreen-DX7wcALa.js               7.59 kB │ gzip:   2.18 kB
+dist/assets/MeScreen-B_6f8q9b.js                     8.94 kB │ gzip:   2.96 kB
+dist/assets/JournalScreen-DAjR_jz7.js                9.17 kB │ gzip:   2.97 kB
+dist/assets/DreamCircleScreen-FUFuaBi1.js           10.11 kB │ gzip:   3.15 kB
+dist/assets/DreamConstellationScreen-j4YDfjx-.js    10.50 kB │ gzip:   3.93 kB
+dist/assets/LogScreen-DMOURhee.js                   10.62 kB │ gzip:   3.82 kB
+dist/assets/DreamDetailScreen-CWvB32ka.js           12.90 kB │ gzip:   3.97 kB
+dist/assets/symbols-Bomb5a5J.js                     16.43 kB │ gzip:   5.82 kB
+dist/assets/SocialScreen-CSwH3eAE.js                16.59 kB │ gzip:   4.37 kB
+dist/assets/index-D7yyo9jf.js                      749.81 kB │ gzip: 195.07 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.43s
+✔ Copying web assets from dist to ios/App/App/public in 25.15ms
+✔ Creating capacitor.config.json in ios/App/App in 671.83μs
+✔ copy ios in 44.02ms
+✔ Updating iOS plugins in 1.26ms
+[info] All Capacitor plugins have a Package.swift file and will be included in Package.swift
+[info] Writing Package.swift
+[info] Found 4 Capacitor plugins for ios:
+       @capacitor-community/speech-recognition@8.0.0
+       @capacitor/haptics@8.0.2
+       @capacitor/keyboard@8.0.6
+       @capacitor/local-notifications@8.3.2
+✔ update ios in 22.66ms
+[info] Sync finished in 0.081s

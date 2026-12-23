@@ -1,0 +1,47 @@
+.voice-input { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.voice-input-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 18px;
+  border-radius: 24px;
+  background: var(--bg-card);
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.35;
+  -webkit-tap-highlight-color: transparent;
+}
+.voice-input-text { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.voice-input-text.is-hint { color: var(--text-secondary); }
+.voice-input-mic {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+.voice-input.is-on .voice-input-mic > svg { opacity: 0; }
+.voice-input-rings { position: absolute; inset: -14px; width: 72px; height: 72px; pointer-events: none; }
+
+.voice-input.is-title .voice-input-main { background: none; padding: 0; border-radius: 0; align-items: flex-start; }
+.voice-input.is-title .voice-input-text { padding: 4px 0; font-size: 30px; line-height: 1.16; font-weight: 500; letter-spacing: -0.022em; }
+.voice-input.is-title .voice-input-text.is-hint { color: var(--text-tertiary); }
+
+.voice-input.is-note .voice-input-main { align-items: flex-end; border-radius: var(--radius-lg); }
+.voice-input.is-note .voice-input-text { align-self: center; padding: 12px 0; white-space: pre-wrap; }
+
+.voice-input-side {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.voice-input-side.is-quiet { color: var(--text-secondary); font-weight: 400; }

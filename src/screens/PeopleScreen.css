@@ -1,0 +1,16 @@
+.people { height: 100%; overflow-y: auto; background: var(--bg); padding-bottom: 40px; }
+.people-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-end; padding-top: var(--top); background: var(--bg); border-bottom: 1px solid var(--border); }
+.people-head .me-tabs { position: static; margin: 0; padding: 0; border: 0; background: none; }
+.people-back { width: 56px; height: 48px; display: grid; place-items: center; }
+.people-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.people-list { list-style: none; padding: 8px 20px; }
+.people-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.people-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; }
+.people-photo { flex: none; display: grid; place-items: center; width: 40px; height: 56px; border-radius: 3px; overflow: hidden; background: var(--bg-card); font-size: 18px; }
+.people-photo img { width: 100%; height: 100%; object-fit: cover; }
+.people-name { min-width: 0; display: flex; flex-direction: column; }
+.people-name b { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-name small { font-size: 15px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-follow { flex: none; height: 44px; padding: 0 18px; border-radius: 22px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600; }
+.people-follow.is-on { background: var(--bg-card); color: var(--text-primary); }
+.people-list .is-loading .people-name b { display: block; width: 130px; height: 16px; background: var(--bg-card); }

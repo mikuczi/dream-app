@@ -47,14 +47,13 @@
 .paywall-star {
   font-size: 28px;
   line-height: 1;
-  color: rgba(155, 140, 255, 0.9);
+  color: rgba(241, 227, 204, 0.9);
 }
 
 .paywall-title {
   font-family: var(--font-display);
   font-size: 28px;
   font-weight: 400;
-  font-style: italic;
   color: var(--text-primary);
   line-height: 1;
 }
@@ -65,7 +64,7 @@
   color: var(--text-secondary);
 }
 
-/* ── Tier cards ──────────────────────────────────────────── */
+/* ── A year or a month ───────────────────────────────────── */
 .paywall-tiers {
   display: flex;
   gap: 10px;
@@ -73,135 +72,82 @@
 
 .paywall-tier {
   flex: 1;
-  padding: 14px 14px;
+  padding: 14px;
   background: var(--bg-card);
   border: 1.5px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-  position: relative;
+  transition: border-color 0.15s;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
 .paywall-tier.selected {
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.paywall-tier-ai {
-  border-color: rgba(155, 140, 255, 0.3);
-}
-
-.paywall-tier-ai.selected {
-  border-color: rgba(155, 140, 255, 0.7);
-  background: rgba(155, 140, 255, 0.07);
-}
-
-.paywall-tier-badge {
-  position: absolute;
-  top: -10px;
-  right: 12px;
-  background: rgba(155, 140, 255, 0.9);
-  color: white;
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 10px;
-  letter-spacing: 0.03em;
-}
-
-.paywall-tier-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px;
+  border-color: var(--lamp);
 }
 
 .paywall-tier-name {
   font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--text-secondary);
 }
 
 .paywall-tier-price {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 26px;
   font-weight: 400;
   color: var(--text-primary);
-  line-height: 1;
-}
-
-.paywall-tier-per {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  color: var(--text-tertiary);
+  line-height: 1.1;
 }
 
 .paywall-tier-desc {
   font-family: var(--font-ui);
-  font-size: 11px;
-  color: var(--text-tertiary);
+  font-size: 13px;
+  color: var(--text-secondary);
   line-height: 1.4;
 }
 
-/* ── Feature list ────────────────────────────────────────── */
-.paywall-features {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.paywall-feature-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transition: opacity 0.2s;
-}
-
-.paywall-feature-group-dim {
-  opacity: 0.4;
-}
-
-.paywall-feature-group-label {
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.paywall-feature-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.paywall-feature-check {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: rgba(155, 140, 255, 0.8);
-  width: 14px;
-  flex-shrink: 0;
-  text-align: center;
-}
-
-.paywall-feature-icon {
-  font-size: 15px;
-  width: 20px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.paywall-feature-text {
+.paywall-founding {
   font-family: var(--font-ui);
   font-size: 14px;
+  color: var(--lamp);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ── Free next to paid ───────────────────────────────────── */
+.paywall-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.paywall-compare th,
+.paywall-compare td {
+  padding: 10px 8px 10px 0;
+  font-weight: 400;
   color: var(--text-secondary);
+  vertical-align: top;
+}
+
+.paywall-compare tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.paywall-compare tr > :last-child {
+  color: var(--text-primary);
+  padding-right: 0;
+}
+
+.paywall-compare thead th {
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* ── CTA ─────────────────────────────────────────────────── */
@@ -229,9 +175,16 @@
   opacity: 0.85;
 }
 
+.paywall-error {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--dream-rose);
+  text-align: center;
+}
+
 .paywall-legal {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 

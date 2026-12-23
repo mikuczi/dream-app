@@ -63,7 +63,7 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
         text: communityCount > 0
           ? `You and ${communityCount + ids.length} others dreamed about ${sym.toLowerCase()} this month.`
           : `${sym} has appeared in ${ids.length} of your dreams this month.`,
-        notifText: `${sym} is a recurring symbol in your dreams ✦`,
+        notifText: `${sym} is a recurring symbol in your dreams`,
         dreamIds: ids,
         createdAt: new Date().toISOString(),
       })
@@ -84,7 +84,7 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
         count: ids.length,
         communityCount,
         text: `You and ${communityCount} others in the community dreamed about ${sym.toLowerCase()} recently.`,
-        notifText: `${communityCount} dreamers share your ${sym.toLowerCase()} symbol ✦`,
+        notifText: `${communityCount} dreamers share your ${sym.toLowerCase()} symbol`,
         dreamIds: ids,
         createdAt: new Date().toISOString(),
       })
@@ -99,7 +99,7 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
       symbol: 'first dream',
       count: 1,
       text: 'You shared your first dream with the community.',
-      notifText: 'Your first dream is now part of the collective ✦',
+      notifText: 'Your first dream is now part of the collective',
       dreamIds: [],
       createdAt: new Date().toISOString(),
     })
@@ -111,7 +111,7 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
       symbol: 'one week',
       count: 7,
       text: 'A full week of dreams logged.',
-      notifText: 'One week of dreams — your subconscious is speaking ✦',
+      notifText: 'One week of dreams — your subconscious is speaking',
       dreamIds: [],
       createdAt: new Date().toISOString(),
     })

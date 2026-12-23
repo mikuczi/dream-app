@@ -56,7 +56,6 @@ No React Router. Navigation is pure `useState`:
 | `dj_onboarded` | "1" |
 | `dj_seen_badges` | badge ID array |
 | `dj_checkin_date` | date string |
-| `dj_daily_recordings` | `{ date, count }` — free tier limit |
 
 ## Design Rules
 
@@ -64,12 +63,17 @@ No React Router. Navigation is pure `useState`:
 - **No hardcoded colors/sizes** — always use `var(--token)` from `global.css`
 - **No React Router, no Tailwind, no CSS Modules**
 - **Fade transitions only** — no horizontal slides
-- Fonts: `Instrument Serif` (display/italic) + `Space Grotesk` (UI)
+- Font: `Albert Sans` for everything
+- Look, voice and words: [`brand/BRAND.md`](brand/BRAND.md)
 
-## Free Tier Limit
+## Plans
 
-Free users can record **3 dreams per day**. Tracked in `dj_daily_recordings`.
-After 3, the paywall (`DailyLimitPaywall`) is shown instead of the recorder.
+Prices and free limits live in `src/lib/plan.ts`. The server counts AI readings in `backend/analyzeRoute.js`.
+
+- **Free for good:** as many dreams as you like, 3 AI readings and then 1 a month, patterns from the last 30 days.
+- **Premium:** €7.99 a month or €49.99 a year.
+
+Payments are closed until `VITE_PAYMENTS_OPEN=true`. Don't set it before a payment also unlocks the plan.
 
 ## Environment Variables
 

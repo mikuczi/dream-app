@@ -1,0 +1,9 @@
+/* One picture, seen through two doors */
+.twin-doors { --w: calc(var(--h) * 0.4); --gap: calc(var(--h) * 0.045); display: flex; gap: var(--gap); height: var(--h); flex: none; }
+.twin-doors i { position: relative; width: var(--w); height: 100%; border-radius: clamp(3px, calc(var(--h) * 0.014), 6px); overflow: hidden; background: rgba(243, 236, 225, 0.1); }
+.twin-doors i::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--w) * 2 + var(--gap)); background: var(--pic) center / cover; transition: opacity 0.9s var(--ease-out), clip-path 0.9s var(--ease-out); }
+.twin-doors i + i::before { left: auto; right: 0; opacity: 0; clip-path: inset(0 0 0 100%); }
+.is-met.twin-doors i + i::before { opacity: 1; clip-path: inset(0); }
+.is-looking.twin-doors i + i { animation: door-look 0.62s steps(2, jump-none) infinite; }
+@keyframes door-look { 0% { background: rgba(243, 236, 225, 0.08); } 50% { background: rgba(241, 227, 204, 0.5); } 100% { background: rgba(243, 236, 225, 0.14); } }
+@media (prefers-reduced-motion: reduce) { .twin-doors i::before { transition: none; } .is-looking.twin-doors i + i { animation: none; } }

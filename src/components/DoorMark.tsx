@@ -1,0 +1,10 @@
+/** The brand mark: a lit door and its light on the floor. Not lit = the door is only ajar. */
+export function DoorMark({ size = 28, lit = true }: { size?: number; lit?: boolean }) {
+  return (
+    <svg width={size / 2} height={size} viewBox="0 0 20 40" fill="currentColor" aria-hidden="true">
+      {lit
+        ? <><path d="M5 0h10v25H5z" /><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7" /></>
+        : <><path d="M5 0h10v25H5z" opacity=".16" /><path d="M13.6 0H15v25h-1.4z" /><path d="M13.8 27h1.4v2h-1.4zM14.2 31h1.2v1.6h-1.2zM14.6 34.6h1v1.2h-1z" opacity=".5" /></>}
+    </svg>
+  )
+}

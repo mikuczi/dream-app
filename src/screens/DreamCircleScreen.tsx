@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import './DreamCircleScreen.css'
+import { VoiceInput } from '../components/VoiceInput'
 import type { Dream, CircleInvitation, CircleMembership } from '../types/dream'
 import { lookupUserByEmail, sendCircleInvitation, subscribeInvitations, respondToInvitation, addCircleMembership, addMemberToCircle, createNotification, fetchPublicProfile } from '../lib/firestore'
 import type { AppNotification } from '../types/dream'
@@ -26,12 +27,10 @@ interface DreamCircleScreenProps {
 }
 
 const CIRCLE_COLORS = [
-  '#9B8CFF', '#7bb3f4', '#c97bf4', '#f4c97b', '#7bf4c4',
+  '#f1e3cc', '#7bb3f4', '#c97bf4', '#f4c97b', '#7bf4c4',
 ]
 
 export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentName, onUpdate, onBack }: DreamCircleScreenProps) {
-  const [editingName,   setEditingName]   = useState(false)
-  const [nameVal,       setNameVal]       = useState(circle.name)
   const [showAdd,       setShowAdd]       = useState(false)
   const [showColors,    setShowColors]    = useState(false)
   const [emailInput,      setEmailInput]      = useState('')
@@ -63,12 +62,6 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
     setEmailError('')
     setInviteEmail(null)
     setShowAdd(true)
-  }
-
-  function saveName() {
-    const trimmed = nameVal.trim()
-    if (trimmed) onUpdate({ ...circle, name: trimmed })
-    setEditingName(false)
   }
 
   function toggleMember(userId: string) {
@@ -148,7 +141,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
         circleName: invite.circleName,
         ownerUid: invite.fromUid,
         ownerName: invite.fromName,
-        color: '#9B8CFF',
+        color: '#f1e3cc',
         joinedAt: new Date().toISOString(),
       }
       addCircleMembership(currentUid, membership).catch(() => {})
@@ -203,23 +196,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
           </div>
         )}
 
-        {editingName ? (
-          <input
-            className="circle-name-input"
-            value={nameVal}
-            onChange={e => setNameVal(e.target.value)}
-            onBlur={saveName}
-            onKeyDown={e => e.key === 'Enter' && saveName()}
-            autoFocus
-          />
-        ) : (
-          <button className="circle-name-btn" onClick={() => setEditingName(true)}>
-            <span className="circle-name">{circle.name}</span>
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" opacity="0.4">
-              <path d="M2 10l1.5-.3L11 2.2a1 1 0 00-1.4-1.4L2 8.5 2 10z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"/>
-            </svg>
-          </button>
-        )}
+        <VoiceInput kind="title" label="Circle name" value={circle.name} onChange={name => onUpdate({ ...circle, name })} placeholder="Name your circle" maxLength={40} />
 
         <div className="circle-stats">
           <span className="circle-stat">
@@ -373,7 +350,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
                   <p className="circle-email-error">No account found for {inviteEmail}.</p>
                   <a
                     className="circle-invite-app-btn"
-                    href={`mailto:${inviteEmail}?subject=Join me on Reverie&body=Hey! I've been using Reverie to record and share my dreams. Come join me — download it at https://speakwithdreams.vercel.app`}
+                    href={`mailto:${inviteEmail}?subject=Join me on Speak with Dreams&body=Hey! I've been using Speak with Dreams to record and share my dreams. Come join me — download it at https://speakwithdreams.vercel.app`}
                   >
                     Send app invite to {inviteEmail}
                   </a>

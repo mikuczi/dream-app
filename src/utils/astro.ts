@@ -63,7 +63,7 @@ export function getZodiacSign(dob: string): ZodiacData {
 
 export function getZodiacSymbol(sign: ZodiacSign): string {
   const entry = ZODIAC_TABLE.find((z) => z.sign === sign)
-  return entry ? entry.symbol : '✦'
+  return entry ? entry.symbol : ''
 }
 
 export function getZodiacElement(sign: ZodiacSign): string {
@@ -272,7 +272,7 @@ export function getDreamInterpretation(dream: Dream): string[] {
   const insights: string[] = []
 
   // 1. Mood insight
-  insights.push(MOOD_INSIGHTS[dream.mood] ?? MOOD_INSIGHTS['strange'])
+  if (dream.mood) insights.push(MOOD_INSIGHTS[dream.mood])
 
   // 2. Tag insight — pick the first recognized tag
   let tagInsight: string | null = null

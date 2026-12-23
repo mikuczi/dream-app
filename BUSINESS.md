@@ -2,7 +2,7 @@
 
 ## What It Is
 
-Speak with Dreams (branded "reverie") is a voice-first dream journaling PWA. Users record dreams by speaking — the app transcribes, titles, and stores them. Premium tiers unlock AI interpretation, pattern analysis, social circles, and a constellation map of all their dreams.
+Speak with Dreams (branded "reverie") is a voice-first dream journaling PWA. Users record dreams by speaking — the app transcribes, titles, and stores them. The paid plan gives an AI reading for every dream and patterns from all of them.
 
 ## Target Audience
 
@@ -14,51 +14,41 @@ Speak with Dreams (branded "reverie") is a voice-first dream journaling PWA. Use
 
 ## Business Model
 
-### Free Tier
-- Record up to **3 dreams per day**
-- Basic journal (title, mood, tags, transcript)
-- Dream story (24h Instagram-style)
+Decided by Miki on 23 December 2026. Payments are not open yet.
+
+### Free for good
+- As many dreams as you like
+- 3 AI readings, then 1 a month
+- Patterns from the last 30 days
 - Private by default with visibility controls
 
-### Premium — €5.79/mo (€69.99/yr)
-- Unlimited daily recordings
-- Dream Constellation (3D star map of all dreams)
-- Recurring pattern & symbol insights
-- Dashboard analytics
-- Dream export
+### Premium — €7.99/mo or €49.99/yr
+- An AI reading for every dream (up to 30 a day)
+- Patterns from every dream you've told
 
-### Premium + AI — €9.99/mo (€89.99/yr)
-- Everything in Premium
-- AI dream interpretation (5 frameworks: Jungian, Freudian, Symbolic, Narrative, Neuroscience)
-- "Ask Your Dreams" AI chat (Q&A over your dream history)
-- Auto-generated analysis after each recording
-- Deeper pattern connections across dreams
-
-### Friends Plan — €7.49/mo (€89.99/yr)
-- Premium + AI for you + shareable dream circle
-- Circle members can view each other's dreams
-- Shared pattern analysis across circle
+### Founding places
+- The first 100 people pay €29.99 for their first year
 
 ## Key Metrics to Track
 
 - Day-1 / Day-7 retention (voice recording is high-friction — if they record once, they often come back)
-- Free-to-paid conversion rate (triggered at 3 dreams/day wall)
+- Free-to-paid conversion rate (when the free readings are used, or older dreams drop out of patterns)
 - Daily Active Dreamers (DAD)
 - Dreams recorded per user per week
 - Story views / circle engagement
 
 ## Monetisation Triggers
 
-1. **Daily limit wall** — shown after 3rd recording (high-intent moment)
-2. **AI interpretation gate** — shown when user taps "Analyze deeper"
-3. **Constellation locked** — teased in nav, requires premium
-4. **Circle size limit** — free tier limited to 1 circle of 3 people
+1. **AI readings** — after the 3 free ones, then 1 a month
+2. **Patterns** — when dreams older than 30 days are left out
+
+Recording is never limited.
 
 ## Competitive Positioning
 
 | App | Voice | AI Interp | Social | Price |
 |-----|-------|-----------|--------|-------|
-| Speak with Dreams | Yes | Yes | Yes (stories + circles) | €5.79/mo |
+| Speak with Dreams | Yes | Yes | Yes (stories + circles) | €7.99/mo |
 | DreamApp | No | Yes | Limited | ~$9.99/mo |
 | Reflect | No | No | No | Free |
 | Day One | No | No | No | $3.99/mo |

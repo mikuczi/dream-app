@@ -26,7 +26,7 @@ export function DashboardScreen({ dreams }: DashboardScreenProps) {
 
   const moodCounts = useMemo(() => {
     const c: Record<string, number> = {}
-    dreams.forEach(d => { c[d.mood] = (c[d.mood] ?? 0) + 1 })
+    dreams.forEach(d => { if (d.mood) c[d.mood] = (c[d.mood] ?? 0) + 1 })
     return Object.entries(c).sort((a, b) => b[1] - a[1])
   }, [dreams])
 

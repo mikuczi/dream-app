@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import './LoginScreen.css'
+import { DoorMark } from '../components/DoorMark'
 
 interface LoginScreenProps {
   onGoogleSignIn?: () => Promise<void>
   googleConfigured?: boolean
   deferredPrompt?: any
   onInstallSkipped?: () => void
+  authError?: string | null
+  // iOS app: Google's web sign-in can't run inside the app, so offer a device-only start.
+  onStartWithoutAccount?: () => void
+  nativeApp?: boolean
 }
 
 function isStandalone() {
@@ -18,7 +23,7 @@ function isStandalone() {
 const isIOS     = /iphone|ipad|ipod/i.test(navigator.userAgent.toLowerCase())
 const isAndroid = /android/i.test(navigator.userAgent.toLowerCase())
 
-export function LoginScreen({ onGoogleSignIn, googleConfigured, deferredPrompt, onInstallSkipped }: LoginScreenProps) {
+export function LoginScreen({ onGoogleSignIn, googleConfigured, deferredPrompt, onInstallSkipped, authError, onStartWithoutAccount, nativeApp }: LoginScreenProps) {
   const [googleLoading,   setGoogleLoading]   = useState(false)
   const [installing,      setInstalling]      = useState(false)
   const [installDismissed, setInstallDismissed] = useState(false)
@@ -45,38 +50,31 @@ export function LoginScreen({ onGoogleSignIn, googleConfigured, deferredPrompt, 
     onInstallSkipped?.()
   }
 
-  const showInstallBanner = !isStandalone() && !installDismissed && (deferredPrompt || isIOS)
+  const showInstallBanner = !nativeApp && !isStandalone() && !installDismissed && (deferredPrompt || isIOS)
 
   return (
     <div className="login-screen">
 
-      {/* ── Background ─────────────────────────────────────── */}
-      <div className="login-bg" aria-hidden="true">
-        <div className="login-glow" />
-        <div className="login-star ls1" /><div className="login-star ls2" />
-        <div className="login-star ls3" /><div className="login-star ls4" />
-        <div className="login-star ls5" /><div className="login-star ls6" />
-        <div className="login-star ls7" /><div className="login-star ls8" />
-      </div>
-
       {/* ── Wordmark ───────────────────────────────────────── */}
       <div className="login-top">
-        <div className="login-moon-wrap">
-          <svg className="login-moon" viewBox="0 0 80 80" fill="none">
-            <path d="M52 10C38 10 27 21 27 35s11 25 25 25c4 0 7.8-.9 11.2-2.5C58.4 62.6 50.7 68 42 68 27.6 68 16 56.4 16 42S27.6 16 42 16c3.7 0 7.2.8 10.4 2.2.2-.7.3-1.4.4-2.1L52 10z"
-              fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.25)" strokeWidth="1"/>
-            <circle cx="56" cy="20" r="1.5" fill="rgba(255,255,255,0.6)"/>
-            <circle cx="62" cy="30" r="1"   fill="rgba(255,255,255,0.4)"/>
-            <circle cx="50" cy="14" r="1"   fill="rgba(255,255,255,0.5)"/>
-          </svg>
-        </div>
-        <h1 className="login-wordmark">reverie</h1>
-        <p className="login-tagline">speak with your dreams</p>
+        <DoorMark size={168} />
+        <h1 className="login-wordmark">Speak with Dreams</h1>
+        <p className="login-tagline">Last night you were somewhere.</p>
       </div>
 
       {/* ── Sign in ────────────────────────────────────────── */}
       <div className="login-actions">
-        {googleConfigured ? (
+        {authError && (
+          <p className="login-auth-error" role="alert">{authError}</p>
+        )}
+        {nativeApp ? (
+          <>
+            <button className="login-google-btn" onClick={onStartWithoutAccount} type="button">
+              Start your journal
+            </button>
+            <p className="login-no-auth">Your dreams stay on this phone.</p>
+          </>
+        ) : googleConfigured ? (
           <button
             className="login-google-btn"
             onClick={handleGoogleSignIn}
@@ -100,7 +98,6 @@ export function LoginScreen({ onGoogleSignIn, googleConfigured, deferredPrompt, 
       {showInstallBanner && (
         <div className="login-install-banner">
           <div className="login-install-top">
-            <span className="login-install-icon">📲</span>
             <div className="login-install-text">
               <span className="login-install-title">Add to Home Screen</span>
               <span className="login-install-sub">For the best experience</span>

@@ -1,0 +1,13 @@
+.eight { padding: 4px 0 24px; }
+.eight-lead { font-size: 15px; line-height: 1.5; color: var(--text-secondary); max-width: 40ch; }
+.eight-doors { display: flex; gap: 6px; height: 112px; margin: 22px 0 24px; }
+.eight-doors button { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: stretch; transition: flex-grow 0.5s var(--ease-out); }
+.eight-doors i { flex: 1; border-radius: 4px; background: rgba(243, 236, 225, 0.12); transition: background 0.35s ease; }
+.eight-doors .is-open { flex-grow: 2.6; }
+.eight-doors .is-open i { background: var(--lamp); }
+.eight-reading { animation: fade-in 0.35s ease both; }
+.eight-name { font-size: 14px; color: var(--text-secondary); }
+.eight-question { margin: 4px 0 12px; font-size: 26px; font-weight: 400; line-height: 1.12; letter-spacing: -0.025em; color: var(--text-primary); text-wrap: balance; }
+.eight-text { font-size: 17px; line-height: 1.55; color: var(--text-primary); text-wrap: pretty; }
+.eight-more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 10px; font-size: 15px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .eight-doors button, .eight-doors i { transition: none; } .eight-reading { animation: none; } }

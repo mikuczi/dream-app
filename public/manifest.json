@@ -1,12 +1,13 @@
 {
-  "name": "reverie — dream journal",
-  "short_name": "reverie",
+  "name": "Speak with Dreams",
+  "short_name": "Dreams",
   "description": "Speak with your dreams. Capture, interpret, and explore your subconscious.",
-  "start_url": "/",
+  "id": "/",
+  "start_url": "/app",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#080808",
-  "background_color": "#080808",
+  "theme_color": "#07090c",
+  "background_color": "#07090c",
   "categories": ["lifestyle", "health", "utilities"],
   "icons": [
     {

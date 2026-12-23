@@ -4,15 +4,15 @@ import type { Dream } from '../types/dream'
 
 interface Props { dreams: Dream[] }
 
-type Collection = { id: string; name: string; emoji: string; filter: (d: Dream) => boolean }
+type Collection = { id: string; name: string; filter: (d: Dream) => boolean }
 
 const BUILT_IN: Collection[] = [
-  { id: 'lucid',     name: 'Lucid Dreams',    emoji: '✦', filter: d => d.lucid },
-  { id: 'peaceful',  name: 'Peaceful',         emoji: '〜', filter: d => d.mood === 'peaceful' },
-  { id: 'recurring', name: 'Recurring',        emoji: '↺', filter: d => d.recurring },
-  { id: 'joyful',    name: 'Joyful',           emoji: '☀', filter: d => d.mood === 'joyful' },
-  { id: 'anxious',   name: 'Anxious',          emoji: '⊘', filter: d => d.mood === 'anxious' },
-  { id: 'scary',     name: 'Nightmares',       emoji: '◈', filter: d => d.mood === 'scary' },
+  { id: 'lucid',     name: 'Lucid Dreams', filter: d => d.lucid },
+  { id: 'peaceful',  name: 'Peaceful', filter: d => d.mood === 'peaceful' },
+  { id: 'recurring', name: 'Recurring', filter: d => d.recurring },
+  { id: 'joyful',    name: 'Joyful', filter: d => d.mood === 'joyful' },
+  { id: 'anxious',   name: 'Anxious', filter: d => d.mood === 'anxious' },
+  { id: 'scary',     name: 'Nightmares', filter: d => d.mood === 'scary' },
 ]
 
 export function CollectionsScreen({ dreams }: Props) {
@@ -25,8 +25,8 @@ export function CollectionsScreen({ dreams }: Props) {
     return (
       <div className="col-screen">
         <div className="col-topbar">
-          <button className="col-back-btn" onClick={() => setActive(null)}>←</button>
-          <h1 className="col-title">{activeCol.emoji} {activeCol.name}</h1>
+          <button className="col-back-btn" onClick={() => setActive(null)} aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg></button>
+          <h1 className="col-title">{activeCol.name}</h1>
           <p className="col-sub">{colDreams.length} dream{colDreams.length !== 1 ? 's' : ''}</p>
         </div>
         <div className="col-scroll">
@@ -62,7 +62,6 @@ export function CollectionsScreen({ dreams }: Props) {
             const count = dreams.filter(col.filter).length
             return (
               <button key={col.id} className="col-card" onClick={() => setActive(col.id)}>
-                <span className="col-card-emoji">{col.emoji}</span>
                 <span className="col-card-name">{col.name}</span>
                 <span className="col-card-count">{count}</span>
               </button>

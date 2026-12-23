@@ -1,218 +1,263 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Capacitor } from '@capacitor/core'
 import './SettingsScreen.css'
 import type { User } from '../types/dream'
+import type { UserSettings } from '../lib/userSettings'
+import { profileLink } from '../lib/userSettings'
+import { askNotificationPermission, notificationPermission, type NotifPermission } from '../lib/reminders'
+import type { ReminderFrequency } from '../utils/reminderSchedule'
+import { getZodiacSign } from '../utils/astro'
+import { haptic } from '../lib/haptics'
+import { savedLanguage, saveLanguage, voiceLanguages, type VoiceLanguage } from '../lib/voice'
+import { canTranscribe } from '../lib/transcribe'
+import { FREE_PATTERN_DAYS, FREE_READINGS } from '../lib/plan'
+
+type ProfileResult = 'ok' | 'taken' | 'invalid' | 'offline'
 
 interface SettingsScreenProps {
   user: User | null
+  settings: UserSettings
+  /** Signed in with Google (not a device-only account) */
+  hasAccount: boolean
+  paid: boolean
+  onChangeSettings: (next: UserSettings) => void
+  onChangeProfile: (patch: { username?: string; dob?: string }) => Promise<ProfileResult>
+  onInvite: () => void
+  onWhatsApp: () => void
+  onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
 }
 
-function Toggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {
+const NATIVE = Capacitor.isNativePlatform()
+
+const FREQ: { id: ReminderFrequency; label: string }[] = [
+  { id: 'daily', label: 'Every morning' },
+  { id: 'few-days', label: 'Every few days' },
+  { id: 'off', label: 'Off' },
+]
+
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button
-      className={`toggle-track ${active ? 'active' : ''}`}
-      onClick={onToggle}
-      role="switch"
-      aria-checked={active}
-    >
-      <div className="toggle-thumb" />
+    <button className={`st-toggle ${on ? 'is-on' : ''}`} role="switch" aria-checked={on} aria-label={label}
+      onClick={() => { haptic('selection'); onChange(!on) }}>
+      <span className="st-toggle-knob" />
     </button>
   )
 }
 
-function SettingsRow({
-  label,
-  value,
-  chevron,
-  destructive,
-  onClick,
-  right,
-}: {
-  label: string
-  value?: string
-  chevron?: boolean
-  destructive?: boolean
-  onClick?: () => void
-  right?: React.ReactNode
-}) {
+function Group({ title, children, note, delay }: { title?: string; children: ReactNode; note?: ReactNode; delay: number }) {
+  return (
+    <section className="st-group rise" style={{ '--d': `${delay}ms` } as React.CSSProperties}>
+      {title && <h2 className="eyebrow st-group-title">{title}</h2>}
+      <div className="st-card">{children}</div>
+      {note && <p className="st-note">{note}</p>}
+    </section>
+  )
+}
+
+function Row({ label, sub, children, onClick, danger }: { label: string; sub?: ReactNode; children?: ReactNode; onClick?: () => void; danger?: boolean }) {
   const Tag = onClick ? 'button' : 'div'
   return (
-    <Tag
-      className={`settings-row ${onClick ? 'settings-row-btn' : ''} ${destructive ? 'settings-row-destructive' : ''}`}
-      onClick={onClick}
-    >
-      <span className="settings-row-label">{label}</span>
-      <div className="settings-row-right">
-        {right ?? null}
-        {value && <span className="settings-row-value">{value}</span>}
-        {chevron && <span className="settings-row-chevron">›</span>}
-      </div>
+    <Tag className={`st-row ${onClick ? 'is-button' : ''} ${danger ? 'is-danger' : ''}`} onClick={onClick}>
+      <span className="st-row-text">
+        <span className="st-row-label">{label}</span>
+        {sub && <span className="st-row-sub">{sub}</span>}
+      </span>
+      {children}
+      {onClick && !children && <span className="st-chevron" aria-hidden="true">›</span>}
     </Tag>
   )
 }
 
-function SettingsGroup({ children }: { children: React.ReactNode }) {
-  return <div className="settings-group">{children}</div>
-}
-
-function RowSep() {
-  return <div className="settings-row-sep" />
-}
-
-export function SettingsScreen({ user, onBack, onClearDreams }: SettingsScreenProps) {
-  const [reminderOn, setReminderOn] = useState(() => localStorage.getItem('dj_notif_enabled') === '1')
-  const [reminderTime, setReminderTime] = useState(() => localStorage.getItem('dj_notif_time') ?? '09:30')
-  const [cosmicOn, setCosmicOn] = useState(true)
-  const [whatsappAlertsOn, setWhatsappAlertsOn] = useState(false)
+export function SettingsScreen({
+  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onSignOut, onBack, onClearDreams,
+}: SettingsScreenProps) {
+  const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
+  const [username, setUsername] = useState(user?.username ?? '')
+  const [nameState, setNameState] = useState<'idle' | 'saving' | 'saved' | ProfileResult>('idle')
+  const [dob, setDob] = useState(user?.dob ?? settings.dob ?? '')
   const [clearConfirm, setClearConfirm] = useState(false)
+  const [languages, setLanguages] = useState<VoiceLanguage[]>([])
+  const [language, setLanguage] = useState(savedLanguage() ?? '')
 
-  async function handleToggleReminder() {
-    const next = !reminderOn
-    setReminderOn(next)
-    if (next) {
-      if (Notification.permission === 'default') {
-        const perm = await Notification.requestPermission()
-        if (perm !== 'granted') { setReminderOn(false); return }
-      }
-      localStorage.setItem('dj_notif_enabled', '1')
-    } else {
-      localStorage.removeItem('dj_notif_enabled')
-    }
+  useEffect(() => { void notificationPermission().then(setPermission) }, [])
+  useEffect(() => { voiceLanguages().then(l => { setLanguages(l); setLanguage(now => now || l[0]?.id || '') }).catch(() => {}) }, [])
+
+  const reminders = settings.reminders
+  const sign = /^\d{4}-\d{2}-\d{2}$/.test(dob) ? getZodiacSign(dob) : null
+
+  function setReminders(patch: Partial<UserSettings['reminders']>) {
+    onChangeSettings({ ...settings, reminders: { ...reminders, ...patch } })
   }
 
-  function handleTimeChange(t: string) {
-    setReminderTime(t)
-    localStorage.setItem('dj_notif_time', t)
+  async function allowNotifications() {
+    const ok = await askNotificationPermission()
+    setPermission(ok ? 'granted' : 'denied')
+    if (ok) onChangeSettings({ ...settings, reminders: { ...reminders } })
   }
 
-  function handleExport() {
-    alert('Export feature coming soon.')
+  async function saveUsername() {
+    if (username === user?.username) return
+    if (!/^[a-z0-9_]{2,20}$/.test(username)) { setNameState('invalid'); return }
+    setNameState('saving')
+    const r = await onChangeProfile({ username })
+    setNameState(r === 'ok' ? 'saved' : r)
+    if (r === 'ok') haptic('success')
   }
 
-  function handleClearDreams() {
-    if (!clearConfirm) {
-      setClearConfirm(true)
-      return
-    }
-    onClearDreams()
-    setClearConfirm(false)
+  function saveDob(value: string) {
+    setDob(value)
+    void onChangeProfile({ dob: value })
   }
 
-  const signName = user
-    ? user.zodiacSign.charAt(0).toUpperCase() + user.zodiacSign.slice(1)
-    : null
+  const reminderNote = !NATIVE
+    ? 'Reminders arrive through the iPhone app. Your choice is saved to your account.'
+    : reminders.frequency === 'off'
+      ? 'No reminders. Open the app whenever you like.'
+      : permission === 'granted'
+        ? (reminders.frequency === 'daily'
+          ? 'Every morning at this time, except on days you have already recorded.'
+          : 'Every third morning, counted from the last dream you recorded.')
+        : permission === 'denied'
+          ? 'Notifications are turned off for this app. Turn them on in iPhone Settings → Speak with Dreams → Notifications.'
+          : null
 
   return (
     <div className="settings-screen screen">
-      {/* Header */}
-      <div className="settings-header">
-        <button className="settings-back-btn" onClick={onBack} aria-label="Go back">
-          ← back
+      <header className="st-top">
+        <button className="glass glass-circle" onClick={onBack} aria-label="Back">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
-        <span className="settings-header-title">Settings</span>
-      </div>
+      </header>
 
-      <div className="settings-scroll">
-        {/* Account */}
+      <div className="st-scroll">
+        <h1 className="st-title rise">Settings</h1>
+        <p className="st-lede rise" style={{ '--d': '60ms' } as React.CSSProperties}>Yours alone. These follow your account to any phone you sign in on.</p>
+
         {user && (
-          <div className="settings-section">
-            <p className="settings-section-label">Account</p>
-            <SettingsGroup>
-              <SettingsRow label="Name" value={user.name} />
-              <RowSep />
-              <SettingsRow label="Email" value={user.email} />
-              <RowSep />
-              <SettingsRow label="Date of Birth" value={user.dob} />
-              <RowSep />
-              <SettingsRow label="Zodiac Sign" value={signName ?? ''} />
-            </SettingsGroup>
-          </div>
-        )}
-
-        {!user && (
-          <div className="settings-section">
-            <p className="settings-section-label">Account</p>
-            <SettingsGroup>
-              <SettingsRow label="Signed in as" value="Guest" />
-            </SettingsGroup>
-          </div>
-        )}
-
-        {/* Notifications */}
-        <div className="settings-section">
-          <p className="settings-section-label">Notifications</p>
-          <SettingsGroup>
-            <SettingsRow
-              label="Morning dream reminder"
-              right={<Toggle active={reminderOn} onToggle={handleToggleReminder} />}
-            />
-            {reminderOn && (
-              <>
-                <RowSep />
-                <SettingsRow
-                  label="Reminder time"
-                  right={
-                    <input
-                      type="time"
-                      value={reminderTime}
-                      onChange={e => handleTimeChange(e.target.value)}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontFamily: 'var(--font-ui)', fontSize: 14, outline: 'none' }}
-                    />
-                  }
-                />
-              </>
+          <Group delay={120}>
+            <div className="st-profile">
+              <span className="st-avatar">{(user.name || 'D').charAt(0).toUpperCase()}</span>
+              <span className="st-profile-text">
+                <span className="st-profile-name">{user.name}</span>
+                <span className="st-profile-handle">{hasAccount ? `@${user.username}` : 'On this phone only'}</span>
+              </span>
+            </div>
+            {hasAccount && (
+              <div className="st-row st-field">
+                <span className="st-row-label">Username</span>
+                <span className="st-handle">
+                  <span>@</span>
+                  <input value={username} maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                    onChange={e => { setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')); setNameState('idle') }}
+                    onBlur={() => void saveUsername()}
+                    onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                    aria-label="Username" />
+                </span>
+              </div>
             )}
-            <RowSep />
-            <SettingsRow
-              label="Daily cosmic reading"
-              right={<Toggle active={cosmicOn} onToggle={() => setCosmicOn((v) => !v)} />}
-            />
-            <RowSep />
-            <SettingsRow
-              label="WhatsApp alerts"
-              right={<Toggle active={whatsappAlertsOn} onToggle={() => setWhatsappAlertsOn((v) => !v)} />}
-            />
-          </SettingsGroup>
-        </div>
+            {nameState !== 'idle' && (
+              <p className={`st-inline ${nameState === 'saved' ? 'is-ok' : nameState === 'saving' ? '' : 'is-bad'}`}>
+                {nameState === 'saving' ? 'Saving…'
+                  : nameState === 'saved' ? 'Saved. Your link changed too.'
+                  : nameState === 'taken' ? 'Someone already has that name.'
+                  : nameState === 'invalid' ? '2 to 20 letters, numbers or underscores.'
+                  : 'Could not save right now. Try again in a moment.'}
+              </p>
+            )}
+          </Group>
+        )}
 
-        {/* Appearance */}
-        <div className="settings-section">
-          <p className="settings-section-label">Appearance</p>
-          <SettingsGroup>
-            <SettingsRow label="Theme" value="Dark · always" />
-          </SettingsGroup>
-        </div>
+        <Group title="Your plan" delay={150}>
+          <Row label={paid ? 'Premium' : 'Free'} sub="As many dreams as you like" />
+          <Row label="AI readings" sub={paid ? 'For every dream' : `${FREE_READINGS}, then 1 a month`} />
+          <Row label="Patterns" sub={paid ? 'From all your dreams' : `From the last ${FREE_PATTERN_DAYS} days`} />
+          {hasAccount && (
+            <Row label="Write to me about the dream course" sub={settings.courseNews ? 'One email when it opens' : 'Off'}>
+              <Toggle label="Write to me about the dream course" on={Boolean(settings.courseNews)} onChange={v => onChangeSettings({ ...settings, courseNews: v ? new Date().toISOString() : null })} />
+            </Row>
+          )}
+        </Group>
 
-        {/* Data */}
-        <div className="settings-section">
-          <p className="settings-section-label">Data</p>
-          <SettingsGroup>
-            <SettingsRow
-              label="Export dreams"
-              chevron
-              onClick={handleExport}
-            />
-            <RowSep />
-            <SettingsRow
-              label={clearConfirm ? 'Tap again to confirm' : 'Clear all dreams'}
-              destructive
-              onClick={handleClearDreams}
-            />
-          </SettingsGroup>
-        </div>
+        <Group title="Reminders" delay={180} note={reminderNote}>
+          <div className="st-segment" role="radiogroup" aria-label="Reminder frequency">
+            {FREQ.map(f => (
+              <button key={f.id} role="radio" aria-checked={reminders.frequency === f.id}
+                className={reminders.frequency === f.id ? 'is-on' : ''}
+                onClick={() => { haptic('selection'); setReminders({ frequency: f.id }) }}>{f.label}</button>
+            ))}
+            <span className="st-segment-lens" style={{ '--i': FREQ.findIndex(f => f.id === reminders.frequency) } as React.CSSProperties} />
+          </div>
+          {reminders.frequency !== 'off' && (
+            <Row label="Time">
+              <input className="st-time" type="time" value={reminders.time} onChange={e => e.target.value && setReminders({ time: e.target.value })} aria-label="Reminder time" />
+            </Row>
+          )}
+          {NATIVE && reminders.frequency !== 'off' && permission === 'prompt' && (
+            <Row label="Allow notifications" sub="iPhone asks once" onClick={() => void allowNotifications()} />
+          )}
+        </Group>
 
-        {/* About */}
-        <div className="settings-section">
-          <p className="settings-section-label">About</p>
-          <SettingsGroup>
-            <SettingsRow label="Version" value="0.1.0" />
-            <RowSep />
-            <SettingsRow label="Made with" value="◯" />
-          </SettingsGroup>
-        </div>
+        {(languages.length > 1 || canTranscribe) && (
+          <Group title="Voice" delay={210}
+            note={canTranscribe ? 'For a more accurate transcript, the recording goes to our server, is turned into words by AI and is not kept.' : null}>
+            {languages.length > 1 && (
+              <Row label="I speak">
+                <select className="st-select" value={language} aria-label="Language you speak"
+                  onChange={e => { setLanguage(e.target.value); saveLanguage(e.target.value) }}>
+                  {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
+                </select>
+              </Row>
+            )}
+            {canTranscribe && (
+              <Row label="More accurate transcripts" sub={settings.cloudVoice === 'on' ? 'Checked again after you stop talking' : 'Words are written down on this phone only'}>
+                <Toggle label="More accurate transcripts" on={settings.cloudVoice === 'on'} onChange={v => onChangeSettings({ ...settings, cloudVoice: v ? 'on' : 'off' })} />
+              </Row>
+            )}
+          </Group>
+        )}
 
-        <div className="settings-bottom-pad" />
+        <Group title="Readings" delay={240}
+          note="A reading sends the dream's text to our AI, which writes back what it might mean. Nothing else about you is sent.">
+          <Row label="Read my dreams automatically" sub={settings.autoRead ? 'After every recording' : 'Only when I ask'}>
+            <Toggle label="Read my dreams automatically" on={settings.autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v })} />
+          </Row>
+        </Group>
+
+        <Group title="Privacy" delay={300}
+          note="Every dream is private until you share it. Only dreams you share appear on the wall, for your circle or for everyone.">
+          <Row label="Birthday" sub="Only used for readings. Never shown.">
+            <input className="st-date" type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={e => saveDob(e.target.value)} aria-label="Birthday" />
+          </Row>
+          <Row label="Show my star sign" sub={sign ? `${sign.symbol} ${sign.sign} on your profile` : 'Add a birthday first'}>
+            <Toggle label="Show my star sign" on={settings.showSign} onChange={v => onChangeSettings({ ...settings, showSign: v })} />
+          </Row>
+          {/* Turned on from Patterns, where it says what others see. Here it can only be turned off. */}
+          {settings.twin && (
+            <Row label="Dream twin" sub="Others looking for a twin can find you">
+              <Toggle label="Let a dream twin find me" on onChange={() => onChangeSettings({ ...settings, twin: false })} />
+            </Row>
+          )}
+        </Group>
+
+        <Group title="Friends" delay={360}>
+          <Row label="Invite friends" sub={hasAccount && user?.username ? profileLink(user.username).replace(/^https?:\/\//, '') : 'Share the app with someone'} onClick={onInvite} />
+          <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />
+        </Group>
+
+        <Group title="This phone" delay={420}>
+          <Row label={clearConfirm ? 'Tap again to clear' : 'Clear dreams on this phone'} danger
+            sub={hasAccount ? 'Dreams saved to your account come back when you sign in' : 'Removes the copy kept on this phone'}
+            onClick={() => { if (!clearConfirm) { setClearConfirm(true); return } onClearDreams() }} />
+        </Group>
+
+        <Group delay={480}>
+          {user?.email && <Row label="Signed in as" sub={user.email} />}
+          <Row label={hasAccount ? 'Sign out' : 'Leave this phone-only journal'} danger onClick={onSignOut} />
+        </Group>
+
+        <p className="st-foot eyebrow">Speak with Dreams 0.2.0</p>
       </div>
     </div>
   )

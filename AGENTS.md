@@ -1,3 +1,7 @@
+## Look, voice and words
+
+Before you design or write anything people will see (a screen, page, post, film, slide or email), read [`brand/BRAND.md`](brand/BRAND.md). It has the colours, font, logo, picture rules, voice, claims you may make, and samples.
+
 <!-- VERCEL BEST PRACTICES START -->
 ## Best practices for developing on Vercel
 
