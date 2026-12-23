@@ -4,6 +4,15 @@ import './styles/global.css'
 import './styles/system.css'
 import { App } from './App'
 
+// ── Local Google sign-in ─────────────────────────────────
+// Firebase Auth allows "localhost" but not "127.0.0.1" (auth/unauthorized-domain),
+// so in development move to the same page on localhost before anything loads.
+if (import.meta.env.DEV && window.location.hostname === '127.0.0.1') {
+  const u = new URL(window.location.href)
+  u.hostname = 'localhost'
+  window.location.replace(u.toString())
+}
+
 // ── Service Worker registration ──────────────────────────
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
