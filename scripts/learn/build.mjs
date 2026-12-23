@@ -118,11 +118,14 @@ ${beside([prev.title, `/learn/${prev.slug}`], [next.title, `/learn/${next.slug}`
 /* ── The blog ── */
 const card = (a, big) => `<li${big ? ' class="big"' : ''}><a href="/blog/${a.slug}"><span class="door"><img src="${shot(a.slug, !big)}" alt="" width="${big ? 1280 : 720}" height="${big ? 720 : 405}" style="object-position:${a.at ?? '50%'} 50%"${big ? ' fetchpriority="high"' : ' loading="lazy"'}></span><h3>${a.title}</h3><p>${a.line}</p></a></li>`
 const bySlug = slug => { const a = ARTICLES.find(x => x.slug === slug); if (!a) throw new Error(`No article called ${slug}`); return a }
+/* Links to articles not written yet are skipped; the gap is filled from the same topic so there are always three */
+const written = slug => ARTICLES.some(x => x.slug === slug)
+const readNext = a => { const r = a.read.filter(written).map(bySlug); for (const x of ARTICLES) { if (r.length >= 3) break; if (x !== a && !r.includes(x) && x.topic === a.topic) r.push(x) } for (const x of ARTICLES) { if (r.length >= 3) break; if (x !== a && !r.includes(x)) r.push(x) } return r }
 const spoken = a => a.body.map(([h, html]) => `${h} ${plainText(html)}`).join(' ')
 const minutes = a => Math.max(2, Math.round(`${a.answer} ${spoken(a)}`.split(/\s+/).length / 220))
 
 ARTICLES.forEach(a => {
-  const path = `/blog/${a.slug}`, topic = TOPICS.find(t => t.id === a.topic), read = a.read.map(bySlug)
+  const path = `/blog/${a.slug}`, topic = TOPICS.find(t => t.id === a.topic), read = readNext(a)
   page({
     path, title: a.seo, desc: a.desc, image: shot(a.slug), type: 'article',
     data: [article(a.title, a.desc, path, shot(a.slug), 'BlogPosting'), crumbs(['Blog', '/blog'], [a.title, path]), ...answers(a.faq),
@@ -165,7 +168,7 @@ page({
 ${finder(['teeth falling out', 'being chased', 'nightmares', 'alcohol', 'do animals dream'])}
 <section class="start"><h2>Start with these five</h2></section>
 <ul class="lessons">${LESSONS.map(l => `<li><a href="/learn/${l.slug}"><span class="door"><img src="${pic(l.pic)}" alt="" style="object-position:${l.at} 50%"></span><h2>${l.nav}</h2><p>${l.line}</p></a></li>`).join('')}</ul>
-<section class="next-up"><h2>From the blog</h2><ul class="cards">${['top-5-weirdest-dreams', 'recurring-dreams', 'alcohol-and-dreams', 'dreams-as-an-oracle', 'partner-cheated-in-my-dream', 'dream-analyst-or-app'].map(s => card(bySlug(s))).join('')}</ul><a class="under" href="/blog">All ${ARTICLES.length} articles</a></section>
+<section class="next-up"><h2>From the blog</h2><ul class="cards">${['top-5-weirdest-dreams', 'recurring-dreams', 'alcohol-and-dreams', 'dreams-as-an-oracle', 'partner-cheated-in-my-dream', 'dream-analyst-or-app'].filter(written).map(s => card(bySlug(s))).join('')}</ul><a class="under" href="/blog">All ${ARTICLES.length} articles</a></section>
 <section class="to-academy"><h2>The Academy</h2><p>The Greeks asked who was dreaming. Freud asked what it reminds you of. Jung asked what your day leaves out. Eight schools, one page each, and how to use them yourself.</p><a class="get" href="/academy">Open the Academy</a>
 <a class="eight still" href="/academy" aria-hidden="true" tabindex="-1"><img src="${pic('dream-wide.jpg')}" alt="" loading="lazy">${SCHOOLS.map(() => '<i></i>').join('')}</a></section>
 <section class="to-course"><h2>The course</h2><div><p>Eight parts, from catching a dream to changing one, with your own nights as the material. It isn’t open yet.</p><a class="under" href="/course">See what’s in it</a></div></section>
