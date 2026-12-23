@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { LESSONS, ACADEMY, COURSE, SAMPLE } from './content.mjs'
 import { ARTICLES, TOPICS } from './articles/index.mjs'
+import { SYMBOLS, STEPS } from './symbols.mjs'
 
 const HOME = 'https://speakwithdreams.vercel.app', DAY = '2026-12-23', OUT = 'dist'
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -20,9 +21,9 @@ const { SCHOOLS, PICTURES } = await import('data:text/javascript;base64,' + Buff
 const mark = /<!--menu-->[\s\S]*?<!--\/menu-->/
 const MENU = `<!--menu--><details class="learn"><summary>Learn</summary><nav aria-label="Learn">
     <div>${LESSONS.map(l => `<a href="/learn/${l.slug}">${l.nav}</a>`).join('')}</div>
-    <div><a href="/academy">The Academy <small>Eight schools of dream reading</small></a><a href="/reading">Free reading <small>Three schools read one dream</small></a><a href="/blog">The blog <small>${ARTICLES.length} questions about dreams</small></a><a href="/course">The course <small>Not open yet</small></a><a href="/learn">Search everything</a></div>
+    <div><a href="/dreams">Dream symbols <small>What 20 common dreams mean</small></a><a href="/academy">The Academy <small>Eight schools of dream reading</small></a><a href="/reading">Free reading <small>Three schools read one dream</small></a><a href="/blog">The blog <small>${ARTICLES.length} questions about dreams</small></a><a href="/course">The course <small>Not open yet</small></a><a href="/learn">Search everything</a></div>
   </nav></details><!--/menu-->`
-const FOOT = `<footer class="site-foot"><a href="/">Speak with Dreams</a><nav aria-label="Pages"><a href="/learn">Learn</a><a href="/blog">Blog</a><a href="/academy">Academy</a><a href="/reading">Free reading</a><a href="/course">Course</a><a href="/app">Open the app</a></nav></footer>`
+const FOOT = `<footer class="site-foot"><a href="/">Speak with Dreams</a><nav aria-label="Pages"><a href="/learn">Learn</a><a href="/dreams">Dream symbols</a><a href="/blog">Blog</a><a href="/academy">Academy</a><a href="/reading">Free reading</a><a href="/course">Course</a><a href="/app">Open the app</a></nav></footer>`
 const LOGO = `<a class="logo" href="/" aria-label="Speak with Dreams, home"><svg viewBox="0 0 20 40" fill="currentColor" aria-hidden="true"><path d="M5 0h10v25H5z"/><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7"/></svg><span>Speak with Dreams</span></a>`
 
 const pages = []
@@ -169,6 +170,7 @@ ${finder(['teeth falling out', 'being chased', 'nightmares', 'alcohol', 'do anim
 <section class="start"><h2>Start with these five</h2></section>
 <ul class="lessons">${LESSONS.map(l => `<li><a href="/learn/${l.slug}"><span class="door"><img src="${pic(l.pic)}" alt="" style="object-position:${l.at} 50%"></span><h2>${l.nav}</h2><p>${l.line}</p></a></li>`).join('')}</ul>
 <section class="next-up"><h2>From the blog</h2><ul class="cards">${['top-5-weirdest-dreams', 'recurring-dreams', 'alcohol-and-dreams', 'dreams-as-an-oracle', 'partner-cheated-in-my-dream', 'dream-analyst-or-app'].filter(written).map(s => card(bySlug(s))).join('')}</ul><a class="under" href="/blog">All ${ARTICLES.length} articles</a></section>
+<section class="to-course"><h2>Dream symbols</h2><div><p>Falling, teeth, water, snakes, an ex. The 20 things people dream about most, each with the question to ask it.</p><a class="under" href="/dreams">All 20 symbols</a></div></section>
 <section class="to-academy"><h2>The Academy</h2><p>The Greeks asked who was dreaming. Freud asked what it reminds you of. Jung asked what your day leaves out. Eight schools, one page each, and how to use them yourself.</p><a class="get" href="/academy">Open the Academy</a>
 <a class="eight still" href="/academy" aria-hidden="true" tabindex="-1"><img src="${pic('dream-wide.jpg')}" alt="" loading="lazy">${SCHOOLS.map(() => '<i></i>').join('')}</a></section>
 <section class="to-course"><h2>The course</h2><div><p>Eight parts, from catching a dream to changing one, with your own nights as the material. It isn’t open yet.</p><a class="under" href="/course">See what’s in it</a></div></section>
@@ -253,12 +255,55 @@ ${part('While you wait', `<dl><div><dt><a href="/learn">The lessons</a></dt><dd>
   end: `<section class="end"><h2>Be there on the first day.</h2><p>One email when it opens. You can switch it off in Settings.</p><a class="get" href="/app" data-course>Tell me when it opens</a></section>`,
 })
 
+/* ── Dream symbols: /dreams and one page per symbol ── */
+const sym = id => { const x = SYMBOLS.find(s => s.id === id); if (!x) throw new Error(`No symbol called ${id}`); return x }
+const lower = t => t[0].toLowerCase() + t.slice(1)
+const TRY = `<section class="end"><h2>Tell it your own.</h2><p>Speak with Dreams is a dream journal you keep by talking. Say the dream like a voice note when you wake up. It gets written down, kept, and turned into a picture. Free in your browser.</p><a class="get" href="/app">Try the app free</a><a class="under" href="/reading">Or get a free reading first</a></section>`
+SYMBOLS.forEach((s, i) => {
+  const path = `/dreams/${s.slug}`, prev = SYMBOLS[(i + SYMBOLS.length - 1) % SYMBOLS.length], next = SYMBOLS[(i + 1) % SYMBOLS.length]
+  const title = `Dream about ${s.q}: meaning and questions to ask`
+  const seo = title.length <= 60 ? title : `Dream about ${s.q}: what it means`
+  const desc = `What a dream about ${s.q} can mean: ${lower(s.reading).replace(/\.$/, '')}. Common versions of the dream and the questions to ask yourself.`
+  const faq = [
+    [`What does it mean to dream about ${s.q}?`, `A common reading: ${lower(s.reading)} Use it as a starting question, not an answer. How the dream made you feel, and what happened the day before, tell you more.`],
+    [`What should I ask myself after a dream about ${s.q}?`, `${s.ask} Then name the feeling in one word and look for where you felt the same thing while awake, lately.`],
+    ...(s.faq ? [s.faq] : []),
+  ]
+  page({
+    path, title: seo, desc: desc.length <= 160 ? desc : `What a dream about ${s.q} can mean, common versions of it, and the questions to ask yourself.`, image: pic(s.pic), type: 'article',
+    data: [article(title, desc, path, pic(s.pic)), crumbs(['Learn', '/learn'], ['Dream symbols', '/dreams'], [s.name, path]), ...answers(faq)],
+    body: `<article>
+<header class="hero"><div><p class="back"><a href="/dreams">Dream symbols</a></p><h1>Dream about ${s.q}: what it means</h1><p class="answer">${s.reading} That’s the common reading. Use it as a starting question, not an answer: the best key is how the dream made you feel.</p><p class="ask">${s.ask}</p></div>${door(s.pic, s.at, s.alt)}</header>
+${s.fact ? part('How common it is', `<p>${s.fact}</p>${s.lesson ? `<p class="ask">${s.lesson}</p>` : ''}`) : ''}
+${part('Common versions', `<dl>${s.ways.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>`)}
+${part('Questions to ask yourself', `<ol><li>${s.ask}</li><li>What was the feeling, in one word?</li><li>Where did I feel the same thing while awake, lately?</li><li>What does it mean to me, personally? What word would I use for it?</li></ol>`)}
+${short(faq)}
+${part('Related symbols', `<dl>${s.related.map(sym).map(r => `<div><dt><a href="/dreams/${r.slug}">${r.name}</a></dt><dd>${r.reading}</dd></div>`).join('')}</dl>${s.read ? `<p>Read more: ${s.read.map(([t, u]) => `<a href="${u}">${t.replace(/[.?]$/, '')}</a>`).join(', ')}.</p>` : ''}`)}
+${more(s.sources)}
+</article>
+${beside([prev.name, `/dreams/${prev.slug}`], [next.name, `/dreams/${next.slug}`])}`,
+    end: TRY,
+  })
+})
+
+page({
+  path: '/dreams', title: 'Dream meanings: the 20 most common dream symbols', image: pic('fly.jpg'),
+  desc: 'What it means to dream about falling, teeth falling out, water, snakes, an ex or being chased. The 20 most common dream symbols, each with the question to ask it.',
+  data: [crumbs(['Learn', '/learn'], ['Dream symbols', '/dreams']), { '@type': 'ItemList', name: 'The 20 most common dream symbols', itemListElement: SYMBOLS.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: s.name, url: `${HOME}/dreams/${s.slug}` })) }],
+  body: `<header class="open-hub"><p class="back"><a href="/learn">Learn</a></p><h1>What did it mean?</h1><p>The 20 things people dream about most, with the common reading and the one question to ask. No dictionary knows your dreams better than you do, so treat each one as a start.</p></header>
+<ul class="symbols">${SYMBOLS.map(s => `<li><a href="/dreams/${s.slug}"><h2>${s.name}</h2><p>${s.reading}</p></a></li>`).join('')}</ul>
+${part('How to read any dream in 4 steps', `<ol>${STEPS.map(([t, d]) => `<li><span><strong>${t}.</strong> ${d}</span></li>`).join('')}</ol>`)}
+${part('Recurring dreams and nightmares', `<p>A dream that keeps coming back usually points at something not yet solved. Note each time it returns and what changed in it.</p><p>Nightmares are the mind working through stress, not a sign that something bad is coming. If they are frequent or very distressing, talk to a doctor or therapist. More in <a href="/learn/nightmares">Nightmares, and what helps</a>.</p>`)}`,
+  end: TRY,
+})
+
 /* ── What the search box looks through ── */
 const thing = (t, u, d, k, p, at, w) => ({ t, u, d, k, p, at, w: [...new Set(plainText(w).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2))].join(' ') })
 writeFileSync(`${OUT}/site/search.json`, JSON.stringify([
   ...LESSONS.map(l => thing(l.title, `/learn/${l.slug}`, l.line, 'Lesson', pic(l.pic), l.at, `${l.nav} ${l.desc} ${l.body.map(b => b[0]).join(' ')}`)),
   ...LESSONS.find(l => l.slug === 'common-dreams').body.filter(b => b[2]).map(([h, html, id]) => thing(h, `/learn/common-dreams#${id}`, plainText(html).split(/(?<=[.?]) /)[0], 'Common dream', pic({ falling: 'city.jpg', chased: 'tall-grass.jpg', flying: 'above-clouds.jpg', water: 'lamp-room.jpg', house: 'lamp-room.jpg', animal: 'horses.jpg' }[id] ?? 'mist.jpg'), '50%', `${id} ${plainText(html)}`)),
   ...ARTICLES.map(a => thing(a.title, `/blog/${a.slug}`, a.line, 'Blog', shot(a.slug, true), a.at, `${a.desc} ${a.words ?? ''} ${spoken(a)}`)),
+  ...SYMBOLS.map(s => thing(`Dream about ${s.q}`, `/dreams/${s.slug}`, s.reading, 'Dream symbol', pic(s.pic), s.at, `${s.name} ${s.q} ${s.reading} ${s.ask} ${s.ways.map(w => w.join(' ')).join(' ')}`)),
   ...SCHOOLS.map(s => thing(ACADEMY[s.id].title, `/academy/${s.id}`, s.question, 'Academy', pic(ACADEMY[s.id].pic), ACADEMY[s.id].at, `${s.name} ${ACADEMY[s.id].desc} ${ACADEMY[s.id].idea}`)),
 ]))
 
