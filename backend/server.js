@@ -5,7 +5,7 @@
  *  1. Meta sends POST /webhook with voice note event
  *  2. We verify HMAC signature, immediately ACK the sender
  *  3. Download audio from Meta's short-lived URL
- *  4. Transcribe with OpenAI Whisper
+ *  4. Transcribe with OpenAI
  *  5. Save dream entry to Firestore
  *  6. Kick off async Claude analysis (patches record when done)
  *  7. Send confirmation reply to user
@@ -13,11 +13,16 @@
 import 'dotenv/config'
 import express  from 'express'
 import crypto   from 'crypto'
-import { db }   from './firebase-admin.js'
+import { db, adminAuth } from './firebase-admin.js'
+import { FieldValue } from 'firebase-admin/firestore'
 import { downloadMedia, transcribeAudio } from './transcribe.js'
-import { analyzeDream }    from './analyze.js'
-import { createDream, getAllDreams } from './db.js'
-import { ackMessage, confirmMessage } from './whatsapp.js'
+import { interpretDream }  from './interpret.js'
+import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
+import { transcribeHandler, audioBody } from './transcribeRoute.js'
+import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js'
+import { getAllDreams } from './db.js'
+import { sendMessage } from './whatsapp.js'
+import { registerAdminRoutes } from './adminRoutes.js'
 
 const {
   WHATSAPP_VERIFY_TOKEN,
@@ -28,10 +33,25 @@ const {
 const app = express()
 
 // ── CORS ───────────────────────────────────────────────────
+// The web app (FRONTEND_URL) plus the iOS app, whose pages load from capacitor://localhost.
+const ALLOWED_ORIGINS = new Set([
+  process.env.FRONTEND_URL,
+  process.env.ADMIN_URL,            // the admin dashboard (admin/)
+  'capacitor://localhost',
+  'http://localhost:5173',
+  process.env.NODE_ENV !== 'production' && 'http://localhost:5174', // admin dashboard, locally
+].filter(Boolean))
+
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', process.env.FRONTEND_URL ?? '*')
+  const origin = req.headers.origin
+  if (!process.env.FRONTEND_URL) {
+    res.setHeader('Access-Control-Allow-Origin', '*')
+  } else if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   if (req.method === 'OPTIONS') return res.sendStatus(204)
   next()
 })
@@ -57,106 +77,145 @@ app.get('/webhook', (req, res) => {
   res.sendStatus(403)
 })
 
-// ── Webhook event receiver (POST) ─────────────────────────
-app.post('/webhook', async (req, res) => {
-  // 1. Verify HMAC signature
-  const sig = req.headers['x-hub-signature-256']
-  if (WHATSAPP_APP_SECRET && sig) {
-    const expected = 'sha256=' + crypto
-      .createHmac('sha256', WHATSAPP_APP_SECRET)
-      .update(req.rawBody)
-      .digest('hex')
-    if (sig !== expected) {
-      console.warn('[webhook] bad signature')
-      return res.sendStatus(401)
+// ── WhatsApp → journal ─────────────────────────────────────
+const today = () => new Date().toISOString().slice(0, 10)
+const usageDoc = (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day}`)
+/** Every day this person had a reading: [{ day, count }] */
+const readingDays = async uid => (await db.collection('analysis_usage').where('uid', '==', uid).select('day', 'count').get()).docs.map(d => d.data())
+
+const whatsapp = createPipeline({
+  send: sendMessage,
+  download: downloadMedia,
+  transcribe: (buffer, mimeType) => transcribeAudio(buffer, mimeType),
+  interpret: dream => interpretDream(dream),
+  // Meta can deliver the same message twice; only the first delivery is handled.
+  claimMessage: async id => {
+    try {
+      await db.collection('whatsapp_messages').doc(id).create({ at: new Date().toISOString() })
+      return true
+    } catch (err) {
+      if (err.code === 6) return false // ALREADY_EXISTS
+      throw err
     }
-  }
-
-  // 2. Acknowledge Meta immediately (must reply within 20 s)
-  res.sendStatus(200)
-
-  // 3. Extract audio message(s)
-  const entry   = req.body?.entry?.[0]
-  const changes = entry?.changes ?? []
-
-  for (const change of changes) {
-    const messages = change.value?.messages ?? []
-    for (const msg of messages) {
-      if (msg.type !== 'audio') continue
-
-      const from    = msg.from
-      const mediaId = msg.audio?.id
-      if (!mediaId) continue
-
-      // Look up registered user from Firestore
-      const userSnap = await db.collection('whatsapp_users').doc(from).get().catch(() => null)
-      const userRecord = userSnap?.exists ? userSnap.data() : null
-      console.log(`[webhook] voice note from ${from}, user=${userRecord?.userId ?? 'unknown'}, mediaId=${mediaId}`)
-
-      processVoiceNote(from, mediaId, userRecord).catch(err =>
-        console.error('[pipeline] error:', err)
-      )
-    }
-  }
+  },
+  findLink: async from => (await db.collection('whatsapp_links').doc(from).get()).data() ?? null,
+  saveLink: (from, uid) => db.collection('whatsapp_links').doc(from).set({ uid, linkedAt: new Date().toISOString() }),
+  takeCode: code => db.runTransaction(async tx => {
+    const ref = db.collection('whatsapp_link_codes').doc(code)
+    const snap = await tx.get(ref)
+    if (!snap.exists) return null
+    tx.delete(ref) // each code works once
+    const { uid, expiresAt } = snap.data()
+    return expiresAt > Date.now() ? { uid } : null
+  }),
+  saveDream: (uid, dream) => db.collection('users').doc(uid).collection('dreams').doc(dream.id)
+    .set({ ...dream, _updatedAt: FieldValue.serverTimestamp() }),
+  updateDream: (uid, id, fields) => db.collection('users').doc(uid).collection('dreams').doc(id)
+    .set({ ...fields, _updatedAt: FieldValue.serverTimestamp() }, { merge: true }),
+  saveInbox: (from, dream) => db.collection('whatsapp_inbox').doc(dream.id).set({ ...dream, from }),
+  takeInbox: async from => {
+    const snap = await db.collection('whatsapp_inbox').where('from', '==', from).get()
+    const dreams = snap.docs.map(d => { const { from: _from, ...dream } = d.data(); return dream })
+    await Promise.all(snap.docs.map(d => d.ref.delete()))
+    return dreams
+  },
+  canRead: async uid => {
+    const tier = (await db.collection('users').doc(uid).get()).data()?.tier ?? null
+    return readingsLeft(tier, await readingDays(uid), today()) > 0
+  },
+  countRead: uid => usageDoc(uid, today()).set({ uid, day: today(), count: FieldValue.increment(1) }, { merge: true }),
 })
 
-async function processVoiceNote(from, mediaId, userRecord = null) {
-  await ackMessage(from).catch(() => {})
-
-  console.log(`[pipeline] downloading ${mediaId}`)
-  const { buffer, mimeType } = await downloadMedia(mediaId)
-
-  console.log(`[pipeline] transcribing (${mimeType}, ${buffer.length} bytes)`)
-  const transcript = await transcribeAudio(buffer, mimeType)
-  console.log(`[pipeline] transcript: "${transcript.slice(0, 80)}…"`)
-
-  if (!transcript) {
-    console.warn('[pipeline] empty transcript, skipping')
-    return
+app.post('/webhook', (req, res) => {
+  // Meta signs every webhook with the app secret. Anything unsigned or wrongly signed is rejected.
+  if (!WHATSAPP_APP_SECRET) {
+    console.error('[webhook] WHATSAPP_APP_SECRET is not set, so webhooks are refused')
+    return res.sendStatus(503)
+  }
+  const sig = String(req.headers['x-hub-signature-256'] ?? '')
+  const expected = 'sha256=' + crypto.createHmac('sha256', WHATSAPP_APP_SECRET).update(req.rawBody ?? '').digest('hex')
+  const valid = sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
+  if (!valid) {
+    console.warn('[webhook] bad signature')
+    return res.sendStatus(401)
   }
 
-  const analysisPromise = analyzeDream(transcript)
+  // Reply at once (Meta retries slow webhooks), then do the work.
+  res.sendStatus(200)
+  if (!db) return console.error('[webhook] Firestore is not configured')
+  whatsapp.handleWebhook(req.body).catch(err => console.error('[webhook] error:', err))
+})
 
-  const dream = await createDream({
-    transcript,
-    whatsappFrom: from,
-    userId: userRecord?.userId,
-    analysisPromise,
-  })
-  console.log(`[pipeline] dream saved id=${dream.id}`)
-
-  const analysis = await analysisPromise
-  await confirmMessage(from, analysis.title ?? 'your dream', analysis.tags).catch(() => {})
-  console.log(`[pipeline] done for ${from}`)
+async function accountFromRequest(req) {
+  const header = req.headers.authorization ?? ''
+  const token = header.startsWith('Bearer ') ? header.slice(7) : ''
+  if (!token || !adminAuth) return null
+  // Anonymous accounts are fine: they are how the app works without a login. The number
+  // is proven by sending the code from WhatsApp; the account is only where dreams land.
+  return adminAuth.verifyIdToken(token).catch(() => null)
 }
 
-// ── Register phone → user mapping (called from the PWA) ──
-app.post('/register', async (req, res) => {
-  const { phone, platform, userId, name } = req.body ?? {}
-  if (!phone || !userId) return res.status(400).json({ error: 'phone and userId required' })
-
-  const normalised = phone.replace(/[\s\-()]/g, '')
-  await db.collection('whatsapp_users').doc(normalised).set({
-    userId,
-    name:         name ?? 'Dreamer',
-    platform:     platform ?? 'whatsapp',
-    registeredAt: new Date().toISOString(),
-  })
-  console.log(`[register] ${normalised} → userId=${userId}`)
-  res.json({ ok: true })
+// The app asks for a code; sending "LINK <code>" from WhatsApp connects that number.
+app.post('/whatsapp/link-code', async (req, res) => {
+  const account = await accountFromRequest(req)
+  if (!account) return res.status(401).json({ error: 'sign_in_required' })
+  const code = makeLinkCode()
+  const expiresAt = Date.now() + CODE_TTL_MS
+  await db.collection('whatsapp_link_codes').doc(code).set({ uid: account.uid, expiresAt })
+  res.json({ code, expiresAt })
 })
 
-// ── Debug: list saved dreams ──────────────────────────────
-app.get('/dreams', async (_req, res) => {
+// Whether this account has a WhatsApp number connected.
+app.get('/whatsapp/status', async (req, res) => {
+  const account = await accountFromRequest(req)
+  if (!account) return res.status(401).json({ error: 'sign_in_required' })
+  const snap = await db.collection('whatsapp_links').where('uid', '==', account.uid).limit(1).get()
+  res.json({ connected: !snap.empty })
+})
+
+// Old phone-number registration: replaced by link codes, because it let anyone claim any number.
+app.post('/register', (_req, res) => res.status(410).json({ error: 'use_link_code' }))
+
+// ── Debug: list WhatsApp dreams (old collection). Only with ADMIN_TOKEN. ──
+app.get('/dreams', async (req, res) => {
+  const admin = process.env.ADMIN_TOKEN
+  if (!admin || req.headers.authorization !== `Bearer ${admin}`) return res.sendStatus(404)
   res.json(await getAllDreams())
 })
 
+// ── Dream reading for the app (Claude) ────────────────────
+app.post('/analyze', analyzeHandler({
+  verifyToken: token => {
+    if (!adminAuth) throw new Error('Firebase Admin not configured')
+    return adminAuth.verifyIdToken(token)
+  },
+  getTier: async uid => (await db.collection('users').doc(uid).get()).data()?.tier ?? null,
+  getUsage: readingDays,
+  addUsage: (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day}`)
+    .set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
+  interpret: dream => interpretDream(dream),
+}))
+
+// ── Writing down a dream recorded in the app (OpenAI) ─────
+const spokenDoc = (uid, day) => db.collection('transcribe_usage').doc(`${uid}_${day}`)
+app.post('/transcribe', audioBody, transcribeHandler({
+  verifyToken: token => {
+    if (!adminAuth) throw new Error('Firebase Admin not configured')
+    return adminAuth.verifyIdToken(token)
+  },
+  getUsage: async (uid, day) => (await spokenDoc(uid, day).get()).data()?.count ?? 0,
+  addUsage: (uid, day) => spokenDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
+  transcribe: transcribeAudio,
+}))
+
 // ── Stripe checkout ───────────────────────────────────────
 // Requires: STRIPE_SECRET_KEY in env
-// Returns a Stripe Checkout session URL for the given tier.
+// Returns a Stripe Checkout session URL for the paid plan, by the year or by the month.
+// Not ready to sell yet: the stripe package isn't installed, nothing sets `tier` after a payment,
+// and nothing counts the 100 founding places. The app keeps payments closed (VITE_PAYMENTS_OPEN).
 app.post('/create-checkout-session', async (req, res) => {
-  const { tier, userId } = req.body ?? {}
-  if (!tier || !userId) return res.status(400).json({ error: 'tier and userId required' })
+  const { period, userId } = req.body ?? {}
+  if (!period || !userId) return res.status(400).json({ error: 'period and userId required' })
 
   const stripeKey = process.env.STRIPE_SECRET_KEY
   if (!stripeKey) return res.status(503).json({ error: 'Stripe not configured' })
@@ -165,11 +224,11 @@ app.post('/create-checkout-session', async (req, res) => {
   const stripe = new Stripe(stripeKey)
 
   const PRICE_IDS = {
-    premium: process.env.STRIPE_PRICE_PREMIUM,
-    ai:      process.env.STRIPE_PRICE_AI,
+    year:  process.env.STRIPE_PRICE_YEAR,  // €49.99
+    month: process.env.STRIPE_PRICE_MONTH, // €7.99
   }
-  const priceId = PRICE_IDS[tier]
-  if (!priceId) return res.status(400).json({ error: 'Unknown tier' })
+  const priceId = PRICE_IDS[period]
+  if (!priceId) return res.status(400).json({ error: 'Unknown period' })
 
   const frontendUrl = process.env.FRONTEND_URL ?? 'https://speakwithdreams.vercel.app'
 
@@ -180,7 +239,7 @@ app.post('/create-checkout-session', async (req, res) => {
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: `${frontendUrl}/?checkout=success`,
       cancel_url:  `${frontendUrl}/?checkout=cancel`,
-      metadata: { userId, tier },
+      metadata: { userId, tier: 'premium', period },
     })
     res.json({ url: session.url })
   } catch (err) {
@@ -188,6 +247,9 @@ app.post('/create-checkout-session', async (req, res) => {
     res.status(500).json({ error: 'Failed to create checkout session' })
   }
 })
+
+// ── Admin dashboard API (/admin/api/*): staff only, checked on every request ──
+registerAdminRoutes(app, { db, adminAuth, FieldValue })
 
 app.listen(PORT, () => {
   console.log(`[server] listening on http://localhost:${PORT}`)

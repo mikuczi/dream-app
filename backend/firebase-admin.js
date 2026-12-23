@@ -1,5 +1,6 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
+import { getAuth } from 'firebase-admin/auth'
 
 const {
   FIREBASE_PROJECT_ID,
@@ -8,6 +9,7 @@ const {
 } = process.env
 
 let db = null
+let adminAuth = null
 
 if (FIREBASE_PROJECT_ID && FIREBASE_CLIENT_EMAIL && FIREBASE_PRIVATE_KEY) {
   if (!getApps().length) {
@@ -20,9 +22,10 @@ if (FIREBASE_PROJECT_ID && FIREBASE_CLIENT_EMAIL && FIREBASE_PRIVATE_KEY) {
     })
   }
   db = getFirestore()
+  adminAuth = getAuth()
   console.log('[firebase-admin] Firestore connected')
 } else {
   console.warn('[firebase-admin] Missing credentials — Firestore disabled. Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY.')
 }
 
-export { db }
+export { db, adminAuth }

@@ -1,0 +1,88 @@
+/**
+ * POST /analyze — a reading for a dream recorded in the app.
+ *
+ * Header: Authorization: Bearer <Firebase ID token>
+ *         (Google sign-in, or an anonymous account for people using the app without one)
+ * Body:   { transcript, dreamDate?, mood?, lucid?, dob? }
+ * Reply:  { title, tags, interpretations: [{framework, text}], reflection, supportNote, remaining }
+ */
+import { InterpretError } from './interpret.js'
+
+const MAX_CHARS = 20000
+const FREE_READINGS = 3 // the app says the same number, in src/lib/plan.ts
+const PAID_PER_DAY = Number(process.env.PAID_ANALYSES_PER_DAY ?? 5)
+const PAID_TIERS = new Set(['premium', 'ai']) // 'ai' was a second paid plan before there was one plan
+
+/** Paid accounts have a limit per day, so one account can't run up the bill. Free ones are counted in readingsLeft. */
+export const dailyLimit = tier => (PAID_TIERS.has(tier) ? PAID_PER_DAY : null)
+
+/**
+ * Free: three readings, then one each calendar month. Shared by the app and WhatsApp.
+ * @param {{day: string, count: number}[]} used every day (YYYY-MM-DD) this person had a reading
+ */
+export function readingsLeft(tier, used, day) {
+  const count = since => used.reduce((n, u) => (u.day.startsWith(since) ? n + u.count : n), 0)
+  if (PAID_TIERS.has(tier)) return Math.max(0, PAID_PER_DAY - count(day))
+  const ofTheFirst = FREE_READINGS - count('')
+  return ofTheFirst > 0 ? ofTheFirst : count(day.slice(0, 7)) ? 0 : 1
+}
+
+const STATUS = { busy: 503, config: 503, upstream: 502, refusal: 422, bad_output: 502 }
+
+/**
+ * @param {object} deps
+ * @param {(token: string) => Promise<{uid: string}>} deps.verifyToken
+ * @param {(uid: string) => Promise<string|null>} deps.getTier
+ * @param {(uid: string) => Promise<{day: string, count: number}[]>} deps.getUsage
+ * @param {(uid: string, day: string) => Promise<void>} deps.addUsage
+ * @param {(dream: object) => Promise<object>} deps.interpret
+ */
+export function analyzeHandler({ verifyToken, getTier, getUsage, addUsage, interpret }) {
+  return async (req, res) => {
+    const header = req.headers?.authorization ?? ''
+    const token = header.startsWith('Bearer ') ? header.slice(7) : ''
+    if (!token) return res.status(401).json({ error: 'sign_in_required' })
+
+    let uid
+    try {
+      ({ uid } = await verifyToken(token))
+    } catch {
+      return res.status(401).json({ error: 'sign_in_required' })
+    }
+
+    const { transcript, dreamDate, mood, lucid, dob } = req.body ?? {}
+    if (typeof transcript !== 'string' || transcript.trim().length < 3) {
+      return res.status(400).json({ error: 'empty_dream' })
+    }
+    if (transcript.length > MAX_CHARS) {
+      return res.status(413).json({ error: 'dream_too_long', maxChars: MAX_CHARS })
+    }
+
+    const day = new Date().toISOString().slice(0, 10)
+    const tier = await getTier(uid).catch(() => null)
+    const used = await getUsage(uid)
+    if (!readingsLeft(tier, used, day)) {
+      return res.status(429).json({ error: PAID_TIERS.has(tier) ? 'daily_limit' : 'free_limit' })
+    }
+
+    try {
+      const reading = await interpret({
+        transcript: transcript.trim(),
+        dreamDate: typeof dreamDate === 'string' ? dreamDate.slice(0, 10) : undefined,
+        mood: typeof mood === 'string' ? mood.slice(0, 20) : undefined,
+        lucid: typeof lucid === 'boolean' ? lucid : undefined,
+        dob: typeof dob === 'string' ? dob.slice(0, 10) : undefined,
+      })
+      // Count only readings that succeeded.
+      await addUsage(uid, day)
+      return res.json({ ...reading, remaining: readingsLeft(tier, [...used, { day, count: 1 }], day) })
+    } catch (err) {
+      if (err instanceof InterpretError) {
+        console.warn(`[analyze] ${uid}: ${err.code} ${err.message}`)
+        return res.status(STATUS[err.code] ?? 500).json({ error: err.code, message: err.message })
+      }
+      console.error('[analyze] unexpected error:', err)
+      return res.status(500).json({ error: 'server_error' })
+    }
+  }
+}

@@ -2,12 +2,36 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // A person signed in with a real account (Google, later Apple). Anonymous accounts
+    // (the app used without a login) only ever reach their own journal, never social data.
+    function member() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     // ── User profiles ──────────────────────────────────────
     // Any signed-in user can READ profiles (needed for email lookup / circle invites).
     // Only the owner can WRITE their own profile.
+    // ── Usernames: one person per name, so /u/name links are unambiguous ──
+    // Readable by anyone (a username is a public handle; it maps to a user id only).
+    match /usernames/{name} {
+      allow read: if true;
+      allow create: if member()
+        && name.matches('^[a-z0-9_]{2,20}$')
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if member() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Plan (tier) and staff role are set only by the backend (payments, admin dashboard).
+    function privileged() { return ['tier', 'role', 'admin', 'disabled']; }
+
     match /users/{uid} {
-      allow read:  if request.auth != null;
-      allow write: if request.auth.uid == uid;
+      allow read:   if member() || request.auth.uid == uid;
+      allow create: if request.auth.uid == uid
+        && !request.resource.data.keys().hasAny(privileged());
+      allow update: if request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(privileged());
+      allow delete: if request.auth.uid == uid;
     }
 
     // ── Notifications & invitations ────────────────────────
@@ -15,13 +39,13 @@ service cloud.firestore {
     // Only the recipient (owner) can update or delete their own.
     match /users/{uid}/notifications/{notifId} {
       allow read:   if request.auth.uid == uid;
-      allow create: if request.auth != null;
+      allow create: if member();
       allow update, delete: if request.auth.uid == uid;
     }
 
     match /users/{uid}/invitations/{inviteId} {
       allow read:   if request.auth.uid == uid;
-      allow create: if request.auth != null;
+      allow create: if member();
       allow update, delete: if request.auth.uid == uid;
     }
 
@@ -32,7 +56,16 @@ service cloud.firestore {
     match /users/{uid}/circles/{circleId} {
       allow read:   if request.auth.uid == uid;
       allow create, delete: if request.auth.uid == uid;
-      allow update: if request.auth != null;
+      allow update: if member();
+    }
+
+    // ── Followers ──────────────────────────────────────────
+    // Following someone adds you, and only you, to their followers list. You can take
+    // yourself off it; the person followed can also remove a follower (rule below).
+    match /users/{uid}/followers/{fid} {
+      allow create, update: if member() && request.auth.uid == fid && uid != fid
+        && request.resource.data.followerUid == fid;
+      allow delete: if member() && request.auth.uid == fid;
     }
 
     // ── User subcollections (dreams, chatHistory, etc.) ────
@@ -42,23 +75,72 @@ service cloud.firestore {
     }
 
     // ── Public / circle feed ───────────────────────────────
-    // Any signed-in user can read feed posts.
-    // Any signed-in user can write (create / update / delete) feed posts.
+    // Members can read posts. Only the author can post, edit or delete a post; others may
+    // only move its like and comment counts.
+    // Known gap: circle posts are filtered in the app, not here. Fixing it needs an
+    // audience list on each post (see docs/roadmap-end-goal.md).
+    // Hidden by moderation = visibility 'hidden', set only by the admin dashboard (backend).
+    // Known gap: list queries without a visibility filter (stories, following feed) can still
+    // return hidden posts; the app filters them out. Closing it needs visibility in those queries.
+    function isHidden(data) { return data.get('visibility', '') == 'hidden'; }
+
     match /feed/{postId} {
-      allow read:  if request.auth != null;
-      allow write: if request.auth != null;
+      allow get:    if member() && (resource == null || !isHidden(resource.data) || resource.data.authorId == request.auth.uid);
+      allow list:   if member();
+      allow create: if member()
+        && request.resource.data.authorId == request.auth.uid
+        && !isHidden(request.resource.data)
+        && !request.resource.data.keys().hasAny(['moderation']);
+      allow delete: if member() && resource.data.authorId == request.auth.uid;
+      allow update: if member() && (
+        (resource.data.authorId == request.auth.uid
+          && request.resource.data.authorId == request.auth.uid
+          && isHidden(request.resource.data) == isHidden(resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['moderation']))
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'commentCount'])
+      );
     }
 
     // ── Feed subcollections (comments, likes) ──────────────
-    match /feed/{postId}/{sub}/{docId} {
-      allow read, write: if request.auth != null;
+    // A like's id is the liker's uid. A comment carries its writer in userId; the post's
+    // author may also remove comments on their own post.
+    match /feed/{postId}/likes/{likerId} {
+      allow read: if member();
+      allow create, update, delete: if member() && request.auth.uid == likerId;
+    }
+    match /feed/{postId}/comments/{commentId} {
+      allow read:   if member();
+      allow create: if member() && request.resource.data.userId == request.auth.uid;
+      allow update: if member() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
+      allow delete: if member() && (
+        resource.data.userId == request.auth.uid
+        || get(/databases/$(database)/documents/feed/$(postId)).data.authorId == request.auth.uid
+      );
     }
 
     // ── App config (whitelist, etc.) ───────────────────────
     // Signed-in users can read config. No client writes.
     match /config/{docId} {
-      allow read:  if request.auth != null;
+      allow read:  if member();
       allow write: if false;
+    }
+
+    // ── Notes from the website (site/send.js) ──────────────
+    // Topic requests and "mine was weirder", sent without an account. Anybody can add one
+    // small note. Nobody can read it until somebody here sets shown to true in the console,
+    // and then it appears under the article it was sent from. No edits or deletes from outside.
+    match /siteNotes/{noteId} {
+      function note() { return request.resource.data; }
+      allow create: if note().keys().hasOnly(['kind', 'text', 'page', 'share', 'shown'])
+        && note().keys().hasAll(['kind', 'text', 'page', 'share', 'shown'])
+        && note().kind in ['topic', 'weirder']
+        && note().text is string && note().text.size() > 2 && note().text.size() <= 800
+        && note().page is string && note().page.matches('^/[a-z0-9/-]{0,80}$')
+        && note().share is bool
+        && note().shown == false;
+      allow read: if resource.data.shown == true;
+      allow update, delete: if false;
     }
 
   }
