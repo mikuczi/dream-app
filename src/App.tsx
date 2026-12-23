@@ -19,7 +19,7 @@ import { findTwin, forgetTwin, keptTwin, oldEnough, setFindable, stillTwin, TWIN
 import type { DreamTab } from './screens/DreamDetailScreen'
 import { useDeviceAccount } from './hooks/useDeviceAccount'
 import { dreamStage } from './utils/dreamStatus'
-import { requestReading, readingToDreamPatch, readingMessage, ReadingError } from './lib/analyze'
+import { requestReading, requestDreamImage, readingToDreamPatch, readingMessage, ReadingError, dreamPicture } from './lib/analyze'
 import { analyzeConnections } from './utils/dreamConnections'
 import { applyReminders, markDreamLogged, lastLoggedAt, onReminderOpened, storeReminderPrefs } from './lib/reminders'
 import {
@@ -84,6 +84,15 @@ function loadUser(): User | null {
   catch { return null }
 }
 
+/** The reading/picture server is set for this build */
+const HAS_SERVER = Boolean(import.meta.env.VITE_BACKEND_URL)
+
+/** A dream's background in stories: its picture, else its artwork */
+function storyVisual(d: Dream): string {
+  const pic = dreamPicture(d)
+  return pic ? `center / cover no-repeat url("${pic}")` : (d.artwork ?? '#1a2230')
+}
+
 // Screens opened from Patterns get a back button that returns there
 const SUB_PARENT: Partial<Record<ActiveView, ActiveView>> = {
   gallery: 'patterns', symbols: 'patterns', characters: 'patterns', places: 'patterns',
@@ -131,6 +140,11 @@ export function App() {
   const [moreFrom, setMoreFrom] = useState<'card' | 'dream'>('card')
   // Dreams whose reading (Claude) is in progress
   const [readingIds, setReadingIds] = useState<Set<string>>(() => new Set())
+  // Why the last reading or picture for a dream didn't come (shown on the dream, with "Try again")
+  const [readingErrors, setReadingErrors] = useState<Record<string, string>>({})
+  // Dreams whose picture (Higgsfield) is being made, and why one didn't come
+  const [imageIds, setImageIds] = useState<Set<string>>(() => new Set())
+  const [imageErrors, setImageErrors] = useState<Record<string, string>>({})
 
   // A dream sent from WhatsApp shows up while it's still being processed. Say when one
   // starts arriving and when it's ready, so a half-finished card doesn't look broken.
@@ -568,6 +582,7 @@ export function App() {
   /** Gets a reading for a dream and saves it onto the dream. Returns an error message, or null. */
   async function runReading(dream: Dream, opts: { toast?: boolean } = {}): Promise<string | null> {
     setReadingIds(s => new Set(s).add(dream.id))
+    setReadingErrors(({ [dream.id]: _, ...rest }) => rest)
     try {
       const reading = await requestReading(dream, user?.dob)
       updateDream(dream.id, readingToDreamPatch(dream, reading))
@@ -579,14 +594,35 @@ export function App() {
     } catch (err) {
       const code = err instanceof ReadingError ? err.code : 'server_error'
       if (!(err instanceof ReadingError)) console.error('[reading] failed:', err)
-      // Stay quiet when reading isn't set up at all, or the free readings are used; the dream itself is saved either way.
-      if (opts.toast && code !== 'not_connected' && code !== 'free_limit') {
-        setSaveToast(readingMessage(code))
-        setTimeout(() => setSaveToast(''), 4000)
+      // Say so, never fail quietly: the toast now, and the reason on the dream's Readings tab with "Try again".
+      const message = err instanceof ReadingError ? err.message : readingMessage(code)
+      setReadingErrors(e => ({ ...e, [dream.id]: message }))
+      if (opts.toast) {
+        setSaveToast(message)
+        setTimeout(() => setSaveToast(''), 5000)
       }
-      return readingMessage(code)
+      return message
     } finally {
       setReadingIds(s => { const n = new Set(s); n.delete(dream.id); return n })
+    }
+  }
+
+  /** Has a picture made from the dream (Higgsfield, on our server) and puts it on the dream. Returns an error message, or null. */
+  async function runImage(dream: Dream): Promise<string | null> {
+    setImageIds(s => new Set(s).add(dream.id))
+    setImageErrors(({ [dream.id]: _, ...rest }) => rest)
+    try {
+      const imageUrl = await requestDreamImage(dream)
+      updateDream(dream.id, { imageUrl })
+      setFocusDream(f => (f?.id === dream.id ? { ...f, imageUrl } : f))
+      return null
+    } catch (err) {
+      const message = err instanceof ReadingError ? err.message : readingMessage('image_error')
+      if (!(err instanceof ReadingError)) console.error('[dream-image] failed:', err)
+      setImageErrors(e => ({ ...e, [dream.id]: message }))
+      return message
+    } finally {
+      setImageIds(s => { const n = new Set(s); n.delete(dream.id); return n })
     }
   }
 
@@ -596,7 +632,11 @@ export function App() {
     markDreamLogged()
     void applyReminders(settings.reminders)
     // The reading runs in the background and lands on the dream (unless turned off in Settings)
-    if (settings.autoRead) void runReading(dream, { toast: true })
+    if (settings.autoRead) {
+      void runReading(dream, { toast: true })
+      // The picture is made at the same time; the stock photo stays until it arrives
+      if (HAS_SERVER) void runImage(dream)
+    }
     setOverlay(null)
     setActiveView('me')
     setNotifications(prev => [{
@@ -933,7 +973,11 @@ export function App() {
           <DreamDetailScreen
             dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
             reading={readingIds.has(focusDream.id)}
+            readingError={readingErrors[focusDream.id] ?? null}
             onRequestReading={d => runReading(d)}
+            imaging={imageIds.has(focusDream.id)}
+            imageError={imageErrors[focusDream.id] ?? null}
+            onRequestImage={HAS_SERVER ? ((d: Dream) => runImage(d)) : undefined}
             openOn={dreamTab}
             onAddMore={() => { setMoreFrom('dream'); setDreamTab('dream'); setOverlay('log') }}
             onBack={() => { setOverlay(null); setFocusDream(null) }}
@@ -1059,7 +1103,7 @@ export function App() {
           userId: myUserId,
           title: d.title,
           text: d.transcript.slice(0, 180) + (d.transcript.length > 180 ? '…' : ''),
-          visual: d.artwork ?? '#1a2230',
+          visual: storyVisual(d),
           mood: d.mood,
           tags: d.tags.slice(0, 3),
           likes: 0, comments: 0, saves: 0,

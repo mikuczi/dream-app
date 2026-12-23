@@ -22,6 +22,14 @@ interface DreamDetailScreenProps {
   /** Ask Claude for a reading; resolves to an error message or null */
   onUpdate: (id: string, patch: Partial<Dream>) => void
   onRequestReading?: (dream: Dream) => Promise<string | null>
+  /** Why the last automatic reading didn't come, from App (shown with "Try again") */
+  readingError?: string | null
+  /** A picture for this dream is being made */
+  imaging?: boolean
+  /** Why the last picture didn't come */
+  imageError?: string | null
+  /** Ask the server for a picture made from the dream */
+  onRequestImage?: (dream: Dream) => Promise<string | null>
   /** Opens the page where more can be added */
   onAddMore: () => void
   openOn?: DreamTab
@@ -62,11 +70,12 @@ function formatDateShort(isoString: string): string {
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, onAddMore, openOn = 'dream' }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream' }: DreamDetailScreenProps) {
   const [tab,           setTab]           = useState<DreamTab>(openOn)
   const interpretations = dream.interpretations ?? []
   const [requesting,    setRequesting]    = useState(false)
-  const [readingError,  setReadingError]  = useState<string | null>(null)
+  const [ownReadingError, setReadingError] = useState<string | null>(null)
+  const readingError = ownReadingError ?? autoReadingError
   const stage = dreamStage(dream)
   const interpreting = reading || requesting || stage === 'reading' || stage === 'transcribing'
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -176,7 +185,10 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
       )}
 
       {/* ── Artwork ─────────────────────────────────────── */}
-      <div className="dd-artwork" style={{ background: artwork }}>
+      <div
+        className={`dd-artwork ${dream.imageUrl ? 'has-image' : ''}`}
+        style={{ background: dream.imageUrl ? `center / cover no-repeat url("${dream.imageUrl}"), ${artwork}` : artwork }}
+      >
         <div className="dd-artwork-overlay" />
       </div>
 
@@ -191,6 +203,20 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
             {formatDateShort(dream.createdAt)}
             {currentVisibility !== 'public' && <span className="dd-who"><VisibilityMark who={currentVisibility === 'circle' ? 'circle' : 'private'} size={14} /> {currentVisibility === 'circle' ? 'Circle' : 'Only me'}</span>}
           </p>
+          {!dream.imageUrl && onRequestImage && (
+            <div className="dd-image-status" role="status">
+              {imaging
+                ? <span className="dd-image-making">Painting your dream…</span>
+                : (
+                  <>
+                    {imageError && <span className="dd-image-error">{imageError}</span>}
+                    <button className="dd-image-btn" onClick={() => void onRequestImage(dream)}>
+                      {imageError ? 'Try again' : 'Picture this dream'}
+                    </button>
+                  </>
+                )}
+            </div>
+          )}
         </div>
 
         {/* ── Tab bar ─────────────────────────────────── */}
@@ -292,7 +318,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 >
                   {interpreting
                     ? 'Reading your dream…'
-                    : 'Explore meanings'
+                    : readingError ? 'Try again' : 'Explore meanings'
                   }
                 </button>
               </div>

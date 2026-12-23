@@ -9,6 +9,7 @@ import type { DreamCircle } from './DreamCircleScreen'
 import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchCircleFeedByMemberIds } from '../lib/firestore'
 import { MoodMark } from '../components/MoodMark'
 import { DoorMark } from '../components/DoorMark'
+import { dreamPicture } from '../lib/analyze'
 
 interface SocialScreenProps {
   onOpenStory: (index: number) => void
@@ -128,7 +129,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     userId: 'me',
     title: d.title,
     text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
-    visual: d.artwork ?? '#1a2230',
+    visual: (pic => pic ? `center / cover no-repeat url("${pic}")` : (d.artwork ?? '#1a2230'))(dreamPicture(d)),
     mood: d.mood,
     tags: d.tags.slice(0, 3),
     likes: 0, comments: 0, saves: 0,
@@ -148,7 +149,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     .map(d => ({
       id: d.id, userId: 'me', title: d.title,
       text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
-      visual: d.artwork ?? '#1a2230',
+      visual: (pic => pic ? `center / cover no-repeat url("${pic}")` : (d.artwork ?? '#1a2230'))(dreamPicture(d)),
       mood: d.mood, tags: d.tags.slice(0, 3),
       likes: 0, comments: 0, saves: 0,
       timeAgo: 'Just now', liked: false, saved: false,

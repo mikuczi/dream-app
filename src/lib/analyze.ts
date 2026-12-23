@@ -25,8 +25,15 @@ const MESSAGES: Record<string, string> = {
   refusal: 'This dream couldn\'t be read.',
   busy: 'Lots of dreams being read right now. Try again in a minute.',
   offline: 'No connection. Your dream is saved; try the reading again later.',
+  server_error: 'The reading didn’t come through. Your dream is saved; try again.',
+  image_not_connected: 'Dream pictures aren’t switched on yet.',
+  image_daily_limit: 'That’s today’s dream pictures. More tomorrow.',
+  image_refusal: 'This dream couldn’t be pictured.',
+  image_timeout: 'The picture took too long. Try again.',
+  image_busy: 'Lots of pictures being made right now. Try again in a minute.',
 }
-export const readingMessage = (code: string) => MESSAGES[code] ?? 'Something went wrong reading this dream.'
+export const readingMessage = (code: string) =>
+  MESSAGES[code] ?? (code.startsWith('image_') ? 'The picture didn’t come through. Try again.' : 'Something went wrong reading this dream.')
 
 // Signed-in users use their account. People using the app without one get an
 // anonymous Firebase account, which only identifies the device for daily limits.
@@ -65,6 +72,32 @@ export async function requestReading(dream: Dream, dob?: string): Promise<DreamR
   }
   return body as DreamReading
 }
+
+/** Asks the server for a picture made from the dream (Higgsfield). Resolves to the picture's address. */
+export async function requestDreamImage(dream: Dream): Promise<string> {
+  const backend = import.meta.env.VITE_BACKEND_URL
+  if (!backend) throw new ReadingError('image_not_connected', readingMessage('image_not_connected'))
+  const token = await idToken()
+  let res: Response
+  try {
+    res = await fetch(`${backend}/dream-image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ dreamId: dream.id, transcript: dream.transcript, title: dream.title }),
+    })
+  } catch {
+    throw new ReadingError('offline', readingMessage('offline'))
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok || typeof body.imageUrl !== 'string') {
+    const code = typeof body.error === 'string' ? body.error : 'image_error'
+    throw new ReadingError(code, readingMessage(code))
+  }
+  return body.imageUrl
+}
+
+/** The dream's picture: the one made from it, else the stock photo it got on saving. */
+export const dreamPicture = (dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'>) => dream.imageUrl || dream.thumbnailUrl
 
 /** The fields a reading adds to a saved dream. Keeps the dreamer's own title and tags first. */
 export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partial<Dream> {

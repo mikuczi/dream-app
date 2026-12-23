@@ -343,6 +343,16 @@
 .dd-map-btn:active { background: rgba(255,255,255,0.06); }
 
 /* Readings from Claude */
+.dd-image-status {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 10px; font-size: 13px; color: var(--text-secondary);
+}
+.dd-image-making { animation: dd-image-pulse 1.6s ease-in-out infinite; }
+@keyframes dd-image-pulse { 50% { opacity: 0.45; } }
+.dd-image-btn {
+  border: 1px solid var(--border); border-radius: 999px; background: transparent;
+  color: var(--text-primary); font-size: 13px; padding: 6px 12px; cursor: pointer;
+}
 .dd-interpret-error {
   color: var(--text-secondary);
   font-size: 14px;

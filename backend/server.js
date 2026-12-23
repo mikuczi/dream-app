@@ -19,6 +19,9 @@ import { downloadMedia, transcribeAudio } from './transcribe.js'
 import { interpretDream }  from './interpret.js'
 import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
+import { imageHandler } from './imageRoute.js'
+import { generateDreamImage, imageConfigured } from './higgsfield.js'
+import { keepDreamImage } from './keepImage.js'
 import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js'
 import { getAllDreams } from './db.js'
 import { sendMessage } from './whatsapp.js'
@@ -62,7 +65,13 @@ app.use(express.json({
 }))
 
 // ── Health check (Railway uses this) ─────────────────────
-app.get('/health', (_req, res) => res.json({ ok: true }))
+// Says which parts have their keys (never the keys), so a deploy can be checked from outside.
+app.get('/health', (_req, res) => res.json({
+  ok: true,
+  readings: Boolean(adminAuth && process.env.ANTHROPIC_API_KEY),
+  images: Boolean(adminAuth && imageConfigured()),
+  database: Boolean(db),
+}))
 
 // ── Webhook verification (GET) ────────────────────────────
 app.get('/webhook', (req, res) => {
@@ -208,6 +217,17 @@ app.post('/transcribe', audioBody, transcribeHandler({
   transcribe: transcribeAudio,
 }))
 
+// ── A picture for a dream (Higgsfield), copied into Firebase Storage ──
+const imageDoc = (uid, day) => db.collection('image_usage').doc(`${uid}_${day}`)
+app.post('/dream-image', imageHandler({
+  configured: () => imageConfigured() && Boolean(adminAuth),
+  verifyToken: token => adminAuth.verifyIdToken(token),
+  getUsage: async (uid, day) => (await imageDoc(uid, day).get()).data()?.count ?? 0,
+  addUsage: (uid, day) => imageDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
+  generate: dream => generateDreamImage(dream),
+  keep: keepDreamImage,
+}))
+
 // ── Stripe checkout ───────────────────────────────────────
 // Requires: STRIPE_SECRET_KEY in env
 // Returns a Stripe Checkout session URL for the paid plan, by the year or by the month.
@@ -251,6 +271,11 @@ app.post('/create-checkout-session', async (req, res) => {
 // ── Admin dashboard API (/admin/api/*): staff only, checked on every request ──
 registerAdminRoutes(app, { db, adminAuth, FieldValue })
 
-app.listen(PORT, () => {
-  console.log(`[server] listening on http://localhost:${PORT}`)
-})
+// On Vercel the app is exported and Vercel runs it; anywhere else (Railway, locally) it listens.
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`[server] listening on http://localhost:${PORT}`)
+  })
+}
+
+export default app
