@@ -1017,6 +1017,17 @@ export function App() {
             onWhatsApp={() => setOverlay('whatsapp')}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}
+            onDeleteAccount={async () => {
+              const uid = fbUser?.uid ?? deviceUid ?? null
+              const { deleteMyAccount, forgetOnThisDevice } = await import('./lib/deleteAccount')
+              const r = await deleteMyAccount()
+              if (r !== 'deleted') return r
+              setOverlay(null)
+              handleSignOut()
+              forgetOnThisDevice(uid)
+              window.location.reload()
+              return r
+            }}
             onClearDreams={() => {
               const uid = fbUser?.uid ?? deviceUid ?? 'guest'
               localStorage.removeItem(`dream-journal-dreams-${uid}`)

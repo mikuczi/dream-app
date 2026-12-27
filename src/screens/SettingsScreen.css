@@ -168,3 +168,7 @@
 .st-foot { text-align: center; padding: 10px 0 20px; color: var(--text-tertiary); }
 
 .st-select { font: inherit; font-size: 16px; color: var(--text-primary); background: transparent; border: 0; padding: 10px 0; text-align: right; -webkit-appearance: none; appearance: none; }
+
+/* The delete sheet covers the whole screen, not just the scroll area */
+.st-sheet-scrim { position: fixed; z-index: 120; }
+.st-sheet-scrim .sheet { max-width: var(--screen-max); margin: 0 auto; }

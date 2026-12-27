@@ -186,3 +186,9 @@ p.when{font-size:17px;margin-bottom:10px}
 @media(max-width:1000px){.symbols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.symbols{grid-template-columns:1fr;gap:22px}}
 .hero .ask{margin-top:24px}
+/* Privacy, terms, help */
+.legal .part dl div{margin-bottom:14px}
+.legal .part a{text-decoration:underline;text-underline-offset:3px}
+mark.fill{background:#f1e3cc;color:#14171c;padding:0 5px;border-radius:4px}
+.legal .part{margin-top:clamp(48px,6vw,84px)}
+.legal .part ul{list-style:disc;padding-left:1.2em;display:grid;gap:8px}
