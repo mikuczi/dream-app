@@ -59,3 +59,21 @@ export function imageHandler({ verifyToken, getUsage, addUsage, generate, keep, 
     }
   }
 }
+
+/** DELETE /dream-image/:dreamId — the dream is gone from the journal, so its picture goes too. */
+export function forgetImageHandler({ verifyToken, forget, configured }) {
+  return async (req, res) => {
+    if (!configured()) return res.status(503).json({ error: 'image_not_connected' })
+    const header = req.headers?.authorization ?? ''
+    const token = header.startsWith('Bearer ') ? header.slice(7) : ''
+    const account = token ? await Promise.resolve().then(() => verifyToken(token)).catch(() => null) : null
+    if (!account) return res.status(401).json({ error: 'sign_in_required' })
+    if (!/^[\w-]{1,80}$/.test(req.params?.dreamId ?? '')) return res.status(400).json({ error: 'no_dream' })
+    try {
+      return res.json({ deleted: await forget(account.uid, req.params.dreamId) })
+    } catch (err) {
+      console.error('[dream-image] could not delete:', err.message)
+      return res.status(502).json({ error: 'server_error' })
+    }
+  }
+}

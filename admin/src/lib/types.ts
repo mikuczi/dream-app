@@ -58,7 +58,12 @@ export interface WallPost {
   createdAt: string | null
   likeCount: number
   commentCount: number
+  reports?: Reports
 }
+
+/** Open reports from the app about one post or person */
+export interface Reports { count: number; reasons: string[]; lastAt: string | null }
+export interface ReportedPerson { uid: string; name: string | null; username: string | null; reports: Reports }
 
 export interface LogEntry {
   id: string

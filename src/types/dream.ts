@@ -98,6 +98,8 @@ export interface FeedPost {
   imageUrl?: string
   visibility: 'circle' | 'public'
   circleId?: string
+  /** Who may see a circle dream: the people in the author's circle. Checked by firestore.rules. */
+  audience?: string[]
   inStory: boolean
   storyExpiresAt?: string   // ISO — set to createdAt + 24h when inStory
   createdAt: string
@@ -143,7 +145,7 @@ export interface Follow {
 
 export interface AppNotification {
   id: string
-  type: 'comment' | 'like' | 'follow' | 'circle_invite'
+  type: 'comment' | 'like' | 'follow' | 'circle_invite' | 'invite_done'
   fromUserId: string
   fromUserName: string
   fromUserPhoto?: string

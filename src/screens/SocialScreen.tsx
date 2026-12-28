@@ -2,15 +2,16 @@ import { useState, useEffect } from 'react'
 import './SocialScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import type { CommunityDream, CommunityUser } from '../data/mockCommunity'
-import { COMMUNITY_USERS, STORY_DREAMS } from '../data/mockCommunity'
+import { COMMUNITY_USERS, DEMO, STORY_DREAMS } from '../data/mockCommunity'
 import type { Dream, Comment, AppNotification, FeedPost } from '../types/dream'
 import { getSharedPatterns } from '../utils/dreamConnections'
 import type { DreamCircle } from './DreamCircleScreen'
-import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchCircleFeedByMemberIds } from '../lib/firestore'
-import { subscribeBlocked } from '../lib/safety'
+import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchCircleFeed } from '../lib/firestore'
 import { buildStoryStrip, type StoryAuthor } from '../lib/storyStrip'
 import { MoodMark } from '../components/MoodMark'
 import { DoorMark } from '../components/DoorMark'
+import { SafetyMenu } from '../components/SafetyMenu'
+import { okToShare } from '../lib/safety'
 import { dreamPicture } from '../lib/analyze'
 import { hasPicture, wallBackground } from '../lib/feedPicture'
 
@@ -31,7 +32,12 @@ interface SocialScreenProps {
   onViewProfile?: (uid: string) => void
   /** Opens other people's live stories in the story viewer */
   onOpenStoryDeck?: (deck: { stories: CommunityDream[]; users: CommunityUser[]; startIndex: number }) => void
+  /** People this person doesn't want to see */
+  blocked?: Set<string>
+  onBlock?: (uid: string, name: string) => void
 }
+
+const NOBODY = new Set<string>()
 
 type FeedSort  = 'recent' | 'top'
 type SocialTab = 'community' | 'circle'
@@ -55,7 +61,7 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
   }
 }
 
-export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, onFollow, onViewProfile, onOpenStoryDeck }: SocialScreenProps) {
+export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock }: SocialScreenProps) {
   const [viewedSet,       setViewedSet]       = useState<Set<string>>(new Set())
   const [socialTab,       setSocialTab]       = useState<SocialTab>('community')
   const [sort,            setSort]            = useState<FeedSort>('recent')
@@ -66,13 +72,16 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   const [pastPicture, setPastPicture] = useState(false)
   useEffect(() => setPastPicture(false), [focusDream?.id])
   const [commentInput,    setCommentInput]    = useState('')
+  const [commentProblem,  setCommentProblem]  = useState('')
   const [localComments,   setLocalComments]   = useState<{ text: string; time: string }[]>([])
-  const [liveFeed,        setLiveFeed]        = useState<CommunityDream[]>([])
+  const [allFeed,         setLiveFeed]        = useState<CommunityDream[]>([])
   const [feedLoading,     setFeedLoading]     = useState(true)
   // Real people with a live story: people you follow first
   const [liveStoryUsers,  setLiveStoryUsers]  = useState<StoryAuthor[]>([])
-  const [blockedSet,      setBlockedSet]      = useState<Set<string>>(new Set())
-  const [circleLiveFeed,  setCircleLiveFeed]  = useState<CommunityDream[]>([])
+  const [allCircleFeed,   setCircleLiveFeed]  = useState<CommunityDream[]>([])
+
+  const liveFeed = allFeed.filter(d => !blocked.has(d.userId))
+  const circleLiveFeed = allCircleFeed.filter(d => !blocked.has(d.userId))
 
   useEffect(() => {
     return subscribePublicFeed(30, posts => {
@@ -82,32 +91,27 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     })
   }, [])
 
-  useEffect(() => currentUserId ? subscribeBlocked(currentUserId, setBlockedSet) : undefined, [currentUserId])
-
   // Real story strip from Firestore only (mock users shown separately). Everybody you follow
   // is asked for on their own, so their stories show however many other stories are out.
   const followingKey = [...(followingSet ?? [])].sort().join(',')
-  const circleKey    = (circle?.memberIds ?? []).join(',')
-  const blockedKey   = [...blockedSet].sort().join(',')
+  const blockedKey   = [...blocked].sort().join(',')
   useEffect(() => {
     let cancelled = false
     const following = [...(followingSet ?? [])]
-    const circleIds = [currentUserId, ...(circle?.memberIds ?? [])].filter(Boolean) as string[]
     Promise.all([
-      fetchActiveStories(40, circleIds).catch(() => [] as FeedPost[]),
+      fetchActiveStories(currentUserId, 40).catch(() => [] as FeedPost[]),
       fetchFollowedStories(following).catch(() => [] as FeedPost[]),
     ]).then(([everyone, followed]) => {
       if (cancelled) return
       setLiveStoryUsers(buildStoryStrip([...followed, ...everyone], {
         me: currentUserId,
         following: new Set(following),
-        circle: new Set(circleIds),
-        blocked: blockedSet,
+        blocked,
         skip: new Set(COMMUNITY_USERS.map(u => u.id)),
       }))
     })
     return () => { cancelled = true }
-  }, [currentUserId, followingKey, circleKey, blockedKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentUserId, followingKey, blockedKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Plays this person's stories, then the next people's in the strip */
   function openLiveStories(uid: string) {
@@ -125,15 +129,16 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   // Circle feed from Firestore
   useEffect(() => {
     if (!currentUserId) return
-    const memberIds = [currentUserId, ...(circle?.memberIds ?? [])]
-    fetchCircleFeedByMemberIds(memberIds, 30).then(posts => {
+    fetchCircleFeed(currentUserId).then(posts => {
       setCircleLiveFeed(posts.map(feedPostToCommunityDream))
     }).catch(() => {})
-  }, [currentUserId, circle?.memberIds?.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentUserId])
 
   function submitComment() {
     const text = commentInput.trim()
     if (!text || !focusDream) return
+    if (!okToShare(text)) return setCommentProblem('That comment can’t be posted here.')
+    setCommentProblem('')
     const comment: Comment = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       userId: currentUserId ?? 'me',
@@ -172,7 +177,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     liked: false, saved: false,
   }))
 
-  const sharedPatterns = getSharedPatterns(dreams)
+  const sharedPatterns = DEMO ? getSharedPatterns(dreams) : [] // counted against the invented dreams
 
   // My own post, once it's on the wall, replaces the local copy
   const liveIds = new Set(liveFeed.map(d => d.id))
@@ -524,7 +529,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       )}
 
       {/* ── Full-screen dream overlay ─────────────────────── */}
-      {focusDream && (() => {
+      {focusDream && !blocked.has(focusDream.userId) && (() => {
         const isMe  = focusDream.userId === 'me' || focusDream.userId === currentUserId
         const fUser = isMe ? null : (focusDream.authorName ? { id: focusDream.userId, name: focusDream.authorName, initials: focusDream.authorName.slice(0,2).toUpperCase(), zodiac: '', avatar: focusDream.authorPhoto } : null)
         const isLiked = liked[focusDream.id] ?? focusDream.liked
@@ -560,6 +565,10 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 >
                   {followingSet?.has(focusDream.userId) ? 'Following' : 'Follow'}
                 </button>
+              )}
+              {!isMe && currentUserId && onBlock && (
+                <SafetyMenu me={currentUserId} author={{ uid: focusDream.userId, name: fUser?.name ?? 'this person' }} postId={focusDream.id}
+                  onBlock={(uid, name) => { setFocusDream(null); onBlock(uid, name) }} />
               )}
             </div>
 
@@ -628,6 +637,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                     {commentInput && <button className="voice-input-side" onClick={submitComment}>Send</button>}
                   </VoiceInput>
                 </div>
+                {commentProblem && <p className="feed-detail-comment-time" role="alert">{commentProblem}</p>}
               </div>
 
               <div style={{ height: 80 }} />

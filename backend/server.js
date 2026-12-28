@@ -20,13 +20,16 @@ import { downloadMedia, transcribeAudio } from './transcribe.js'
 import { interpretDream }  from './interpret.js'
 import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
-import { imageHandler } from './imageRoute.js'
+import { forgetImageHandler, imageHandler } from './imageRoute.js'
 import { generateDreamImage, imageConfigured } from './higgsfield.js'
-import { keepDreamImage } from './keepImage.js'
+import { forgetDreamImages, keepDreamImage } from './keepImage.js'
 import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js'
 import { getAllDreams } from './db.js'
 import { sendMessage } from './whatsapp.js'
-import { registerAdminRoutes } from './adminRoutes.js'
+import { registerAdminRoutes, deleteAccount } from './adminRoutes.js'
+import { createInvites } from './invites.js'
+import { closeOwnAccount } from './ownAccount.js'
+import { appleVerifiers, createApple } from './apple.js'
 
 const {
   WHATSAPP_VERIFY_TOKEN,
@@ -58,7 +61,7 @@ app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Vary', 'Origin')
   }
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   if (req.method === 'OPTIONS') return res.sendStatus(204)
   next()
@@ -96,6 +99,30 @@ const today = () => new Date().toISOString().slice(0, 10)
 const usageDoc = (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day}`)
 /** Every day this person had a reading: [{ day, count }] */
 const readingDays = async uid => (await db.collection('analysis_usage').where('uid', '==', uid).select('day', 'count').get()).docs.map(d => d.data())
+
+const verifyToken = token => {
+  if (!adminAuth) throw new Error('Firebase Admin not configured')
+  return adminAuth.verifyIdToken(token)
+}
+
+// ── Bring a friend (backend/invites.js) ────────────────────
+const invites = db && createInvites({
+  db,
+  verifyToken: async token => verifyToken(token),
+  joinedAt: async uid => Date.parse((await adminAuth.getUser(uid)).metadata.creationTime),
+  getUsage: readingDays,
+})
+app.get('/invites', (req, res) => invites ? invites.show(req, res) : res.status(503).json({ error: 'try_again' }))
+app.post('/invites', (req, res) => invites ? invites.say(req, res) : res.status(503).json({ error: 'try_again' }))
+
+/** Every picture made from this person's dreams. Without the picture store there are none to delete. */
+const forgetPictures = async uid => process.env.BLOB_READ_WRITE_TOKEN ? forgetDreamImages(uid) : 0
+
+// ── Deleting your own account, everywhere (backend/ownAccount.js) ──
+app.post('/account/delete', closeOwnAccount({
+  verifyToken: async token => adminAuth.verifyIdToken(token, true),
+  remove: uid => deleteAccount({ db, adminAuth, FieldValue, forgetPictures }, uid),
+}))
 
 const whatsapp = createPipeline({
   send: sendMessage,
@@ -135,7 +162,7 @@ const whatsapp = createPipeline({
   },
   canRead: async uid => {
     const tier = (await db.collection('users').doc(uid).get()).data()?.tier ?? null
-    return readingsLeft(tier, await readingDays(uid), today()) > 0
+    return readingsLeft(tier, await readingDays(uid), today(), await invites.extra(uid)) > 0
   },
   countRead: uid => usageDoc(uid, today()).set({ uid, day: today(), count: FieldValue.increment(1) }, { merge: true }),
 })
@@ -200,9 +227,23 @@ app.post('/register', (_req, res) => res.status(410).json({ error: 'use_link_cod
 // ── Debug: list WhatsApp dreams (old collection). Only with ADMIN_TOKEN. ──
 app.get('/dreams', async (req, res) => {
   const admin = process.env.ADMIN_TOKEN
-  if (!admin || req.headers.authorization !== `Bearer ${admin}`) return res.sendStatus(404)
+  const said = crypto.createHash('sha256').update(String(req.headers.authorization ?? '')).digest()
+  const right = crypto.createHash('sha256').update(`Bearer ${admin}`).digest()
+  if (!admin || !crypto.timingSafeEqual(said, right)) return res.sendStatus(404)
   res.json(await getAllDreams())
 })
+
+// ── Premium through the App Store (backend/apple.js) ──────
+const apple = db && createApple({
+  db,
+  verifiers: appleVerifiers({ appAppleId: process.env.APPLE_APP_ID }),
+  verifyToken: token => {
+    if (!adminAuth) throw new Error('Firebase Admin not configured')
+    return adminAuth.verifyIdToken(token)
+  },
+})
+app.post('/apple/purchase', (req, res) => apple ? apple.purchase(req, res) : res.status(503).json({ error: 'try_again' }))
+app.post('/apple/notifications', (req, res) => apple ? apple.notifications(req, res) : res.status(503).json({ error: 'try_again' }))
 
 // ── Dream reading for the app (Claude) ────────────────────
 app.post('/analyze', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), analyzeHandler({
@@ -210,8 +251,14 @@ app.post('/analyze', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY
     if (!adminAuth) throw new Error('Firebase Admin not configured')
     return adminAuth.verifyIdToken(token)
   },
-  getTier: async uid => (await db.collection('users').doc(uid).get()).data()?.tier ?? null,
+  getTier: async uid => {
+    const tier = async () => (await db.collection('users').doc(uid).get()).data()?.tier ?? null
+    // Apple says when a plan ends, but a message can get lost
+    if (await tier()) await apple?.sync(uid)
+    return tier()
+  },
   getUsage: readingDays,
+  getExtra: uid => invites.extra(uid),
   addUsage: (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day}`)
     .set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   interpret: dream => interpretDream(dream),
@@ -238,6 +285,11 @@ app.post('/dream-image', imageHandler({
   addUsage: (uid, day) => imageDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   generate: dream => generateDreamImage(dream),
   keep: keepDreamImage,
+}))
+app.delete('/dream-image/:dreamId', forgetImageHandler({
+  configured: () => Boolean(adminAuth && process.env.BLOB_READ_WRITE_TOKEN),
+  verifyToken: token => adminAuth.verifyIdToken(token),
+  forget: forgetDreamImages,
 }))
 
 // ── Stripe checkout ───────────────────────────────────────
@@ -281,7 +333,7 @@ app.post('/create-checkout-session', async (req, res) => {
 })
 
 // ── Admin dashboard API (/admin/api/*): staff only, checked on every request ──
-registerAdminRoutes(app, { db, adminAuth, FieldValue })
+registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPictures })
 
 // On Vercel the app is exported and Vercel runs it; anywhere else (Railway, locally) it listens.
 if (!process.env.VERCEL) {

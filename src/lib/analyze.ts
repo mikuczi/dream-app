@@ -96,6 +96,14 @@ export async function requestDreamImage(dream: Dream, style?: string): Promise<s
   return body.imageUrl
 }
 
+/** Deletes our copy of a dream's picture, when the dream is deleted. */
+export async function forgetDreamImage(dreamId: string): Promise<void> {
+  const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/dream-image/${encodeURIComponent(dreamId)}`, {
+    method: 'DELETE', headers: { Authorization: `Bearer ${await idToken()}` },
+  })
+  if (!res.ok) throw new ReadingError('server_error', readingMessage('server_error'))
+}
+
 /** The dream's picture: the one made from it, else the stock photo it got on saving. */
 export const dreamPicture = (dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'>) => dream.imageUrl || dream.thumbnailUrl
 

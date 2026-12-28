@@ -7,7 +7,6 @@ import { canChooseStyle } from '../data/pictureStyles'
 import { haptic } from '../lib/haptics'
 import { getZodiacSign } from '../utils/astro'
 import { askNotificationPermission } from '../lib/reminders'
-import { whatsappReady } from '../lib/whatsappLink'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
 
 export interface OnboardingResult {
@@ -31,6 +30,8 @@ interface OnboardingScreenProps {
   /** Signed in with an account: ask for a username others can find */
   hasAccount?: boolean
   suggestedUsername?: string
+  /** Ask about connecting WhatsApp */
+  offerWhatsApp?: boolean
   /** Reserves the username; returns 'ok', 'taken', 'invalid' or 'offline' */
   claimUsername?: (name: string) => Promise<'ok' | 'taken' | 'invalid' | 'offline'>
 }
@@ -71,11 +72,11 @@ function Option({ on, onClick, label, sub, multi }: { on: boolean; onClick: () =
   )
 }
 
-export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, claimUsername }: OnboardingScreenProps) {
+export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, offerWhatsApp = true, claimUsername }: OnboardingScreenProps) {
   const steps = useMemo<StepId[]>(
     () => ['welcome', ...(hasAccount ? ['name' as const] : []), 'recall', 'goals', ...(canChooseStyle ? ['style' as const] : []),
-      'reminders', 'birthday', ...(whatsappReady ? ['whatsapp' as const] : []), 'ready'],
-    [hasAccount],
+      'reminders', 'birthday', ...(offerWhatsApp ? ['whatsapp' as const] : []), 'ready'],
+    [hasAccount, offerWhatsApp],
   )
   const [index, setIndex] = useState(0)
   const [leaving, setLeaving] = useState<{ step: StepId; key: number } | null>(null)

@@ -10,11 +10,13 @@ import { getZodiacSign } from '../utils/astro'
 import { haptic } from '../lib/haptics'
 import { savedLanguage, saveLanguage, voiceLanguages, type VoiceLanguage } from '../lib/voice'
 import { canTranscribe } from '../lib/transcribe'
-import { whatsappReady } from '../lib/whatsappLink'
 import { StylePicker } from '../components/StylePicker'
 import { canChooseStyle } from '../data/pictureStyles'
-import { FREE_PATTERN_DAYS, FREE_READINGS } from '../lib/plan'
+import { FREE_PATTERN_DAYS, FREE_READINGS, PAYMENTS_OPEN } from '../lib/plan'
+import { HAS_STORE, managePlan, restorePlan } from '../lib/store'
+import { fetchPublicProfile } from '../lib/firestore'
 import type { DeleteResult } from '../lib/deleteAccount'
+import { SITE } from '../lib/site'
 
 type ProfileResult = 'ok' | 'taken' | 'invalid' | 'offline'
 
@@ -27,8 +29,13 @@ interface SettingsScreenProps {
   onChangeSettings: (next: UserSettings) => void
   onChangeProfile: (patch: { username?: string; dob?: string }) => Promise<ProfileResult>
   onInvite: () => void
-  onWhatsApp: () => void
+  onWhatsApp?: () => void
   onWrapped?: () => void
+  /** Premium was bought on this iPhone, so Apple is where it's changed or cancelled */
+  storePlan?: boolean
+  /** People they blocked */
+  blocked?: string[]
+  onUnblock?: (uid: string) => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -37,9 +44,9 @@ interface SettingsScreenProps {
 }
 
 const NATIVE = Capacitor.isNativePlatform()
+// The iPhone app only talks about readings once there is a server to write them
+const READINGS = !NATIVE || Boolean(import.meta.env.VITE_BACKEND_URL)
 
-// The legal pages live on the website. The iPhone app opens them there.
-const SITE = NATIVE ? ((import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com').replace(/\/$/, '') : ''
 const openPage = (path: string) => window.open(`${SITE}${path}`, '_blank', 'noopener')
 
 const FREQ: { id: ReminderFrequency; label: string }[] = [
@@ -81,8 +88,14 @@ function Row({ label, sub, children, onClick, danger }: { label: string; sub?: R
   )
 }
 
+function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
+  const [name, setName] = useState('…')
+  useEffect(() => { void fetchPublicProfile(uid).catch(() => null).then(p => setName(p?.name ?? 'Someone who left')) }, [uid])
+  return <Row label={name} sub="Tap to unblock" onClick={onUnblock} />
+}
+
 export function SettingsScreen({
-  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount,
+  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -90,6 +103,7 @@ export function SettingsScreen({
   const [dob, setDob] = useState(user?.dob ?? settings.dob ?? '')
   const [clearConfirm, setClearConfirm] = useState(false)
   const [deleting, setDeleting] = useState<'closed' | 'ask' | 'working' | DeleteResult>('closed')
+  const [restored, setRestored] = useState('')
   const [languages, setLanguages] = useState<VoiceLanguage[]>([])
   const [language, setLanguage] = useState(savedLanguage() ?? '')
 
@@ -138,7 +152,7 @@ export function SettingsScreen({
           ? 'Every morning at this time, except on days you have already recorded.'
           : 'Every third morning, counted from the last dream you recorded.')
         : permission === 'denied'
-          ? 'Notifications are turned off for this app. Turn them on in iPhone Settings → Speak with Dreams → Notifications.'
+          ? `Notifications are turned off for this app. Turn them on in iPhone Settings → ${NATIVE ? 'Dreams' : 'Speak with Dreams'} → Notifications.`
           : null
 
   return (
@@ -189,8 +203,13 @@ export function SettingsScreen({
 
         <Group title="Your plan" delay={150}>
           <Row label={paid ? 'Premium' : 'Free'} sub="As many dreams as you like" />
-          <Row label="AI readings" sub={paid ? 'For every dream' : `${FREE_READINGS}, then 1 a month`} />
+          {READINGS && <Row label="AI readings" sub={paid ? 'For every dream' : `${FREE_READINGS}, then 1 a month`} />}
           <Row label="Patterns" sub={paid ? 'From all your dreams' : `From the last ${FREE_PATTERN_DAYS} days`} />
+          {storePlan && <Row label="Change or cancel" sub="Opens your Apple account" onClick={() => void managePlan()} />}
+          {HAS_STORE && PAYMENTS_OPEN && !paid && (
+            <Row label="Restore purchases" sub={restored || 'If you already have Premium from the App Store'}
+              onClick={() => { setRestored('Looking…'); void restorePlan().then(r => setRestored('message' in r ? r.message ?? '' : 'Premium is on')) }} />
+          )}
           {hasAccount && (
             <Row label="Write to me about the dream course" sub={settings.courseNews ? 'One email when it opens' : 'Off'}>
               <Toggle label="Write to me about the dream course" on={Boolean(settings.courseNews)} onChange={v => onChangeSettings({ ...settings, courseNews: v ? new Date().toISOString() : null })} />
@@ -236,12 +255,15 @@ export function SettingsScreen({
           </Group>
         )}
 
-        <Group title="Readings" delay={240}
-          note="A reading sends the dream's text to our AI, which writes back what it might mean. Nothing else about you is sent.">
+        {READINGS && <Group title="Readings" delay={240}
+          note="A reading sends the dream's words, date and mood, whether it was lucid, and your birthday if you gave one, to Claude, an AI made by Anthropic. A picture sends its title and words to Higgsfield. Your name isn't sent.">
+          <Row label="Let an AI read and picture my dreams" sub={settings.aiReading === 'on' ? 'You said yes' : settings.aiReading === 'off' ? 'You said no' : 'You’ll be asked before the first one'}>
+            <Toggle label="Let an AI read and picture my dreams" on={settings.aiReading === 'on'} onChange={v => onChangeSettings({ ...settings, aiReading: v ? 'on' : 'off' })} />
+          </Row>
           <Row label="Read my dreams automatically" sub={settings.autoRead ? 'After every recording' : 'Only when I ask'}>
             <Toggle label="Read my dreams automatically" on={settings.autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v })} />
           </Row>
-        </Group>
+        </Group>}
 
         {canChooseStyle && (
           <Group title="Dream pictures" delay={270} note="New pictures use this look. Pictures you already have stay as they are.">
@@ -267,9 +289,15 @@ export function SettingsScreen({
 
         <Group title="Friends" delay={360}>
           <Row label="Invite friends" sub={hasAccount && user?.username ? profileLink(user.username).replace(/^https?:\/\//, '') : 'Share the app with someone'} onClick={onInvite} />
-          {whatsappReady && <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />}
+          {onWhatsApp && <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />}
           {onWrapped && <Row label="Dreams wrapped" sub="Your year in dreams" onClick={onWrapped} />}
         </Group>
+
+        {blocked.length > 0 && (
+          <Group title="Blocked people" delay={390} note="You don't see their dreams, and they aren't in your circle.">
+            {blocked.map(uid => <Blocked key={uid} uid={uid} onUnblock={() => onUnblock?.(uid)} />)}
+          </Group>
+        )}
 
         <Group title="This phone" delay={420}>
           <Row label={clearConfirm ? 'Tap again to clear' : 'Clear dreams on this phone'} danger
@@ -292,7 +320,7 @@ export function SettingsScreen({
           <Row label="Delete my account" danger onClick={() => setDeleting('ask')} />
         </Group>
 
-        <p className="st-foot eyebrow">Speak with Dreams 0.2.0</p>
+        <p className="st-foot eyebrow">Speak with Dreams 1.0</p>
       </div>
 
       {deleting !== 'closed' && (
@@ -305,9 +333,12 @@ export function SettingsScreen({
               {deleting === 'failed'
                 ? 'Nothing more was deleted. Check your connection and try again, or write to us from Help and contact.'
                 : deleting === 'sign-in-again'
-                  ? 'To keep your account safe, Google has to confirm it’s you. Sign out, sign in again, then delete.'
+                  ? `To keep your account safe, ${NATIVE ? 'you have' : 'Google has'} to confirm it’s you. Sign out, sign in again, then delete.`
                   : `Every dream, reading, post and your profile${hasAccount && user?.username ? ` @${user.username}` : ''} go for good, on every phone. This can’t be undone.`}
             </p>
+            {storePlan && deleting === 'ask' && (
+              <p className="sheet-sub">Deleting doesn’t stop your Premium, because Apple bills it. <button className="st-link" onClick={() => void managePlan()}>Cancel it first</button></p>
+            )}
             {(deleting === 'ask' || deleting === 'working') && (
               <button className="btn-quiet is-danger" disabled={deleting === 'working'} onClick={() => void deleteAccount()}>
                 {deleting === 'working' ? 'Deleting…' : 'Delete everything'}

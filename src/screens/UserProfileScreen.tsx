@@ -4,6 +4,7 @@ import { fetchPublicProfile, fetchPublicFeed, subscribeFollowCounts } from '../l
 import { canFollow, followerLabel } from '../lib/followGraph'
 import type { FeedPost } from '../types/dream'
 import { MoodMark } from '../components/MoodMark'
+import { SafetyMenu } from '../components/SafetyMenu'
 
 interface UserProfileScreenProps {
   targetUid: string
@@ -11,9 +12,12 @@ interface UserProfileScreenProps {
   followingSet?: Set<string>
   onFollow?: (uid: string, name: string, username: string) => void
   onBack: () => void
+  blocked?: boolean
+  onBlock?: (uid: string, name: string) => void
+  onUnblock?: (uid: string) => void
 }
 
-export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFollow, onBack }: UserProfileScreenProps) {
+export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFollow, onBack, blocked = false, onBlock, onUnblock }: UserProfileScreenProps) {
   const [profile, setProfile] = useState<{ name: string; username: string; photoURL?: string; zodiacSign?: string } | null>(null)
   const [dreams,  setDreams]  = useState<FeedPost[]>([])
   const [loading, setLoading] = useState(true)
@@ -45,7 +49,9 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
           </svg>
         </button>
         <span className="userprofile-header-title">Profile</span>
-        <div style={{ width: 36 }} />
+        {currentUserId && currentUserId !== targetUid && profile && !blocked && onBlock
+          ? <SafetyMenu me={currentUserId} author={{ uid: targetUid, name: profile.name }} onBlock={onBlock} />
+          : <div style={{ width: 36 }} />}
       </div>
 
       <div className="userprofile-scroll">
@@ -53,6 +59,11 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
           <div className="userprofile-loading">
             <div className="userprofile-avatar-skel" />
             <div className="userprofile-name-skel" />
+          </div>
+        ) : blocked ? (
+          <div className="userprofile-empty">
+            <p>You blocked {profile?.name ?? 'this person'}.</p>
+            <button className="userprofile-follow-btn following" onClick={() => onUnblock?.(targetUid)}>Unblock</button>
           </div>
         ) : profile ? (
           <>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import './StoryViewer.css'
 import { VoiceInput } from '../components/VoiceInput'
+import { SafetyMenu } from '../components/SafetyMenu'
 import type { CommunityDream, CommunityUser } from '../data/mockCommunity'
 
 interface StoryViewerProps {
@@ -9,22 +10,27 @@ interface StoryViewerProps {
   startIndex: number
   onClose: () => void
   onViewed: (dreamId: string) => void
+  /** Signed in and looking at other people's stories: they can be reported, blocked, liked and answered */
+  me?: string
+  onBlock?: (uid: string, name: string) => void
+  onLike?: (story: CommunityDream, liked: boolean) => void
+  onReply?: (story: CommunityDream, text: string) => Promise<boolean>
 }
 
 const STORY_DURATION = 6000 // ms per story
 
-export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: StoryViewerProps) {
+export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me, onBlock, onLike, onReply }: StoryViewerProps) {
   const [current, setCurrent] = useState(startIndex)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
   const [liked, setLiked] = useState<Record<string, boolean>>({})
-  const [saved, setSaved] = useState<Record<string, boolean>>({})
   const [replyText, setReplyText] = useState('')
-  const [replySent, setReplySent] = useState(false)
+  const [replySent, setReplySent] = useState('')
   const [inputFocused, setInputFocused] = useState(false)
   const rafRef     = useRef<number>(0)
   const startRef   = useRef(performance.now())
   const pausedAt   = useRef(0)
+  const heldFor    = useRef(0)
   const touchStartX = useRef(0)
   const touchStartY = useRef(0)
 
@@ -49,6 +55,8 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
       startRef.current = performance.now()
     }
   }, [current])
+
+  useEffect(() => setPaused(false), [current])
 
   // Animate progress bar
   useEffect(() => {
@@ -92,37 +100,45 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
   function handleTouchEnd(e: React.TouchEvent) {
     const dx = e.changedTouches[0].clientX - touchStartX.current
     const dy = e.changedTouches[0].clientY - touchStartY.current
-    const held = performance.now() - pausedAt.current
+    heldFor.current = performance.now() - pausedAt.current
 
+    // A tap turns the page through the click on the tap zones below. Doing it here as well skipped a
+    // story, and turned the page under somebody who tapped the heart.
     if (Math.abs(dy) > 80 && dy > 0) { onClose(); return }
     if (Math.abs(dx) > 50) { dx < 0 ? goNext() : goPrev(); setPaused(false); return }
-    if (held < 200) {
-      // tap: right half = next, left half = prev
-      if (touchStartX.current > window.innerWidth / 2) goNext()
-      else goPrev()
-    }
     // resume timer from where we paused
     startRef.current += performance.now() - pausedAt.current
     setPaused(false)
   }
 
   function handleTap(e: React.MouseEvent) {
+    const held = heldFor.current
+    heldFor.current = 0
+    if (held > 400) return // they held the story to read it, that isn't a tap
     const x = e.clientX
     if (x > window.innerWidth / 2) goNext()
     else goPrev()
   }
 
   function handleSendReply() {
-    if (!replyText.trim()) return
-    setReplyText('')
-    setReplySent(true)
-    setTimeout(() => setReplySent(false), 2500)
+    const text = replyText.trim()
+    if (!text || !onReply) return
+    void onReply(dream, text).then(sent => {
+      if (sent) setReplyText('')
+      setReplySent(sent ? 'Reply sent' : 'That reply didn’t go through')
+      setTimeout(() => setReplySent(''), 2500)
+    })
+  }
+
+  function toggleLike() {
+    const next = !liked[dream.id]
+    setLiked(l => ({ ...l, [dream.id]: next }))
+    onLike?.(dream, next)
   }
 
   if (!dream || !user) return null
 
   const isLiked = liked[dream.id]
-  const isSaved = saved[dream.id]
 
   return (
     <div
@@ -173,11 +189,12 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
           </div>
         </div>
         <div className="story-header-actions">
-          <button className="story-icon-btn" aria-label="Mute">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <path d="M8 5L4 8H2v2h2l4 3V5zM15 6l-3 6M12 6l3 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-            </svg>
-          </button>
+          {me && onBlock && (
+            // The story waits while the menu is open: a tap inside it must not turn the page
+            <span onClick={() => setPaused(true)} onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
+              <SafetyMenu me={me} author={{ uid: dream.userId, name: user.name }} postId={dream.id} onBlock={onBlock} />
+            </span>
+          )}
           <button className="story-icon-btn" onClick={onClose} aria-label="Close">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -207,10 +224,10 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
           <p className="story-text">{dream.text}</p>
 
           {/* Stats */}
-          <div className="story-stats">
+          {onLike && <div className="story-stats">
             <button
               className={`story-stat-btn ${isLiked ? 'active' : ''}`}
-              onClick={e => { e.stopPropagation(); setLiked(l => ({ ...l, [dream.id]: !l[dream.id] })) }}
+              onClick={e => { e.stopPropagation(); toggleLike() }}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill={isLiked ? 'currentColor' : 'none'}>
                 <path d="M8 13.5S2 9.5 2 5.5a3 3 0 016 0 3 3 0 016 0c0 4-6 8-6 8z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
@@ -224,31 +241,22 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
               </svg>
               <span>{dream.comments}</span>
             </button>
-            <button
-              className={`story-stat-btn ${isSaved ? 'active' : ''}`}
-              onClick={e => { e.stopPropagation(); setSaved(s => ({ ...s, [dream.id]: !s[dream.id] })) }}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill={isSaved ? 'currentColor' : 'none'}>
-                <path d="M3 2h10v12l-5-3-5 3V2z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-              </svg>
-              <span>Save</span>
-            </button>
-          </div>
+          </div>}
         </div>
       </div>
 
       {/* Reply sent toast */}
       {replySent && (
-        <div className="story-toast">Reply sent</div>
+        <div className="story-toast" role="status">{replySent}</div>
       )}
 
-      {/* Bottom reply bar */}
-      <div className="story-reply-bar" onClick={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
+      {/* Bottom reply bar: a reply is a comment on the dream, so only where one can be sent */}
+      {onReply && <div className="story-reply-bar" onClick={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
         <div className="story-reply-input-wrap">
           <VoiceInput value={replyText} onChange={setReplyText} label="Reply" placeholder={`Reply to ${user.name}`} maxLength={300}
             onListening={on => { setInputFocused(on); setPaused(on); if (!on) startRef.current = performance.now() }} />
         </div>
-        <button className="story-reply-action" onClick={e => { e.stopPropagation(); setLiked(l => ({ ...l, [dream.id]: !l[dream.id] })) }}>
+        <button className="story-reply-action" onClick={e => { e.stopPropagation(); toggleLike() }}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill={isLiked ? 'currentColor' : 'none'}>
             <path d="M9 15S3 11 3 6.5a3.5 3.5 0 017 0 3.5 3.5 0 017 0C17 11 9 15 9 15z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
           </svg>
@@ -262,7 +270,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
             <path d="M16 2L2 7l6 4 4 6 4-15z" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
-      </div>
+      </div>}
     </div>
   )
 }

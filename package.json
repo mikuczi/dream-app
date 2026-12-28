@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:ios": "tsc && vite build --mode ios && cap sync ios",
     "build:web": "npm run build && node scripts/web.mjs",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts",

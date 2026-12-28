@@ -68,6 +68,7 @@
 .dd-facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; }
 .dd-fact { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 15px; color: var(--text-secondary); }
 .dd-fact-mood { text-transform: capitalize; }
+.dd-another { min-height: 44px; margin-top: 6px; padding: 0 22px; border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font-size: 15px; font-weight: 500; }
 
 /* ── Tab bar ─────────────────────────────────────────────── */
 .dd-tabs { display: flex; gap: 26px; padding: 0 20px; }

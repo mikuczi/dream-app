@@ -10,15 +10,17 @@ const story = (over: Partial<FeedPost>): FeedPost => ({
   ...over,
 } as FeedPost)
 const opts = (over: Partial<Parameters<typeof canSeeStory>[1]> = {}) => ({
-  me: 'miki', following: new Set<string>(), circle: new Set<string>(), blocked: new Set<string>(), now, ...over,
+  me: 'miki', following: new Set<string>(), blocked: new Set<string>(), now, ...over,
 })
 
-test('a follower sees a circle story of the person they follow', () => {
-  assert.equal(canSeeStory(story({ visibility: 'circle' }), opts({ following: new Set(['sheep']) })), true)
+test('a follower sees the stories somebody shares with everyone', () => {
+  assert.equal(canSeeStory(story({}), opts({ following: new Set(['sheep']) })), true)
 })
 
-test('a circle story stays hidden from someone who neither follows nor has them in the circle', () => {
-  assert.equal(canSeeStory(story({ visibility: 'circle' }), opts()), false)
+test('a circle story is for the people in that circle, not for everybody who follows', () => {
+  assert.equal(canSeeStory(story({ visibility: 'circle', audience: ['miki', 'ola'] }), opts()), true)
+  assert.equal(canSeeStory(story({ visibility: 'circle', audience: ['ola'] }), opts({ following: new Set(['sheep']) })), false)
+  assert.equal(canSeeStory(story({ visibility: 'circle' }), opts({ following: new Set(['sheep']) })), false)
 })
 
 test('public stories show to everyone, expired and non-story posts to nobody', () => {
@@ -28,13 +30,13 @@ test('public stories show to everyone, expired and non-story posts to nobody', (
 })
 
 test('blocked people stay out even when followed', () => {
-  assert.equal(canSeeStory(story({ visibility: 'circle' }), opts({ following: new Set(['sheep']), blocked: new Set(['sheep']) })), false)
+  assert.equal(canSeeStory(story({}), opts({ following: new Set(['sheep']), blocked: new Set(['sheep']) })), false)
 })
 
 test('people you follow come first in the strip', () => {
   const strip = buildStoryStrip([
     story({ id: 'a', authorId: 'stranger', createdAt: '2026-12-28T18:50:00Z' }),
-    story({ id: 'b', authorId: 'sheep', visibility: 'circle', createdAt: '2026-12-28T18:10:00Z' }),
+    story({ id: 'b', authorId: 'sheep', createdAt: '2026-12-28T18:10:00Z' }),
   ], opts({ following: new Set(['sheep']) }))
   assert.deepEqual(strip.map(a => a.uid), ['sheep', 'stranger'])
 })

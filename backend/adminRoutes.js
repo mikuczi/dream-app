@@ -17,6 +17,7 @@
  * Only GET and POST are used, so the server's CORS setup (GET, POST, OPTIONS) covers it.
  * Every change is written to the admin_log collection: who, what, which target, when.
  */
+import { forgetInvites } from './invites.js'
 import express from 'express'
 import { dailyLimit } from './analyzeRoute.js'
 
@@ -25,6 +26,7 @@ const TIERS = new Set(['premium', 'ai'])
 const ROLES = ['user', 'moderator', 'admin']
 const RANK = { user: 0, moderator: 1, admin: 2 }
 const WALL = ['public', 'circle']
+const REPORT_REASONS = new Set(['hate', 'sexual', 'harassment', 'self-harm', 'spam', 'other']) // as in src/lib/safety.ts
 const SCAN_PAGES = 10 // Auth lists 1000 accounts per call, so the admin reads up to 10,000
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PROVIDERS = { 'google.com': 'google', 'apple.com': 'apple', password: 'email', phone: 'phone', 'github.com': 'github' }
@@ -242,7 +244,7 @@ async function deleteRefs(db, refs) {
  * indexes; without them those counts come back as 'needs_index'.
  * The account is disabled first and deleted last, so a run that fails part-way can be repeated.
  */
-export async function deleteAccount({ db, adminAuth, FieldValue }, uid, { hasAuth = true } = {}) {
+export async function deleteAccount({ db, adminAuth, FieldValue, forgetPictures = async () => 0 }, uid, { hasAuth = true } = {}) {
   const users = db.collection('users')
   const user = users.doc(uid)
 
@@ -265,6 +267,22 @@ export async function deleteAccount({ db, adminAuth, FieldValue }, uid, { hasAut
 
   for (const post of posts.docs) await db.recursiveDelete(post.ref)
   await db.recursiveDelete(user)
+
+  // Reports they sent or that were about them. An App Store plan is only let go: Apple still bills it
+  // until they cancel it there, and it can be used again with a new account.
+  for (const field of ['reporterId', 'authorId']) {
+    await deleteRefs(db, (await db.collection('reports').where(field, '==', uid).select().get()).docs.map(d => d.ref))
+  }
+  const plans = await db.collection('apple_subscriptions').where('uid', '==', uid).get()
+  await Promise.all(plans.docs.map(d => d.ref.update({ uid: null, gaveTier: false })))
+
+  await forgetInvites(db, uid)
+  const pictures = await forgetPictures(uid)
+  for (const counter of ['image_usage', 'transcribe_usage']) {
+    await deleteRefs(db, (await db.collection(counter).where('uid', '==', uid).select().get()).docs.map(d => d.ref))
+  }
+  const emails = await db.collection('emails').where('uid', '==', uid).get() // finds people by address for circle invites
+  await deleteRefs(db, emails.docs.map(d => d.ref))
 
   let inboxCount = 0
   for (const link of links.docs) {
@@ -309,6 +327,7 @@ export async function deleteAccount({ db, adminAuth, FieldValue }, uid, { hasAut
     account: hasAuth ? 'deleted' : 'none',
     dreams,
     wallPosts: posts.size,
+    pictures,
     whatsappNumbers: links.size,
     whatsappInbox: inboxCount,
     linkCodes: codes.size,
@@ -338,9 +357,9 @@ const SORTS = {
   name: (a, b) => (a.name ?? a.email ?? '\uffff').localeCompare(b.name ?? b.email ?? '\uffff'),
 }
 
-export function registerAdminRoutes(app, { db, adminAuth, FieldValue }) {
+export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPictures }) {
   const router = express.Router()
-  const deps = { db, adminAuth, FieldValue }
+  const deps = { db, adminAuth, FieldValue, forgetPictures }
 
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   router.use(express.json({ limit: '200kb' }))
@@ -757,7 +776,40 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue }) {
   })
 
   // ── Wall moderation (moderators too) ──
+  // Reports come from the app (src/lib/safety.ts): reports/{post or person}_{who reported}.
+  const openReports = async () => (await db.collection('reports').where('status', '==', 'open').limit(500).get()).docs
+  const closeReports = async (field, id, req, how) => {
+    const open = (await db.collection('reports').where(field, '==', id).get()).docs
+      .filter(d => d.get('status') === 'open' && (field === 'postId' || !d.get('postId')))
+    await Promise.all(open.map(d => d.ref.update({ status: how, closedAt: new Date().toISOString(), closedBy: req.staff.uid })))
+    return open.length
+  }
+
+  /** What people reported and nobody has looked at yet, the most reported first. */
+  async function reported() {
+    const about = new Map()
+    for (const doc of await openReports()) {
+      const r = doc.data()
+      const key = r.postId ?? `person:${r.authorId}`
+      const one = about.get(key) ?? { postId: r.postId ?? null, authorId: text(r.authorId, 128), count: 0, reasons: [], lastAt: null }
+      one.count++
+      if (REPORT_REASONS.has(r.reason) && !one.reasons.includes(r.reason)) one.reasons.push(r.reason)
+      if (!one.lastAt || r.createdAt > one.lastAt) one.lastAt = text(r.createdAt, 40)
+      about.set(key, one)
+    }
+    const all = [...about.values()].filter(r => validId(r.postId ?? r.authorId)).sort((a, b) => b.count - a.count || (b.lastAt ?? '').localeCompare(a.lastAt ?? ''))
+    const refs = all.map(r => r.postId ? db.collection('feed').doc(r.postId) : db.collection('users').doc(r.authorId))
+    const snaps = refs.length ? await db.getAll(...refs) : []
+    const note = ({ count, reasons, lastAt }) => ({ count, reasons, lastAt })
+    return {
+      // A post its author has already taken down, or made private, needs nothing more
+      posts: all.flatMap((r, i) => { const post = r.postId && snaps[i].exists ? wallPost(snaps[i]) : null; return post ? [{ ...post, reports: note(r) }] : [] }),
+      people: all.flatMap((r, i) => r.postId || !snaps[i].exists ? [] : [{ uid: r.authorId, name: text(snaps[i].get('name'), 120), username: text(snaps[i].get('username'), 40), reports: note(r) }]),
+    }
+  }
+
   router.get('/wall', async (req, res) => {
+    if (req.query.status === 'reported') return res.json({ ...await reported(), nextBefore: null })
     const status = ['live', 'hidden', 'all'].includes(req.query.status) ? req.query.status : 'live'
     const only = WALL.includes(req.query.visibility) ? req.query.visibility : null
     const audiences = only ? [only] : WALL
@@ -774,6 +826,22 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue }) {
       posts: page.map(wallPost).filter(p => p && (!only || p.visibility === only)),
       nextBefore: snap.size > limit ? page.at(-1).id : null,
     })
+  })
+
+  // Looked at, and it's fine: the reports are closed and the post stays
+  router.post('/wall/:id/keep', async (req, res) => {
+    const snap = await db.collection('feed').doc(req.params.id).get()
+    if (!snap.exists) throw new HttpError(404, 'not_found')
+    const closed = await closeReports('postId', snap.id, req, 'kept')
+    if (closed) await audit(req, 'wall.keep', postTarget(snap.id, snap.data()), { reports: closed, author: text(snap.get('authorName'), 120) })
+    res.json({ ok: true, closed })
+  })
+
+  router.post('/reports/people/:uid/close', async (req, res) => {
+    const snap = await db.collection('users').doc(req.params.uid).get()
+    const closed = await closeReports('authorId', req.params.uid, req, 'closed')
+    if (closed) await audit(req, 'report.close', { uid: req.params.uid, type: 'user', id: req.params.uid, label: text(snap.get('name'), 120) }, { reports: closed })
+    res.json({ ok: true, closed })
   })
 
   router.post('/wall/:id/hide', async (req, res) => {
@@ -798,6 +866,7 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue }) {
       })
       return d
     })
+    await closeReports('postId', ref.id, req, 'hidden')
     if (post) await audit(req, 'wall.hide', postTarget(ref.id, post), { from: post.visibility, reason, author: text(post.authorName, 120) })
     res.json({ ok: true, post: wallPost(await ref.get()) })
   })
@@ -826,6 +895,7 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue }) {
     const post = snap.data()
     const [comments, likes] = await Promise.all([count(ref.collection('comments')), count(ref.collection('likes'))])
     await db.recursiveDelete(ref)
+    await closeReports('postId', ref.id, req, 'removed')
 
     // The dream stays in its author's journal, set back to private so it isn't shared again by accident.
     let dreamMadePrivate = false

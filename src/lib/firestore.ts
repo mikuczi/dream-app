@@ -10,19 +10,27 @@
 //   feed/{postId}                    — Denormalised public/circle posts
 
 import type { Dream, FeedPost, DreamCircle, AIChatMessage, DreamPattern, DreamSymbol, Follow, AppNotification, CircleInvitation, CircleMembership, Comment } from '../types/dream'
+import { deleteField } from 'firebase/firestore'
 import {
   db, doc, setDoc, collection, query,
   getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit,
   getDoc, updateDoc, increment, arrayUnion, writeBatch,
 } from './firebase'
 import { canFollow, repairPlan } from './followGraph'
-import type { Unsubscribe } from 'firebase/firestore'
+import type { QueryConstraint, Unsubscribe } from 'firebase/firestore'
 
 // ── User profile ──────────────────────────────────────────
 
 export async function saveUserProfile(uid: string, profile: Record<string, unknown>): Promise<void> {
   if (!db) return
-  await setDoc(doc(db, 'users', uid), { ...profile, _updatedAt: serverTimestamp() }, { merge: true })
+  // Every member can read profiles. The email used to be in here; it isn't any more.
+  await setDoc(doc(db, 'users', uid), { ...profile, email: deleteField(), _updatedAt: serverTimestamp() }, { merge: true })
+}
+
+/** Lets friends who know this address invite it to their circle. Nobody can look through the addresses. */
+export async function saveFindableEmail(uid: string, email: string): Promise<void> {
+  if (!db || !email) return
+  await setDoc(doc(db, 'emails', email.toLowerCase().trim()), { uid })
 }
 
 // ── Dreams ────────────────────────────────────────────────
@@ -74,58 +82,52 @@ export async function setFeedPostPicture(dreamId: string, imageUrl: string): Pro
   await updateDoc(doc(db, 'feed', dreamId), { imageUrl })
 }
 
-// NOTE: requires Firestore composite index on feed: (inStory ASC, storyExpiresAt ASC)
-// Firestore will log an error with a direct link to create the index on first call.
-/**
- * Stories still within their 24 hours. Circle stories are kept only for members of
- * that circle (pass the viewer's own id plus the circle member ids).
- * Firestore security rules must enforce the same thing on the server.
- */
-export async function fetchActiveStories(count = 20, circleAuthorIds: string[] = []): Promise<FeedPost[]> {
+/** Stories still within their 24 hours: public ones, and those shared with a circle I'm in. */
+export async function fetchActiveStories(uid: string | undefined, count = 20): Promise<FeedPost[]> {
   if (!db) return []
-  const q = query(
-    collection(db, 'feed'),
-    where('inStory', '==', true),
-    where('storyExpiresAt', '>', new Date().toISOString()),
-    orderBy('storyExpiresAt', 'desc'),
-    limit(count),
-  )
-  const snap = await getDocs(q)
-  const allowed = new Set(circleAuthorIds)
-  return snap.docs
-    .map(d => d.data() as FeedPost)
-    .filter(p => p.visibility === 'public' || (p.visibility === 'circle' && allowed.has(p.authorId)))
+  const live = [where('inStory', '==', true), where('storyExpiresAt', '>', new Date().toISOString()), orderBy('storyExpiresAt', 'desc'), limit(count)]
+  const feed = collection(db, 'feed')
+  const found = await Promise.all([
+    getDocs(query(feed, where('visibility', '==', 'public'), ...live)),
+    uid ? getDocs(query(feed, where('visibility', '==', 'circle'), where('audience', 'array-contains', uid), ...live)) : null,
+  ])
+  return found.flatMap(snap => snap?.docs.map(d => d.data() as FeedPost) ?? [])
+    .sort((a, b) => (b.storyExpiresAt ?? '').localeCompare(a.storyExpiresAt ?? '')).slice(0, count)
 }
 
 /**
- * Live stories of the people you follow, however many stories everybody else has out.
- * Needs the feed index (authorId, inStory, storyExpiresAt). While that index is still building,
- * falls back to a query Firestore can answer without it and drops expired stories here.
- * Who may see which story (public, circle, blocked) is decided in lib/storyStrip.ts.
+ * Live stories of the people you follow, however many stories everybody else has out: the ones they
+ * shared with everyone. Those for their circle come from fetchActiveStories, and only when you are in it.
+ * Needs the feed index (visibility, authorId, inStory, storyExpiresAt). While that one is still being
+ * built, asks in a way Firestore can answer without it and drops expired stories here.
  */
 export async function fetchFollowedStories(followingUids: string[]): Promise<FeedPost[]> {
   if (!db || followingUids.length === 0) return []
-  const nowIso = new Date().toISOString()
   const batches: string[][] = []
   for (let i = 0; i < followingUids.length; i += 30) batches.push(followingUids.slice(i, i + 30))
-  const feed = collection(db, 'feed')
-  const results = await Promise.all(batches.map(async ids => {
-    try {
-      const snap = await getDocs(query(feed,
-        where('authorId', 'in', ids),
-        where('inStory', '==', true),
-        where('storyExpiresAt', '>', nowIso),
-        orderBy('storyExpiresAt', 'desc'),
-        limit(100),
-      ))
-      return snap.docs.map(d => d.data() as FeedPost)
-    } catch (err) {
-      console.warn('[fetchFollowedStories] using the fallback query:', (err as { code?: string })?.code)
-      const snap = await getDocs(query(feed, where('authorId', 'in', ids), where('inStory', '==', true)))
-      return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.storyExpiresAt ?? '') > nowIso)
-    }
-  }))
+  const results = await Promise.all(batches.map(ids =>
+    liveStories([where('visibility', '==', 'public'), where('authorId', 'in', ids)])))
   return results.flat()
+}
+
+/** My own stories still within their 24 hours, whoever they are for. */
+export async function fetchMyStories(uid: string): Promise<FeedPost[]> {
+  return liveStories([where('authorId', '==', uid)])
+}
+
+async function liveStories(whose: QueryConstraint[]): Promise<FeedPost[]> {
+  if (!db) return []
+  const nowIso = new Date().toISOString()
+  const feed = collection(db, 'feed')
+  const all = [...whose, where('inStory', '==', true)]
+  try {
+    const snap = await getDocs(query(feed, ...all, where('storyExpiresAt', '>', nowIso), orderBy('storyExpiresAt', 'desc'), limit(100)))
+    return snap.docs.map(d => d.data() as FeedPost)
+  } catch (err) {
+    console.warn('[liveStories] using the fallback query:', (err as { code?: string })?.code)
+    const snap = await getDocs(query(feed, ...all))
+    return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.storyExpiresAt ?? '') > nowIso)
+  }
 }
 
 export async function removeFeedPost(dreamId: string): Promise<void> {
@@ -168,35 +170,28 @@ export function subscribePublicFeed(
   )
 }
 
-// Fetch circle posts from a set of member UIDs (including self)
-export async function fetchCircleFeedByMemberIds(memberIds: string[], count = 30): Promise<FeedPost[]> {
-  if (!db || memberIds.length === 0) return []
-  // Firestore 'in' supports max 10 values
-  const ids = memberIds.slice(0, 10)
-  const q = query(
-    collection(db, 'feed'),
-    where('visibility', '==', 'circle'),
-    where('authorId', 'in', ids),
-    orderBy('createdAt', 'desc'),
-    limit(count),
-  )
-  const snap = await getDocs(q)
-  // Posts hidden by moderation never show, even when a query can't exclude them
-  return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.visibility as string) !== 'hidden')
+/** Dreams people shared with a circle I'm in, and the ones I shared with mine. */
+export async function fetchCircleFeed(uid: string, count = 30): Promise<FeedPost[]> {
+  if (!db) return []
+  const circle = [where('visibility', '==', 'circle')]
+  const newest = [orderBy('createdAt', 'desc'), limit(count)]
+  const feed = collection(db, 'feed')
+  const [theirs, mine] = await Promise.all([
+    getDocs(query(feed, ...circle, where('audience', 'array-contains', uid), ...newest)),
+    getDocs(query(feed, ...circle, where('authorId', '==', uid), ...newest)),
+  ])
+  return [...theirs.docs, ...mine.docs].map(d => d.data() as FeedPost)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, count)
 }
 
-export async function fetchCircleFeed(circleId: string, count = 30): Promise<FeedPost[]> {
-  if (!db) return []
-  const q = query(
-    collection(db, 'feed'),
-    where('visibility', '==', 'circle'),
-    where('circleId', '==', circleId),
-    orderBy('createdAt', 'desc'),
-    limit(count),
-  )
-  const snap = await getDocs(q)
-  // Posts hidden by moderation never show, even when a query can't exclude them
-  return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.visibility as string) !== 'hidden')
+/** My circle dreams are for the people in my circle now: a new one sees them, one who left doesn't. */
+export async function syncAudience(uid: string, memberIds: string[]): Promise<void> {
+  if (!db) return
+  const mine = await getDocs(query(collection(db, 'feed'), where('visibility', '==', 'circle'), where('authorId', '==', uid), limit(300)))
+  const want = [...memberIds].sort().join()
+  await Promise.all(mine.docs
+    .filter(d => [...((d.data() as FeedPost).audience ?? ['?'])].sort().join() !== want)
+    .map(d => updateDoc(d.ref, { audience: memberIds })))
 }
 
 // ── Circles ───────────────────────────────────────────────
@@ -400,7 +395,7 @@ export function subscribeComments(postId: string, onUpdate: (comments: Comment[]
   const q = query(collection(db, 'feed', postId, 'comments'), orderBy('createdAt', 'asc'))
   return onSnapshot(q, snap => {
     onUpdate(snap.docs.map(d => d.data() as Comment))
-  })
+  }, () => onUpdate([])) // the dream was taken back while it was open
 }
 
 // ── Likes subcollection ───────────────────────────────────
@@ -471,38 +466,37 @@ export async function clearNotificationsCollection(uid: string): Promise<void> {
 //   emails: ["user@example.com", ...]
 // If the document doesn't exist or emails is empty, ALL users are allowed.
 
+// Nobody can read the list, because it holds other people's emails. Reading /access/{my email} is
+// allowed only for people who may come in (firestore.rules); there is nothing stored there.
+
 export async function checkWhitelisted(email: string): Promise<boolean> {
   if (!db) return true // if Firestore not configured, allow everyone
+  const mine = email.toLowerCase().trim()
+  if (!mine) return true
   try {
-    const snap = await getDoc(doc(db, 'config', 'whitelist'))
-    if (!snap.exists()) return true // no whitelist configured → open access
-    const data = snap.data()
-    const emails: string[] = data.emails ?? []
-    if (emails.length === 0) return true // empty list → open access
-    return emails.map(e => e.toLowerCase().trim()).includes(email.toLowerCase().trim())
-  } catch {
-    return true // on error (e.g. rules not set), allow to avoid lockouts
+    await getDoc(doc(db, 'access', mine))
+    return true
+  } catch (err: any) {
+    if (err?.code !== 'permission-denied') return true // offline: don't lock people out
+  }
+  // Until the new rules are live, the list itself can still be read
+  try {
+    const emails: string[] = (await getDoc(doc(db, 'config', 'whitelist'))).data()?.emails ?? []
+    return emails.length === 0 || emails.map(e => e.toLowerCase().trim()).includes(mine)
+  } catch (err: any) {
+    return err?.code !== 'permission-denied'
   }
 }
 
 // ── User discovery ────────────────────────────────────────
-// Requires Firestore indexes on email and username fields
 
 export async function lookupUserByEmail(
   email: string,
 ): Promise<{ uid: string; name: string; username: string; photoURL?: string } | null> {
   if (!db) return null
-  // NOTE: requires a single-field index on users.email (created automatically by Firestore)
-  // If this throws a permission error, check your Firestore security rules to allow
-  // authenticated users to query the users collection.
-  const normalized = email.toLowerCase().trim()
-  console.log('[lookup] searching email:', normalized)
-  const q = query(collection(db, 'users'), where('email', '==', normalized), limit(1))
-  const snap = await getDocs(q)
-  console.log('[lookup] result count:', snap.size, snap.docs.map(d => d.id))
-  if (snap.empty) return null
-  const d = snap.docs[0]
-  return { uid: d.id, name: d.data().name, username: d.data().username ?? '', photoURL: d.data().photoURL }
+  const uid = (await getDoc(doc(db, 'emails', email.toLowerCase().trim()))).data()?.uid as string | undefined
+  const found = uid ? await fetchPublicProfile(uid) : null
+  return uid && found ? { uid, name: found.name, username: found.username, photoURL: found.photoURL } : null
 }
 
 export async function lookupUserByUsername(
@@ -601,6 +595,7 @@ export async function fetchFollowingFeed(followingUids: string[], count = 30): P
   const batch = followingUids.slice(0, 30)
   const q = query(
     collection(db, 'feed'),
+    where('visibility', '==', 'public'),
     where('authorId', 'in', batch),
     orderBy('createdAt', 'desc'),
     limit(count),

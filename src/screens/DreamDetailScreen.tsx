@@ -34,6 +34,8 @@ interface DreamDetailScreenProps {
   /** Opens the page where more can be added */
   onAddMore: () => void
   openOn?: DreamTab
+  /** Just told: offer to tell another one */
+  onAnother?: () => void
 }
 
 /** The written readings come from our server. Until it is online only the eight questions are shown. */
@@ -69,7 +71,7 @@ const longDate = (iso: string) =>
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream' }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother }: DreamDetailScreenProps) {
   const [tab,           setTab]           = useState<DreamTab>(openOn)
   const interpretations = dream.interpretations ?? []
   const [requesting,    setRequesting]    = useState(false)
@@ -219,6 +221,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
             {dream.lucid && <span className="dd-fact">Lucid</span>}
             {dream.recurring && <span className="dd-fact">Recurring</span>}
           </div>
+          {onAnother && <button className="dd-another" onClick={onAnother}>Tell another dream</button>}
         </div>
 
         {/* ── Tab bar ─────────────────────────────────── */}

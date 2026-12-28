@@ -1,7 +1,6 @@
-// Deleting your own account, from Settings. Runs in the app against Firebase, so it works on
-// the website (which has no server of its own) and in the iPhone app. The admin dashboard has a
-// fuller server-side version (backend/adminRoutes.js deleteAccount) for what the rules don't let
-// a person touch themselves: likes on their posts and their comments under other people's posts.
+// Deleting your own account, from Settings. With a server it asks backend/ownAccount.js, which also
+// takes what the rules don't let a person touch: comments under other people's dreams, reports and
+// invites. Without one (the website) it does what it can against Firebase itself.
 import {
   GoogleAuthProvider, deleteUser, reauthenticateWithPopup, type User as FBUser,
 } from 'firebase/auth'
@@ -9,11 +8,13 @@ import {
   collection, deleteDoc, doc, getDoc, getDocs, query, updateDoc, where, arrayRemove,
   type DocumentReference, type Firestore,
 } from 'firebase/firestore'
+import { Capacitor } from '@capacitor/core'
 import { auth, db } from './firebase'
+import { confirmNative } from './nativeSignIn'
 
 /** Every subcollection the app writes under users/{uid}. */
 const OWN = ['dreams', 'chatHistory', 'patterns', 'symbols', 'notifications', 'invitations',
-  'circles', 'circleMemberships', 'following', 'followers', 'fcmTokens', 'private'] as const
+  'circles', 'circleMemberships', 'following', 'followers', 'blocked', 'fcmTokens', 'private'] as const
 
 export type DeleteResult = 'deleted' | 'cancelled' | 'sign-in-again' | 'failed'
 
@@ -72,12 +73,14 @@ async function wipeData(store: Firestore, user: FBUser) {
     const snap = await getDocs(collection(me, sub)).catch(() => null)
     await removeAll(snap?.docs.map(d => d.ref) ?? [])
   }
+  if (user.email) await deleteDoc(doc(store, 'emails', user.email.toLowerCase())).catch(() => {})
   await deleteDoc(me)
 }
 
 /**
- * Deletes the signed-in person's dreams, posts, profile and login. Asks Google to confirm
+ * Deletes the signed-in person's dreams, posts, profile and login. Asks Google or Apple to confirm
  * who it is first when the last sign-in is not recent, because Firebase refuses otherwise.
+ * Apple is always asked: that is also how its link with this app is cut, which Apple requires.
  */
 export async function deleteMyAccount(): Promise<DeleteResult> {
   const user = auth?.currentUser
@@ -86,16 +89,27 @@ export async function deleteMyAccount(): Promise<DeleteResult> {
 
   if (!user.isAnonymous) {
     const last = Date.parse(user.metadata.lastSignInTime ?? '') || 0
-    if (Date.now() - last > RECENT_MS) {
+    const apple = user.providerData.some(p => p?.providerId === 'apple.com')
+    if (Date.now() - last > RECENT_MS || (apple && Capacitor.isNativePlatform())) {
       try {
-        await reauthenticateWithPopup(user, new GoogleAuthProvider())
+        if (Capacitor.isNativePlatform()) await confirmNative(user)
+        else await reauthenticateWithPopup(user, new GoogleAuthProvider())
       } catch (err: any) {
         const code = err?.code ?? ''
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'cancelled'
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'cancelled' || code === 'busy') return 'cancelled'
         console.warn('[delete account] confirm sign-in failed:', code)
         return 'sign-in-again'
       }
     }
+  }
+
+  const server = import.meta.env.VITE_BACKEND_URL as string | undefined
+  if (server) {
+    try {
+      const res = await fetch(`${server}/account/delete`, { method: 'POST', headers: { Authorization: `Bearer ${await user.getIdToken(true)}` } })
+      if (res.ok) { await auth.signOut().catch(() => {}); return 'deleted' }
+      if (res.status === 403) return 'sign-in-again'
+    } catch { /* no connection to the server: do it from here */ }
   }
 
   try {

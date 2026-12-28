@@ -188,6 +188,35 @@
   color: var(--text-tertiary);
 }
 
+.paywall-terms {
+  max-width: 330px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: pretty;
+  color: var(--text-secondary);
+}
+
+.paywall-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 20px;
+}
+
+.paywall-links > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.paywall-tier.is-loading { min-height: 96px; opacity: 0.5; }
+
 .paywall-dismiss {
   font-family: var(--font-ui);
   font-size: 13px;

@@ -5,7 +5,6 @@ import type { Dream, User } from '../types/dream'
 import { getZodiacElement, ZODIAC_DREAM_DESCRIPTIONS } from '../utils/astro'
 import { BADGES, getEarnedBadgeIds, type BadgeFlags } from '../data/badges'
 import { Journal } from './JournalScreen'
-import { whatsappReady } from '../lib/whatsappLink'
 import { DoorMark } from '../components/DoorMark'
 
 interface MeScreenProps {
@@ -25,12 +24,14 @@ interface MeScreenProps {
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
-  onWhatsApp: () => void
+  onWhatsApp?: () => void
   onSignIn: () => void
   onSettings: () => void
   /** Share a link that brings friends in */
   onInvite: () => void
-  onPaywall: () => void
+  onAddSeveral: () => void
+  /** Left out while there is nothing to buy */
+  onPaywall?: () => void
   badgeFlags?: BadgeFlags
   onAvatarUpload: (dataUrl: string) => void
 }
@@ -76,7 +77,7 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
   const [tab, setTab] = useState<'journal' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
 
@@ -140,7 +141,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
 
         {tab === 'journal' && (
           <section ref={journal}>
-            <Journal dreams={dreams} readingIds={readingIds} imagingIds={imagingIds} imageErrors={imageErrors} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} />
+            <Journal dreams={dreams} readingIds={readingIds} imagingIds={imagingIds} imageErrors={imageErrors} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} onAddSeveral={onAddSeveral} />
           </section>
         )}
 
@@ -184,10 +185,10 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
             </section>
 
             <section className="me-rows">
-              {whatsappReady && <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />}
+              {onWhatsApp && <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />}
               <Row label="Dreams wrapped" detail="Your year in dreams, to look back on and share" onClick={onWrapped} />
               <Row label="Invite a friend" onClick={onInvite} />
-              <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />
+              {onPaywall && <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />}
               {dreams.length > 0 && <Row label="Export my dreams" onClick={() => exportDreams(dreams, user.name)} />}
               <Row label="Settings" onClick={onSettings} />
             </section>

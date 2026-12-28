@@ -4,24 +4,26 @@ import { useDreams } from './hooks/useDreams'
 import { getZodiacSign } from './utils/astro'
 import { useFirebaseAuth } from './hooks/useFirebaseAuth'
 import {
-  saveUserProfile, saveFeedPost, removeFeedPost, checkWhitelisted,
+  saveUserProfile, saveFindableEmail, saveFeedPost, removeFeedPost, checkWhitelisted, syncAudience,
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
   subscribeFollowing, subscribeFollowers, followUser, unfollowUser, repairFollowGraph, createNotification, saveFcmToken,
   saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, setFeedPostPicture,
-  fetchFollowedStories,
+  fetchMyStories, addComment, setLike,
 } from './lib/firestore'
 import { feedPicture } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
 import type { AppNotification } from './types/dream'
 import { newDream } from './lib/newDream'
 import { takeFromSite, waitingFromSite } from './lib/fromSite'
-import { dreamsForPatterns, isPaid } from './lib/plan'
+import { dreamsForPatterns, isPaid, PAYMENTS_OPEN } from './lib/plan'
 import { twinPictures } from './lib/reading'
 import { findTwin, forgetTwin, keptTwin, oldEnough, setFindable, stillTwin, TWIN_PREVIEW, type Twin } from './lib/twin'
 import type { DreamTab } from './screens/DreamDetailScreen'
 import { useDeviceAccount } from './hooks/useDeviceAccount'
 import { dreamStage } from './utils/dreamStatus'
-import { requestReading, requestDreamImage, readingToDreamPatch, readingMessage, ReadingError, dreamPicture } from './lib/analyze'
+import { block, NOT_SHARED, okToShare, subscribeBlocked, unblock } from './lib/safety'
+import { useStorePlan } from './lib/store'
+import { requestReading, requestDreamImage, forgetDreamImage, readingToDreamPatch, readingMessage, ReadingError, dreamPicture } from './lib/analyze'
 import { analyzeConnections } from './utils/dreamConnections'
 import { applyReminders, markDreamLogged, lastLoggedAt, onReminderOpened, storeReminderPrefs } from './lib/reminders'
 import {
@@ -59,6 +61,8 @@ const DreamConstellationScreen = lazy(() => import('./screens/DreamConstellation
 const DreamDetailScreen      = lazy(() => import('./screens/DreamDetailScreen').then(m => ({ default: m.DreamDetailScreen })))
 const WhatsAppScreen         = lazy(() => import('./screens/WhatsAppScreen').then(m => ({ default: m.WhatsAppScreen })))
 const SettingsScreen         = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
+const AddDreamsScreen        = lazy(() => import('./screens/AddDreamsScreen').then(m => ({ default: m.AddDreamsScreen })))
+const InviteScreen           = lazy(() => import('./screens/InviteScreen').then(m => ({ default: m.InviteScreen })))
 const StoryViewer            = lazy(() => import('./screens/StoryViewer').then(m => ({ default: m.StoryViewer })))
 const SearchScreen           = lazy(() => import('./screens/SearchScreen').then(m => ({ default: m.SearchScreen })))
 const WrappedScreen          = lazy(() => import('./screens/WrappedScreen').then(m => ({ default: m.WrappedScreen })))
@@ -68,6 +72,9 @@ const PatternsScreen         = lazy(() => import('./screens/PatternsScreen').the
 import { BottomBar }            from './components/BottomBar'
 import { DoorMark } from './components/DoorMark'
 import { canFollow } from './lib/followGraph'
+import { whatsappReady } from './lib/whatsappLink'
+import { firstDreamDone, sayInvitedBy, REWARD } from './lib/invites'
+import { AskReading } from './components/AskReading'
 import type { PeopleTab } from './screens/PeopleScreen'
 import type { ActiveView }      from './components/BottomBar'
 import type { Dream, User, DreamVisibility, FeedPost } from './types/dream'
@@ -78,6 +85,11 @@ import type { CommunityDream, CommunityUser } from './data/mockCommunity'
 const KEY_USER              = 'dj_user'
 const KEY_GUEST             = 'dj_guest'     // '1' = using the app without an account (iOS, device-only)
 const IS_NATIVE             = Capacitor.isNativePlatform()
+/** The server for readings and pictures is set for this build */
+const HAS_SERVER            = Boolean(import.meta.env.VITE_BACKEND_URL)
+// The iPhone app doesn't show what can't be used yet; the website says that it's coming.
+const SHOW_PLAN             = !IS_NATIVE || PAYMENTS_OPEN
+const SHOW_WHATSAPP         = !IS_NATIVE || whatsappReady
 const KEY_ONBOARDED         = 'dj_onboarded' // legacy key — new code uses per-user key below
 function onboardedKey(uid: string) { return `dj_onboarded_${uid}` }
 const KEY_SEEN_BADGES       = 'dj_seen_badges'
@@ -88,9 +100,6 @@ function loadUser(): User | null {
   try { return JSON.parse(localStorage.getItem(KEY_USER) ?? 'null') }
   catch { return null }
 }
-
-/** The reading/picture server is set for this build */
-const HAS_SERVER = Boolean(import.meta.env.VITE_BACKEND_URL)
 
 /** A dream's background in stories: its picture, else its artwork */
 function storyVisual(d: Dream): string {
@@ -113,11 +122,11 @@ function readInviteFrom(): string | null {
 }
 
 type AppState = 'login' | 'onboarding' | 'app' | 'blocked'
-type Overlay  = 'recording' | 'log' | 'settings' | 'whatsapp' | 'dreamdetail' | null
+type Overlay  = 'recording' | 'several' | 'invite' | 'log' | 'settings' | 'whatsapp' | 'dreamdetail' | null
 
 
 export function App() {
-  const { fbUser, status: fbStatus, signIn: fbSignIn, signOut: fbSignOut, configured, authError } = useFirebaseAuth()
+  const { fbUser, status: fbStatus, signIn: fbSignIn, signInWithApple, signOut: fbSignOut, configured, authError } = useFirebaseAuth()
   const [guest, setGuest] = useState(() => localStorage.getItem(KEY_GUEST) === '1')
   // Without an account, this phone gets its own anonymous account so WhatsApp dreams have
   // somewhere to land. Until it exists (or if it's off), dreams stay on the device.
@@ -167,8 +176,9 @@ export function App() {
   userNameRef.current = user?.name
   const [activeView,        setActiveView]        = useState<ActiveView>('social')
   const [overlay,           setOverlay]           = useState<Overlay>(null)
-  // The dream that was just saved, while the "Add more" card is up
   const [dreamTab, setDreamTab] = useState<DreamTab>('dream')
+  // The dream that was just spoken: its page offers to tell another one, because most mornings there was more than one
+  const [justTold, setJustTold] = useState<string | null>(null)
   // Dreams whose reading (Claude) is in progress
   const [readingIds, setReadingIds] = useState<Set<string>>(() => new Set())
   // Why the last reading or picture for a dream didn't come (shown on the dream, with "Try again")
@@ -213,7 +223,7 @@ export function App() {
   const [inviteFrom,        setInviteFrom]        = useState<string | null>(readInviteFrom)
   const [searchOpen,        setSearchOpen]        = useState(false)
   const [notifOpen,         setNotifOpen]         = useState(false)
-  const [notifications,     setNotifications]     = useState<{ id: string; text: string; time: string; read: boolean; dreamId?: string }[]>([])
+  const [notifications,     setNotifications]     = useState<{ id: string; text: string; time: string; read: boolean; dreamId?: string; from?: string }[]>([])
   const [saveToast,         setSaveToast]         = useState('')
   const [followingSet,      setFollowingSet]      = useState<Set<string>>(new Set())
   const [followers,         setFollowers]         = useState<string[]>([])
@@ -221,7 +231,10 @@ export function App() {
   const [profileUid,        setProfileUid]        = useState<string | null>(null)
   const [wrappedOpen,       setWrappedOpen]       = useState(false)
   const [twinOpen,          setTwinOpen]          = useState(false)
-  const [twin,              setTwin]              = useState<Twin | null>(null)
+  const [blocked,           setBlocked]           = useState<Set<string>>(new Set())
+  // The question whether an AI may read dreams, while it is on screen
+  const [askReading,        setAskReading]        = useState<{ answer: (yes: boolean) => void } | null>(null)
+  const [foundTwin,         setTwin]              = useState<Twin | null>(null)
   const seenConnectionIds = useRef<Set<string>>(new Set())
 
   // ── Reminders: top them up when the app opens ─────────
@@ -252,6 +265,8 @@ export function App() {
       window.history.replaceState(null, '', IS_NATIVE ? '/' : '/app')
       setInviteFrom(null)
       if (uid && uid !== fbUser.uid) { setActiveView('social'); setProfileUid(uid) }
+      // The server only counts it for somebody new
+      if (HAS_SERVER && uid && uid !== fbUser.uid) sayInvitedBy(inviteFrom).catch(() => {})
     })()
     return () => { cancelled = true }
   }, [appState, fbUser, inviteFrom])
@@ -285,6 +300,7 @@ export function App() {
             time: formatNotifTime(n.createdAt),
             read: n.read,
             dreamId: n.dreamId,
+            from: n.fromUserId,
           }))
         return incoming.length ? [...incoming, ...prev] : prev
       })
@@ -302,7 +318,8 @@ export function App() {
       void repairFollowGraph(uid, userNameRef.current ?? fbUser.displayName ?? 'Someone', uids, repaired)
     })
     const stopFollowers = subscribeFollowers(fbUser.uid, setFollowers)
-    return () => { stopFollowing(); stopFollowers() }
+    const stopBlocked = subscribeBlocked(fbUser.uid, setBlocked)
+    return () => { stopFollowing(); stopFollowers(); stopBlocked() }
   }, [fbUser])
 
   // ── Your own live stories ──────────────────────────────
@@ -311,19 +328,25 @@ export function App() {
   useEffect(() => {
     if (!fbUser || dreams.length === 0 || restoredStoriesFor.current === fbUser.uid) return
     restoredStoriesFor.current = fbUser.uid
-    fetchFollowedStories([fbUser.uid]).then(posts => {
+    fetchMyStories(fbUser.uid).then(posts => {
       const live = new Set(posts.map(p => p.id))
       const mine = dreams.filter(d => live.has(d.id) && d.visibility !== 'private')
       if (mine.length) setMyStories(prev => [...prev, ...mine.filter(d => !prev.some(p => p.id === d.id))])
     }).catch(() => {})
   }, [fbUser, dreams])
 
+  const circleShown = useRef<string | null>(null)
   // ── Circle real-time sync ──────────────────────────────
   useEffect(() => {
     if (!fbUser) return
     return subscribeDefaultCircle(fbUser.uid, c => {
       setCircle(c)
       if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true }))
+      const now = [...c.memberIds].sort().join()
+      if (now !== circleShown.current) {
+        circleShown.current = now
+        syncAudience(fbUser.uid, c.memberIds).catch(err => console.warn('[circle] could not update who sees my dreams:', err?.code))
+      }
     })
   }, [fbUser])
 
@@ -383,11 +406,15 @@ export function App() {
       setAvatarUrl(savedAvatar)
 
       // Build / merge a local User from the Google profile
-      const existing = loadUser()
+      // The stand-in profile from using the app without an account keeps only its birthday
+      const stored = loadUser()
+      const existing = stored?.id === 'guest' ? { ...stored, name: undefined, username: undefined } : stored
+      if (guest) { localStorage.removeItem(KEY_GUEST); setGuest(false) }
+      const fromEmail = fbUser.email?.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
       const merged: User = {
         id:           fbUser.uid,
         name:         fbUser.displayName ?? existing?.name ?? 'Dreamer',
-        username:     existing?.username ?? fbUser.email?.split('@')[0] ?? fbUser.uid.slice(0, 8),
+        username:     existing?.username ?? (fromEmail && fromEmail.length >= 2 ? fromEmail : fbUser.uid.slice(0, 8).toLowerCase()),
         email:        fbUser.email ?? '',
         dob:          existing?.dob ?? '',
         zodiacSign:   existing?.zodiacSign ?? (existing?.dob ? getZodiacSign(existing.dob).sign : 'pisces'),
@@ -423,11 +450,11 @@ export function App() {
         storeReminderPrefs(mergedSettings.reminders)
         saveUserProfile(fbUser.uid, {
           name: signedIn.name,
-          email: signedIn.email.toLowerCase(),
           username: signedIn.username,
           zodiacSign: mergedSettings.showSign ? signedIn.zodiacSign : null,
           photoURL: signedIn.photoURL ?? null,
         }).catch(err => console.error('[profile] saveUserProfile failed:', err))
+        if (fbUser.emailVerified) saveFindableEmail(fbUser.uid, signedIn.email).catch(() => {})
         // Register FCM token for push notifications (non-blocking)
         getFcmToken().then(token => {
           if (token) saveFcmToken(fbUser.uid, token).catch(() => {})
@@ -462,6 +489,7 @@ export function App() {
       case 'comment': return `${n.fromUserName} commented on your dream${n.dreamTitle ? ` "${n.dreamTitle}"` : ''}`
       case 'like':    return `${n.fromUserName} liked your dream${n.dreamTitle ? ` "${n.dreamTitle}"` : ''}`
       case 'follow':  return `${n.fromUserName} started following you`
+      case 'invite_done': return `${n.fromUserName} saved a first dream. You both have ${REWARD} more readings`
       case 'circle_invite': return `${n.fromUserName} invited you to ${n.circleName ?? 'a circle'}`
       default: return n.fromUserName
     }
@@ -569,9 +597,11 @@ export function App() {
   }
 
   /** Share a link that brings friends in (to your profile when you have one) */
+  const inviteLink = () => (fbUser && user?.username
+    ? profileLink(user.username)
+    : (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com')
   async function handleInvite() {
-    const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com'
-    const link = fbUser && user?.username ? profileLink(user.username) : base
+    const link = inviteLink()
     const text = 'Keep a dream journal with me '
     if (navigator.share) {
       try { await navigator.share({ title: 'Speak with Dreams', text, url: link }) } catch { /* closed the share sheet */ }
@@ -586,13 +616,52 @@ export function App() {
     setTimeout(() => setSaveToast(''), 3000)
   }
 
+  // ── Blocking people ───────────────────────────────────
+  async function handleBlock(uid: string, name: string) {
+    if (!fbUser) return
+    setBlocked(prev => new Set(prev).add(uid))
+    setFollowingSet(prev => { const s = new Set(prev); s.delete(uid); return s })
+    if (circle.memberIds.includes(uid)) {
+      const without = { ...circle, memberIds: circle.memberIds.filter(id => id !== uid) }
+      setCircle(without)
+      saveDefaultCircle(fbUser.uid, without).catch(() => {})
+    }
+    setProfileUid(null)
+    try {
+      await block(fbUser.uid, uid)
+      setSaveToast(`${name} is blocked`)
+    } catch (err) {
+      console.error('[block] failed:', err)
+      setBlocked(prev => { const s = new Set(prev); s.delete(uid); return s })
+      setSaveToast('That didn’t work. Check your connection and try again.')
+    }
+    setTimeout(() => setSaveToast(''), 3500)
+  }
+
+  function handleUnblock(uid: string) {
+    if (!fbUser) return
+    setBlocked(prev => { const s = new Set(prev); s.delete(uid); return s })
+    unblock(fbUser.uid, uid).catch(err => console.error('[unblock] failed:', err))
+  }
+
+  /** The worst words stay out of the shared part. The dream itself is kept as it is. */
+  function mayShare(dream: Dream): boolean {
+    if (okToShare(dream.title, dream.transcript, ...dream.tags)) return true
+    setSaveToast(NOT_SHARED)
+    setTimeout(() => setSaveToast(''), 4000)
+    return false
+  }
+
   // ── Recording ─────────────────────────────────────────
-  const paid = isPaid(tier)
+  // Premium comes with the account, or was bought on this iPhone (which also tells the server)
+  const storePlan = useStorePlan(accountUid)
+  const paid = isPaid(tier) || storePlan.active
   const patternDreams = useMemo(() => dreamsForPatterns(dreams, paid), [dreams, paid])
 
   // ── Dream twin ────────────────────────────────────────
   const twinUid = fbUser?.uid ?? (TWIN_PREVIEW ? 'preview' : null)
   const adult = oldEnough(user)
+  const twin = foundTwin && !blocked.has(foundTwin.uid) ? foundTwin : null
   const pictures = useMemo(() => twinPictures(patternDreams), [patternDreams])
   const hadDreams = useRef(false)
   if (dreams.length) hadDreams.current = true
@@ -616,7 +685,7 @@ export function App() {
   async function handleFindTwin(): Promise<Twin | null> {
     if (!twinUid) return null
     if (!settings.twin) updateSettings({ ...settings, twin: true })
-    const next = await findTwin(twinUid, pictures)
+    const next = await findTwin(twinUid, pictures, blocked)
     setTwin(next)
     return next
   }
@@ -654,6 +723,18 @@ export function App() {
     saveNewDream(dream)
     // Straight to the dream, where its picture and reading arrive
     handleOpenDream(dream)
+    setJustTold(dream.id)
+  }
+
+  /** May this dream go to the AIs that read and picture it? Asked once, before the first one leaves the app. */
+  async function mayUseAI(theyAskedForIt: boolean): Promise<boolean> {
+    if (!HAS_SERVER || settings.aiReading === 'on') return true
+    // Somebody who said no is only asked again when they ask for a reading or a picture themselves
+    if (!theyAskedForIt && settings.aiReading === 'off') return false
+    const yes = await new Promise<boolean>(answer => setAskReading({ answer }))
+    setAskReading(null)
+    updateSettings({ ...settings, aiReading: yes ? 'on' : 'off' })
+    return yes
   }
 
   /** Gets a reading for a dream and saves it onto the dream. Returns an error message, or null. */
@@ -703,17 +784,49 @@ export function App() {
     }
   }
 
+  /** Whoever was invited has saved a dream: a moment later, once it has arrived, both get their readings */
+  function thankInviter() {
+    if (!HAS_SERVER || !fbUser) return
+    setTimeout(async () => {
+      const friend = await firstDreamDone()
+      if (!friend) return
+      setSaveToast(`You and ${friend} each got ${REWARD} readings`)
+      setTimeout(() => setSaveToast(''), 5000)
+    }, 4000)
+  }
+
+  /** Several at once. They aren't read by themselves, or the free readings would be gone in one go. */
+  function handleSeveralDone(list: { text: string; date: string }[]) {
+    const today = new Date()
+    let lastNight = false
+    list.map(({ text, date }, i) => {
+      const [y, m, d] = date.split('-').map(Number)
+      const isToday = new Date(y, m - 1, d).toDateString() === today.toDateString()
+      if (isToday) lastNight = true
+      // Kept in the order they were written, on the morning they belong to
+      return newDream(text, isToday ? new Date(today.getTime() - (list.length - i) * 1000) : new Date(y, m - 1, d, 7, 0, i))
+    }).forEach(addDream)
+    if (lastNight) { markDreamLogged(); void applyReminders(settings.reminders) }
+    setOverlay(null)
+    setActiveView('me')
+    setSaveToast(list.length === 1 ? 'Dream saved. Only you can see it' : `${list.length} dreams saved. Only you can see them`)
+    setTimeout(() => setSaveToast(''), 4000)
+    thankInviter()
+  }
+
   function saveNewDream(dream: Dream) {
     addDream(dream)
+    thankInviter()
     // No reminder on a day a dream was recorded; reschedule the next ones from today
     markDreamLogged()
     void applyReminders(settings.reminders)
     // The reading runs in the background and lands on the dream (unless turned off in Settings)
-    if (settings.autoRead) {
+    if (settings.autoRead) void mayUseAI(false).then(yes => {
+      if (!yes) return
       void runReading(dream, { toast: true })
       // The picture is made at the same time; the stock photo stays until it arrives
       if (HAS_SERVER) void runImage(dream)
-    }
+    })
     setOverlay(null)
     setActiveView('me')
     setNotifications(prev => [{
@@ -742,13 +855,16 @@ export function App() {
       imageUrl,
       visibility,
       circleId: dream.circleId,
+      audience: circle?.memberIds ?? [],
       inStory: !!dream.inStory,
       createdAt: dream.createdAt,
     }
   }
 
   /** What was added or changed on the "Add more" page */
-  function handleMoreDone(dream: Dream) {
+  function handleMoreDone(added: Dream) {
+    const dream: Dream = added.visibility !== 'private' && !mayShare(added)
+      ? { ...added, visibility: 'private', inStory: false, inFeed: false } : added
     const before = dreams.find(d => d.id === dream.id)
     setOverlay('dreamdetail')
     if (JSON.stringify(before) === JSON.stringify(dream)) return
@@ -769,6 +885,7 @@ export function App() {
       saveFeedPost(feedPostFor(dream, postVisibility, fbUser)).catch(err => console.error('[saveFeedPost] failed:', err?.code, err?.message))
     }
 
+    if (dream !== added) return // the toast already says why it wasn't shared
     setSaveToast(shouldPost ? 'Saved and shared' : 'Saved')
     setTimeout(() => setSaveToast(''), 3000)
   }
@@ -781,6 +898,8 @@ export function App() {
   }
 
   function handleSetVisibility(id: string, visibility: DreamVisibility) {
+    const asked = dreams.find(d => d.id === id)
+    if (visibility !== 'private' && asked && !mayShare(asked)) return
     updateDream(id, { visibility, isPrivate: visibility === 'private' })
     if (focusDream?.id === id) setFocusDream({ ...focusDream, visibility, isPrivate: visibility === 'private' })
     // Sync with feed collection
@@ -795,6 +914,9 @@ export function App() {
   }
 
   function handleDeleteDream(id: string) {
+    if (fbUser && dreams.find(d => d.id === id)?.visibility !== 'private') removeFeedPost(id).catch(() => {}) // also off the wall
+    const picture = dreams.find(d => d.id === id)?.imageUrl
+    if (HAS_SERVER && picture) forgetDreamImage(id).catch(err => console.warn('[dream-image] could not delete the picture:', err?.code ?? err))
     deleteDream(id)
     setOverlay(null)
     setFocusDream(null)
@@ -802,6 +924,7 @@ export function App() {
 
   function handleShareToStory(dream: Dream) {
     if (dream.visibility === 'private') return // sharing a private dream must change its visibility first
+    if (!mayShare(dream)) return
     const story: Dream = { ...dream, inStory: true }
     updateDream(dream.id, { inStory: true })
     setMyStories(prev => [story, ...prev.filter(d => d.id !== dream.id)])
@@ -813,7 +936,26 @@ export function App() {
     }
   }
 
+  /** A reply to somebody's story is a comment on that dream. False when it couldn't be sent. */
+  async function handleStoryReply(story: CommunityDream, text: string): Promise<boolean> {
+    if (!fbUser || !user || !okToShare(text)) return false
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    const createdAt = new Date().toISOString()
+    try {
+      await addComment(story.id, { id, userId: fbUser.uid, userName: user.name, text, createdAt })
+    } catch (err) {
+      console.warn('[story] reply not sent:', (err as { code?: string })?.code ?? err)
+      return false
+    }
+    createNotification(story.userId, {
+      id: `comment_${id}`, type: 'comment', fromUserId: fbUser.uid, fromUserName: user.name,
+      dreamId: story.id, dreamTitle: story.title, read: false, createdAt,
+    }).catch(() => {})
+    return true
+  }
+
   function handleShareToCircle(dream: Dream) {
+    if (!mayShare(dream)) return
     updateDream(dream.id, { visibility: 'circle', isPrivate: false })
     if (focusDream?.id === dream.id) setFocusDream({ ...focusDream, visibility: 'circle' })
     if (fbUser) {
@@ -849,6 +991,7 @@ export function App() {
     setTwinOpen(false)
     setFollowingSet(new Set())
     setFollowers([])
+    setBlocked(new Set())
     seenBadgeIds.current = new Set()
     seenConnectionIds.current = new Set()
   }
@@ -881,6 +1024,7 @@ export function App() {
   }
 
   const subParent = SUB_PARENT[activeView]
+  const heard = notifications.filter(n => !n.from || !blocked.has(n.from))
 
   // ── Render ────────────────────────────────────────────
   if (appState === 'blocked') {
@@ -917,6 +1061,7 @@ export function App() {
         )}
         <LoginScreen
           onGoogleSignIn={fbSignIn}
+          onAppleSignIn={signInWithApple}
           googleConfigured={configured}
           deferredPrompt={deferredInstall}
           onInstallSkipped={() => setInstallSkipped(true)}
@@ -934,6 +1079,7 @@ export function App() {
         <OnboardingScreen
           onDone={handleOnboardingDone}
           hasAccount={Boolean(fbUser)}
+          offerWhatsApp={SHOW_WHATSAPP}
           suggestedUsername={user?.username && /^[a-z0-9_]{2,20}$/.test(user.username) ? user.username : undefined}
           claimUsername={fbUser ? name => claimUsername(fbUser.uid, name, user?.username) : undefined}
           deferredPrompt={installSkipped ? deferredInstall : null}
@@ -948,7 +1094,7 @@ export function App() {
       <Suspense fallback={<div className="app-lazy-fallback" />}>
       <div className={`tab-content ${subParent ? 'is-sub' : ''}`}>
         <div className="tab-view" key={activeView}>
-        {activeView === 'patterns'    && <PatternsScreen dreams={patternDreams} older={dreams.length - patternDreams.length} onPlan={() => setPaywallOpen(true)} twin={adult ? { found: settings.twin ? twin : null, on: Boolean(settings.twin), pictures } : null} onTwin={() => setTwinOpen(true)} onOpenDream={handleOpenDream} onOpen={v => setActiveView(v)} onSearch={() => setSearchOpen(true)} onRecord={openRecording} />}
+        {activeView === 'patterns'    && <PatternsScreen dreams={patternDreams} older={dreams.length - patternDreams.length} onPlan={SHOW_PLAN ? () => setPaywallOpen(true) : undefined} twin={adult ? { found: settings.twin ? twin : null, on: Boolean(settings.twin), pictures } : null} onTwin={() => setTwinOpen(true)} onOpenDream={handleOpenDream} onOpen={v => setActiveView(v)} onSearch={() => setSearchOpen(true)} onRecord={openRecording} />}
         {activeView === 'gallery'     && <GalleryScreen dreams={dreams} onOpenDream={handleOpenDream} />}
         {activeView === 'symbols'     && <MySymbolsScreen dreams={patternDreams} />}
         {activeView === 'characters'  && <MyCharactersScreen dreams={patternDreams} />}
@@ -984,6 +1130,8 @@ export function App() {
           onFollow={handleFollow}
           onViewProfile={uid => setProfileUid(uid)}
           onOpenStoryDeck={setStoryDeck}
+          blocked={blocked}
+          onBlock={(uid, name) => void handleBlock(uid, name)}
         />}
         {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
         {activeView === 'me'          && (
@@ -1001,11 +1149,12 @@ export function App() {
             onOpenDream={handleOpenDream}
             onRecord={openRecording}
             onSearch={() => setSearchOpen(true)}
-            onWhatsApp={() => setOverlay('whatsapp')}
+            onWhatsApp={SHOW_WHATSAPP ? () => setOverlay('whatsapp') : undefined}
             onSignIn={() => setAppState('login')}
             onSettings={() => setOverlay('settings')}
-            onInvite={handleInvite}
-            onPaywall={() => setPaywallOpen(true)}
+            onAddSeveral={() => setOverlay('several')}
+            onInvite={() => setOverlay('invite')}
+            onPaywall={SHOW_PLAN ? () => setPaywallOpen(true) : undefined}
             badgeFlags={badgeFlags}
             onAvatarUpload={handleAvatarUpload}
           />
@@ -1031,6 +1180,17 @@ export function App() {
             cloudVoice={settings.cloudVoice} onCloudVoice={v => updateSettings({ ...settings, cloudVoice: v })} />
         </div>
       )}
+      {overlay === 'several' && (
+        <div className="overlay-screen screen-enter">
+          <AddDreamsScreen onSave={handleSeveralDone} onBack={() => setOverlay(null)} />
+        </div>
+      )}
+      {overlay === 'invite' && (
+        <div className="overlay-screen screen-enter">
+          <InviteScreen hasAccount={Boolean(fbUser)} rewards={HAS_SERVER} link={inviteLink()} onShare={handleInvite}
+            onSignIn={() => { setOverlay(null); setAppState('login') }} onBack={() => setOverlay(null)} />
+        </div>
+      )}
       {overlay === 'log' && focusDream && (
         <div className="overlay-screen screen-enter">
           <LogScreen dream={dreams.find(d => d.id === focusDream.id) ?? focusDream} onDone={handleMoreDone} />
@@ -1042,10 +1202,11 @@ export function App() {
             dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
             reading={readingIds.has(focusDream.id)}
             readingError={readingErrors[focusDream.id] ?? null}
-            onRequestReading={d => runReading(d)}
+            onRequestReading={async d => (await mayUseAI(true)) ? runReading(d) : null}
             imaging={imageIds.has(focusDream.id)}
             imageError={imageErrors[focusDream.id] ?? null}
-            onRequestImage={HAS_SERVER ? ((d: Dream) => runImage(d)) : undefined}
+            onRequestImage={HAS_SERVER ? (async (d: Dream) => (await mayUseAI(true)) ? runImage(d) : null) : undefined}
+            onAnother={focusDream.id === justTold ? openRecording : undefined}
             openOn={dreamTab}
             onAddMore={() => { setDreamTab('dream'); setOverlay('log') }}
             onBack={() => { setOverlay(null); setFocusDream(null) }}
@@ -1081,9 +1242,12 @@ export function App() {
               updateProfile(patch)
               return 'ok'
             }}
-            onInvite={handleInvite}
-            onWhatsApp={() => setOverlay('whatsapp')}
+            onInvite={() => setOverlay('invite')}
+            onWhatsApp={SHOW_WHATSAPP ? () => setOverlay('whatsapp') : undefined}
             onWrapped={() => { setOverlay(null); setWrappedOpen(true) }}
+            storePlan={storePlan.active}
+            blocked={[...blocked]}
+            onUnblock={handleUnblock}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}
             onDeleteAccount={async () => {
@@ -1129,10 +1293,10 @@ export function App() {
             onTab={setPeopleTab}
             hasAccount={Boolean(fbUser)}
             following={[...followingSet]}
-            followers={followers}
+            followers={followers.filter(uid => !blocked.has(uid))}
             onFollow={handleFollow}
             onOpen={setProfileUid}
-            onInvite={handleInvite}
+            onInvite={() => { setPeopleTab(null); setOverlay('invite') }}
             onSignIn={() => { setPeopleTab(null); setAppState('login') }}
             onBack={() => setPeopleTab(null)}
           />
@@ -1171,6 +1335,9 @@ export function App() {
           followingSet={followingSet}
           onFollow={handleFollow}
           onBack={() => setProfileUid(null)}
+          blocked={blocked.has(profileUid)}
+          onBlock={(uid, name) => void handleBlock(uid, name)}
+          onUnblock={handleUnblock}
         />
       )}
 
@@ -1218,12 +1385,16 @@ export function App() {
           startIndex={storyDeck.startIndex}
           onClose={() => setStoryDeck(null)}
           onViewed={() => {}}
+          me={fbUser?.uid}
+          onBlock={(uid, name) => { setStoryDeck(null); void handleBlock(uid, name) }}
+          onLike={fbUser ? (story, on) => { setLike(story.id, fbUser.uid, on).catch(() => {}) } : undefined}
+          onReply={fbUser ? handleStoryReply : undefined}
         />
       )}
 
       {/* ── Bell notification panel ──────────────────── */}
       <button
-        className={`app-bell-btn glass glass-circle ${notifications.some(n => !n.read) ? 'has-unread' : ''}`}
+        className={`app-bell-btn glass glass-circle ${heard.some(n => !n.read) ? 'has-unread' : ''}`}
         onClick={() => {
           setNotifOpen(v => !v)
           setNotifications(prev => prev.map(n => ({ ...n, read: true })))
@@ -1235,7 +1406,7 @@ export function App() {
           <path d="M10 2a6 6 0 016 6v3l1.5 2.5H2.5L4 11V8a6 6 0 016-6z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
           <path d="M8 16a2 2 0 004 0" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
         </svg>
-        {notifications.some(n => !n.read) && <span className="app-bell-dot" />}
+        {heard.some(n => !n.read) && <span className="app-bell-dot" />}
       </button>
 
       {notifOpen && (
@@ -1244,17 +1415,17 @@ export function App() {
           <div className="app-notif-panel">
             <div className="app-notif-header">
               <span className="app-notif-title">Notifications</span>
-              {notifications.length > 0 && (
+              {heard.length > 0 && (
                 <button className="app-notif-clear" onClick={() => {
                   setNotifications([])
                   if (fbUser) clearNotificationsCollection(fbUser.uid).catch(() => {})
                 }}>Clear all</button>
               )}
             </div>
-            {notifications.length === 0 ? (
+            {heard.length === 0 ? (
               <p className="app-notif-empty">No notifications yet.</p>
             ) : (
-              notifications.map(n => (
+              heard.map(n => (
                 <div key={n.id} className={`app-notif-item ${n.dreamId ? 'app-notif-item-link' : ''}`} onClick={() => {
                   if (n.dreamId) {
                     const dream = dreams.find(d => d.id === n.dreamId)
@@ -1276,6 +1447,8 @@ export function App() {
       )}
 
       {/* ── Just saved: that's it, unless they want to add something ── */}
+
+      {askReading && <AskReading onAnswer={askReading.answer} />}
 
       {/* ── Save toast ───────────────────────────────── */}
       {saveToast && (
@@ -1322,7 +1495,7 @@ export function App() {
 
       {/* ── Paywall ───────────────────────────────────── */}
       {paywallOpen && (
-        <PaywallScreen onClose={() => setPaywallOpen(false)} userId={fbUser?.uid} />
+        <PaywallScreen onClose={() => setPaywallOpen(false)} userId={fbUser?.uid} paid={paid} />
       )}
       </Suspense>
     </div>

@@ -8,9 +8,9 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
-    // ── User profiles ──────────────────────────────────────
-    // Any signed-in user can READ profiles (needed for email lookup / circle invites).
-    // Only the owner can WRITE their own profile.
+    // Somebody a person blocked can't write to them, comment on their dreams or join their circle.
+    function blockedBy(uid) { return exists(/databases/$(database)/documents/users/$(uid)/blocked/$(request.auth.uid)); }
+
     // ── Usernames: one person per name, so /u/name links are unambiguous ──
     // Readable by anyone (a username is a public handle; it maps to a user id only).
     match /usernames/{name} {
@@ -25,6 +25,9 @@ service cloud.firestore {
     // Plan (tier) and staff role are set only by the backend (payments, admin dashboard).
     function privileged() { return ['tier', 'role', 'admin', 'disabled']; }
 
+    // ── User profiles ──────────────────────────────────────
+    // Any member can read profiles, so nothing private belongs in them: no email, no birthday
+    // (those are in users/{uid}/private and in /emails below). Only the owner can write their own.
     match /users/{uid} {
       allow read:   if member() || request.auth.uid == uid;
       allow create: if request.auth.uid == uid
@@ -34,29 +37,67 @@ service cloud.firestore {
       allow delete: if request.auth.uid == uid;
     }
 
+    // ── Finding a person by email, for circle invites ──────
+    // You have to know the whole address, there is no list. Only its owner can put it here.
+    match /emails/{email} {
+      function mine() { return member() && request.auth.token.email.lower() == email; }
+      allow get: if member();
+      allow create, update: if mine() && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if mine();
+    }
+
     // ── Notifications & invitations ────────────────────────
-    // Any signed-in user can CREATE notifications/invitations for any other user.
-    // Only the recipient (owner) can update or delete their own.
+    // A member can send one to somebody else, only in their own name and not to someone who
+    // blocked them. Only the recipient can read, change or delete it.
     match /users/{uid}/notifications/{notifId} {
+      function said() { return request.resource.data; }
       allow read:   if request.auth.uid == uid;
-      allow create: if member();
+      allow create: if member() && !blockedBy(uid)
+        && said().keys().hasOnly(['id', 'type', 'fromUserId', 'fromUserName', 'fromUserPhoto', 'dreamId', 'dreamTitle', 'circleId', 'circleName', 'read', 'createdAt', '_updatedAt'])
+        && said().fromUserId == request.auth.uid
+        && said().type in ['comment', 'like', 'follow', 'circle_invite']
+        && said().fromUserName is string && said().fromUserName.size() <= 100
+        && said().get('dreamTitle', '').size() <= 300
+        && said().get('circleName', '').size() <= 100;
       allow update, delete: if request.auth.uid == uid;
     }
 
+    // One invitation per circle owner: its id is inv_{who sent it}, which is how the circle
+    // below knows somebody was really invited.
     match /users/{uid}/invitations/{inviteId} {
+      function said() { return request.resource.data; }
+      function invites() {
+        return member() && !blockedBy(uid) && uid != request.auth.uid
+          && inviteId == 'inv_' + request.auth.uid
+          && said().keys().hasOnly(['id', 'fromUid', 'fromName', 'circleId', 'circleName', 'status', 'createdAt', '_updatedAt'])
+          && said().fromUid == request.auth.uid
+          && said().status == 'pending'
+          && said().fromName is string && said().fromName.size() <= 100
+          && said().circleName is string && said().circleName.size() <= 100;
+      }
       allow read:   if request.auth.uid == uid;
-      allow create: if member();
-      allow update, delete: if request.auth.uid == uid;
+      allow create: if invites();
+      allow update: if invites()
+        || (request.auth.uid == uid && said().diff(resource.data).affectedKeys().hasOnly(['status', '_updatedAt']));
+      allow delete: if request.auth.uid == uid;
     }
 
-    // ── Circle documents (allow members to add themselves) ─
-    // Any authenticated user can update a circle's memberIds
-    // (used when accepting a circle invitation via arrayUnion).
-    // Only the owner can create or delete their circles.
+    // ── Circles ────────────────────────────────────────────
+    // The owner keeps the circle. Somebody they invited can add themselves, and anybody in it
+    // can leave. Nobody can add or remove another person or change anything else.
     match /users/{uid}/circles/{circleId} {
+      function before() { return resource.data.memberIds.toSet(); }
+      function after() { return request.resource.data.memberIds.toSet(); }
+      function onlyMe(ids) { return ids.size() == 1 && ids.hasOnly([request.auth.uid]); }
+      function invited() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)/invitations/$('inv_' + uid)); }
       allow read:   if request.auth.uid == uid;
       allow create, delete: if request.auth.uid == uid;
-      allow update: if member();
+      allow update: if request.auth.uid == uid || (member()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', '_updatedAt'])
+        && ((onlyMe(after().difference(before())) && after().hasAll(before()) && invited() && !blockedBy(uid))
+          || (onlyMe(before().difference(after())) && before().hasAll(after()))));
     }
 
     // ── Followers ──────────────────────────────────────────
@@ -74,64 +115,97 @@ service cloud.firestore {
     }
 
     // ── User subcollections (dreams, chatHistory, etc.) ────
-    // Only the owner can access their own subcollections.
+    // Only the owner can access their own subcollections. Invitations are left out of writing:
+    // somebody who could write their own could let themselves into any circle.
     // Nobody follows themselves: no own uid in your own followers or following list.
     match /users/{uid}/{sub}/{docId} {
       allow read, delete: if request.auth.uid == uid;
-      allow create, update: if request.auth.uid == uid
+      allow create, update: if request.auth.uid == uid && sub != 'invitations'
         && !(sub in ['followers', 'following'] && docId == uid);
     }
 
     // ── Public / circle feed ───────────────────────────────
-    // Members can read posts. Only the author can post, edit or delete a post; others may
-    // only move its like and comment counts.
-    // Known gap: circle posts are filtered in the app, not here. Fixing it needs an
-    // audience list on each post (see docs/roadmap-end-goal.md).
+    // A public dream is for every member. A circle dream is for the people in its `audience`: the
+    // author's circle, written on the post by the author's app (src/lib/firestore.ts). Older circle
+    // posts without an audience are only for their author until the app adds it.
     // Hidden by moderation = visibility 'hidden', set only by the admin dashboard (backend).
-    // Known gap: list queries without a visibility filter (stories, following feed) can still
-    // return hidden posts; the app filters them out. Closing it needs visibility in those queries.
-    function isHidden(data) { return data.get('visibility', '') == 'hidden'; }
+    function maySee(post) {
+      return member() && (post.authorId == request.auth.uid
+        || post.visibility == 'public'
+        || (post.visibility == 'circle' && request.auth.uid in post.audience));
+    }
+    function postAt(postId) { return get(/databases/$(database)/documents/feed/$(postId)).data; }
 
     match /feed/{postId} {
-      allow get:    if member() && (resource == null || !isHidden(resource.data) || resource.data.authorId == request.auth.uid);
-      allow list:   if member();
-      allow create: if member()
-        && request.resource.data.authorId == request.auth.uid
-        && !isHidden(request.resource.data)
-        && !request.resource.data.keys().hasAny(['moderation']);
+      function post() { return request.resource.data; }
+      function changed() { return post().diff(resource.data).affectedKeys(); }
+      function oneStep(field) {
+        return post().get(field, 0) - resource.data.get(field, 0) <= 1 && resource.data.get(field, 0) - post().get(field, 0) <= 1;
+      }
+      function fair() {
+        return post().authorId == request.auth.uid
+          && (post().visibility == 'public' || (post().visibility == 'circle' && post().audience is list && post().audience.size() <= 500));
+      }
+      allow get:    if member() && (resource == null || maySee(resource.data));
+      allow list:   if maySee(resource.data);
+      allow create: if member() && fair() && !post().keys().hasAny(['moderation']);
       allow delete: if member() && resource.data.authorId == request.auth.uid;
       allow update: if member() && (
-        (resource.data.authorId == request.auth.uid
-          && request.resource.data.authorId == request.auth.uid
-          && isHidden(request.resource.data) == isHidden(resource.data)
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['moderation']))
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'commentCount'])
+        (resource.data.authorId == request.auth.uid && post().authorId == request.auth.uid
+          && !changed().hasAny(['moderation'])
+          && (resource.data.visibility == 'hidden' ? post().visibility == 'hidden' : fair()))
+        || (maySee(resource.data) && changed().hasOnly(['likeCount', 'commentCount']) && oneStep('likeCount') && oneStep('commentCount'))
       );
     }
 
     // ── Feed subcollections (comments, likes) ──────────────
-    // A like's id is the liker's uid. A comment carries its writer in userId; the post's
-    // author may also remove comments on their own post.
+    // Only for people who can see the dream itself. A like's id is the liker's uid. A comment carries
+    // its writer in userId; the dream's author may also remove comments on their own dream.
     match /feed/{postId}/likes/{likerId} {
-      allow read: if member();
-      allow create, update, delete: if member() && request.auth.uid == likerId;
+      allow read: if member() && (request.auth.uid == likerId || maySee(postAt(postId)));
+      allow create, update: if member() && request.auth.uid == likerId && maySee(postAt(postId));
+      allow delete: if member() && request.auth.uid == likerId;
     }
     match /feed/{postId}/comments/{commentId} {
-      allow read:   if member();
-      allow create: if member() && request.resource.data.userId == request.auth.uid;
+      function said() { return request.resource.data; }
+      allow read:   if maySee(postAt(postId));
+      allow create: if member() && said().userId == request.auth.uid
+        && maySee(postAt(postId)) && !blockedBy(postAt(postId).authorId);
       allow update: if member() && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == request.auth.uid;
+        && said().userId == request.auth.uid;
       allow delete: if member() && (
         resource.data.userId == request.auth.uid
-        || get(/databases/$(database)/documents/feed/$(postId)).data.authorId == request.auth.uid
+        || postAt(postId).authorId == request.auth.uid
       );
     }
 
-    // ── App config (whitelist, etc.) ───────────────────────
-    // Signed-in users can read config. No client writes.
+    // ── App config ─────────────────────────────────────────
+    // The early-access list holds people's emails, so nobody can read it. The app asks for
+    // /access/{own email} instead: allowed means "you may come in". There is nothing in it.
     match /config/{docId} {
-      allow read:  if member();
-      allow write: if false;
+      allow get:  if member() && docId != 'whitelist';
+      allow list, write: if false;
+    }
+    match /access/{email} {
+      function door() { return /databases/$(database)/documents/config/whitelist; }
+      allow get: if member() && request.auth.token.email.lower() == email
+        && (!exists(door()) || get(door()).data.get('emails', []).size() == 0 || email in get(door()).data.emails);
+    }
+
+    // ── Reports: a dream or a person somebody finds wrong (src/lib/safety.ts) ──
+    // One per person and dream. Only the admin dashboard (backend) reads and closes them.
+    match /reports/{reportId} {
+      function said() { return request.resource.data; }
+      allow create: if member()
+        && said().keys().hasOnly(['reporterId', 'authorId', 'postId', 'reason', 'status', 'createdAt'])
+        && said().reporterId == request.auth.uid
+        && said().authorId is string && said().authorId.size() > 0 && said().authorId.size() <= 128
+        && (said().postId == null || (said().postId is string && said().postId.size() <= 128))
+        && reportId == (said().postId == null ? said().authorId : said().postId) + '_' + request.auth.uid
+        && said().reason in ['hate', 'sexual', 'harassment', 'self-harm', 'spam', 'other']
+        && said().status == 'open'
+        && said().createdAt is string && said().createdAt.size() <= 40;
+      allow read, update, delete: if false;
     }
 
     // ── Notes from the website (site/send.js) ──────────────

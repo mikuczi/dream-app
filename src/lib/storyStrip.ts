@@ -14,8 +14,6 @@ export interface StoryAuthor {
 interface StripOptions {
   me?: string
   following: Set<string>
-  /** People whose circle stories this viewer may see (their circle). */
-  circle: Set<string>
   blocked: Set<string>
   /** Ids never shown as real people (the demo build's example people). */
   skip?: Set<string>
@@ -29,8 +27,9 @@ export function canSeeStory(p: FeedPost, o: StripOptions): boolean {
   if (!p.inStory || time(p.storyExpiresAt) <= now) return false
   if ((p.visibility as string) === 'hidden') return false
   if (p.authorId === o.me || o.blocked.has(p.authorId) || o.skip?.has(p.authorId)) return false
-  // Following someone means seeing their stories: public ones and the ones they shared to their circle
-  return p.visibility === 'public' || (p.visibility === 'circle' && (o.circle.has(p.authorId) || o.following.has(p.authorId)))
+  // Following someone means seeing the stories they share with everyone. A circle story stays in their
+  // circle: anybody can follow anybody, so a follow must not open what was meant for a few people.
+  return p.visibility === 'public' || (p.visibility === 'circle' && !!o.me && (p.audience ?? []).includes(o.me))
 }
 
 export function buildStoryStrip(posts: FeedPost[], o: StripOptions): StoryAuthor[] {
