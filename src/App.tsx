@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { useDreams } from './hooks/useDreams'
 import { getZodiacSign } from './utils/astro'
 import { useFirebaseAuth } from './hooks/useFirebaseAuth'
+import { askWelcomeEmail } from './lib/welcomeEmail'
 import {
   saveUserProfile, saveFindableEmail, saveFeedPost, removeFeedPost, checkWhitelisted, syncAudience,
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
@@ -387,6 +388,7 @@ export function App() {
           findable: findableKeys(signedIn.name, signedIn.username),
         }).catch(err => console.error('[profile] saveUserProfile failed:', err))
         if (fbUser.emailVerified) saveFindableEmail(fbUser.uid, signedIn.email).catch(() => {})
+        void askWelcomeEmail(fbUser)
         // Register FCM token for push notifications (non-blocking)
         getFcmToken().then(token => {
           if (token) saveFcmToken(fbUser.uid, token).catch(() => {})

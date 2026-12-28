@@ -2,7 +2,12 @@
 // Services named here are the ones the code really uses (checked 23 Dec 2026). Change the list when that changes.
 // FILL marks what only the owner can give: who runs the service and where to write. Search for FILL before launch.
 export const FILL = s => `<mark class="fill" title="To fill in before launch">${s}</mark>`
-export const CONTACT = FILL('[contact email]')
+// The support address, from SUPPORT_EMAIL at build time (Vercel env). Without one the yellow gap stays,
+// so the pages never name a mailbox that doesn't exist. The emails use the same variable as their reply-to.
+const SUPPORT_EMAIL = (process.env.SUPPORT_EMAIL || '').trim()
+export const CONTACT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SUPPORT_EMAIL)
+  ? `<a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>`
+  : FILL('[contact email]')
 export const OPERATOR = FILL('[your full name or company, and postal address]')
 export const UPDATED = '23 December 2026'
 
