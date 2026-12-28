@@ -8,6 +8,7 @@ import {
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
   subscribeFollowing, subscribeFollowers, followUser, unfollowUser, repairFollowGraph, createNotification, saveFcmToken,
   saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, setFeedPostPicture,
+  fetchFollowedStories,
 } from './lib/firestore'
 import { feedPicture } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
@@ -303,6 +304,19 @@ export function App() {
     const stopFollowers = subscribeFollowers(fbUser.uid, setFollowers)
     return () => { stopFollowing(); stopFollowers() }
   }, [fbUser])
+
+  // ── Your own live stories ──────────────────────────────
+  // After a reload or on another device, your bubble still shows the stories you have out (24 h)
+  const restoredStoriesFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!fbUser || dreams.length === 0 || restoredStoriesFor.current === fbUser.uid) return
+    restoredStoriesFor.current = fbUser.uid
+    fetchFollowedStories([fbUser.uid]).then(posts => {
+      const live = new Set(posts.map(p => p.id))
+      const mine = dreams.filter(d => live.has(d.id) && d.visibility !== 'private')
+      if (mine.length) setMyStories(prev => [...prev, ...mine.filter(d => !prev.some(p => p.id === d.id))])
+    }).catch(() => {})
+  }, [fbUser, dreams])
 
   // ── Circle real-time sync ──────────────────────────────
   useEffect(() => {
@@ -788,7 +802,15 @@ export function App() {
 
   function handleShareToStory(dream: Dream) {
     if (dream.visibility === 'private') return // sharing a private dream must change its visibility first
-    setMyStories(prev => [dream, ...prev.filter(d => d.id !== dream.id)])
+    const story: Dream = { ...dream, inStory: true }
+    updateDream(dream.id, { inStory: true })
+    setMyStories(prev => [story, ...prev.filter(d => d.id !== dream.id)])
+    // Put the story where other people's story strips read it. Before, it only lived on this
+    // device, so followers never saw it and it was gone after a reload.
+    if (fbUser) {
+      saveFeedPost(feedPostFor(story, dream.visibility as 'circle' | 'public', fbUser))
+        .catch(err => console.error('[shareToStory] failed:', err?.code, err?.message))
+    }
   }
 
   function handleShareToCircle(dream: Dream) {
@@ -816,6 +838,7 @@ export function App() {
   function clearUserState() {
     setAvatarUrl(undefined)
     setMyStories([])
+    restoredStoriesFor.current = null
     setCircle({ name: 'Inner Circle', color: '#f1e3cc', memberIds: [] })
     setBadgeFlags({ viewedConstellation: false, createdCircle: false })
     setStoryIndex(null)

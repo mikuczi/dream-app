@@ -29,7 +29,8 @@ export function canSeeStory(p: FeedPost, o: StripOptions): boolean {
   if (!p.inStory || time(p.storyExpiresAt) <= now) return false
   if ((p.visibility as string) === 'hidden') return false
   if (p.authorId === o.me || o.blocked.has(p.authorId) || o.skip?.has(p.authorId)) return false
-  return p.visibility === 'public' || (p.visibility === 'circle' && o.circle.has(p.authorId))
+  // Following someone means seeing their stories: public ones and the ones they shared to their circle
+  return p.visibility === 'public' || (p.visibility === 'circle' && (o.circle.has(p.authorId) || o.following.has(p.authorId)))
 }
 
 export function buildStoryStrip(posts: FeedPost[], o: StripOptions): StoryAuthor[] {
