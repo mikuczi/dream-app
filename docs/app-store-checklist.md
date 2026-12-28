@@ -8,11 +8,12 @@ The texts, privacy answers and pictures to paste are in [app-store-listing.md](a
 
 The live website and the App Store work are now one version, in the folder `dream-journal-merged`, branch `app-store-merged`. It is what goes to TestFlight and online. Nothing from it is live yet.
 It has everything from the live folder `dream-journal-domain` as it was on 28 December at 20:14, also the new look of the wall, profiles and tab bar, which wasn't online yet then. If somebody changed that folder since, bring those changes in before publishing, or they disappear from the site.
+Stories shared with a circle are also shown to the author's followers, for 24 hours (your decision, 28 December). The database rules, the app texts and the privacy page all say the same.
 The iPhone project (`ios/`) isn't in git, so it exists only on this Mac.
 
 ## 1. Can start today
 
-1. **(you)** Apple Developer Program: paid on 28 December 2026 as an individual, still pending when last checked. Wait until developer.apple.com/account shows it as active. TestFlight needs it.
+1. Apple Developer Program: **done**, approved on 28 December 2026 as an individual, with automatic renewal on. The team is `X948C4H6L9`, and `app.speakwithdreams` is already registered to it on this Mac.
 2. **(you)** In App Store Connect: accept the Paid Apps agreement, add the bank account and tax forms, and set your EU trader status. For the EU your address, phone and email are shown on the app's page, so use business ones if you can. Join the Small Business Program (15% instead of 30%).
 3. **(you)** Decide the contact email, the name and postal address, and the country for the legal pages. Search for `FILL` in `scripts/learn/legal.mjs`, three values at the top and one country near the end.
 
@@ -61,8 +62,8 @@ In the Firebase console, project `dream-app-42fba`:
    npm run build:ios
    ```
 
-4. **(you)** Open `ios/App/App.xcodeproj` in Xcode, choose your new team under Signing & Capabilities, pick "Any iOS Device", then Product > Archive > Distribute App > TestFlight.
-5. On a real iPhone, check what the simulator can't: sign in with Apple and with Google, tell a dream out loud, buy Premium (free in TestFlight), restore it, delete the account.
+4. **(you)** Open `ios/App/App.xcodeproj` in Xcode, choose your team (`X948C4H6L9`, no longer called "Personal Team") under Signing & Capabilities, pick "Any iOS Device", then Product > Archive > Distribute App > TestFlight.
+5. On a real iPhone, check what the simulator can't: sign in with Apple and with Google, tell a dream out loud (once with Bluetooth headphones on), buy Premium (free in TestFlight), restore it, delete the account.
 
 Raise the build number (`CURRENT_PROJECT_VERSION`) for every upload.
 
@@ -93,6 +94,10 @@ node scripts/test-rules.mjs
 ```
 
 ```bash
+PATH="/opt/homebrew/opt/openjdk/bin:$PATH" firebase emulators:exec --only firestore --project demo-dreams "node scripts/test-stories.mjs"
+```
+
+```bash
 node scripts/test-split.mjs
 ```
 
@@ -108,5 +113,5 @@ npm test
 cd backend && npm test
 ```
 
-The iPhone tests are in Xcode under AppUITests. They need a build that sells: `VITE_BACKEND_URL=http://127.0.0.1:8791 npm run build:ios`. Run the normal `npm run build:ios` afterwards.
-`test-rules.mjs` is our own small stand-in for Firebase's rules engine, because the real one needs Java. Firebase checks the file again when you deploy it.
+The iPhone tests are in Xcode under AppUITests. `testStorePictures` needs a microphone the simulator can use: it fails while Bluetooth headphones are the Mac's sound input. Run them on one simulator, or two on a Mac with nothing else to do. They need a build that sells: `VITE_BACKEND_URL=http://127.0.0.1:8791 npm run build:ios`. Run the normal `npm run build:ios` afterwards.
+`test-rules.mjs` is our own small stand-in for Firebase's rules engine. `test-stories.mjs` asks Firebase's real engine who can see a story; it runs only on this Mac, with made-up people, and needs Java. Firebase checks the rules again when you deploy them.

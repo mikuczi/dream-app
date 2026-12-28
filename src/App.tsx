@@ -878,7 +878,7 @@ export function App() {
     } else setMyStories(prev => prev.filter(d => d.id !== dream.id))
 
     // Mirror to the Firestore feed, keeping the visibility the dreamer chose:
-    // a circle story stays in the circle. Private dreams are never posted.
+    // a circle story is for the circle and your followers. Private dreams are never posted.
     const shouldPost = dream.visibility !== 'private' && (dream.inStory || dream.inFeed)
     if (shouldPost && fbUser) {
       const postVisibility = dream.visibility as 'circle' | 'public'

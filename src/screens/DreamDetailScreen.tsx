@@ -389,7 +389,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           onClose={() => setShowShare(false)}
           onShareToStory={d => {
             // Sharing a private dream to the story is a clear choice to share it, so open it
-            // to the circle only (the least public option), never straight to everyone.
+            // to the circle and your followers (the least public option), never straight to everyone.
             let shared = d
             if (currentVisibility === 'private') {
               onSetVisibility(d.id, 'circle')

@@ -272,7 +272,7 @@ export function SettingsScreen({
         )}
 
         <Group title="Privacy" delay={300}
-          note="Every dream is private until you share it. Only dreams you share appear on the wall, for your circle or for everyone.">
+          note="Every dream is private until you share it. Only dreams you share appear on the wall, for your circle or for everyone. A dream in your story is also shown to your followers, for 24 hours.">
           <Row label="Birthday" sub="Only used for readings. Never shown.">
             <input className="st-date" type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={e => saveDob(e.target.value)} aria-label="Birthday" />
           </Row>

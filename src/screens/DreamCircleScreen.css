@@ -143,10 +143,9 @@
 .circle-privacy-note {
   font-family: var(--font-ui);
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   text-align: center;
   line-height: 1.5;
-  opacity: 0.7;
   max-width: 240px;
 }
 

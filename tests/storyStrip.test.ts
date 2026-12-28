@@ -17,10 +17,12 @@ test('a follower sees the stories somebody shares with everyone', () => {
   assert.equal(canSeeStory(story({}), opts({ following: new Set(['sheep']) })), true)
 })
 
-test('a circle story is for the people in that circle, not for everybody who follows', () => {
+test('a circle story is for that circle and for followers, not for strangers', () => {
   assert.equal(canSeeStory(story({ visibility: 'circle', audience: ['miki', 'ola'] }), opts()), true)
-  assert.equal(canSeeStory(story({ visibility: 'circle', audience: ['ola'] }), opts({ following: new Set(['sheep']) })), false)
-  assert.equal(canSeeStory(story({ visibility: 'circle' }), opts({ following: new Set(['sheep']) })), false)
+  assert.equal(canSeeStory(story({ visibility: 'circle', audience: ['ola'] }), opts({ following: new Set(['sheep']) })), true)
+  assert.equal(canSeeStory(story({ visibility: 'circle', audience: ['ola'] }), opts()), false)
+  assert.equal(canSeeStory(story({ visibility: 'circle' }), opts({ following: new Set(['somebody else']) })), false)
+  assert.equal(canSeeStory(story({ visibility: 'circle', storyExpiresAt: '2026-12-28T18:59:00Z' }), opts({ following: new Set(['sheep']) })), false)
 })
 
 test('public stories show to everyone, expired and non-story posts to nobody', () => {

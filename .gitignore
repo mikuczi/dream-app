@@ -8,3 +8,6 @@ backend/node_modules/
 .DS_Store
 .vercel
 .netlify/
+
+# Written by the Firebase emulator (scripts/test-stories.mjs)
+firestore-debug.log

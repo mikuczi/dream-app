@@ -209,7 +209,7 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
               <div className="log-toggle-info">
                 <span className="log-more-label">Add to Dream Story</span>
                 <span className="log-more-hint">
-                  {visibility === 'circle' ? 'Your circle sees it for 24h' : 'Everyone sees it for 24h'}
+                  {visibility === 'circle' ? 'Your circle and followers see it for 24h' : 'Everyone sees it for 24h'}
                 </span>
               </div>
               <Toggle active={inStory} onToggle={() => setInStory(v => !v)} />

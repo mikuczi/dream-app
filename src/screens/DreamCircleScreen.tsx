@@ -211,7 +211,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
         </div>
 
         <p className="circle-privacy-note">
-          Only circle members can see dreams you share privately.
+          Dreams you share with your circle are for these people. If you add one to your story, your followers see it too, for 24 hours.
         </p>
       </div>
 
@@ -258,7 +258,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
         {memberProfiles.length === 0 ? (
           <div className="circle-empty">
             <p className="circle-empty-text">Your circle is empty.</p>
-            <p className="circle-empty-sub">Add close friends to share dreams privately.</p>
+            <p className="circle-empty-sub">Add close friends to share dreams with.</p>
             <button className="circle-empty-add" onClick={openAddSheet}>
               Add your first member
             </button>

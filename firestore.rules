@@ -134,6 +134,21 @@ service cloud.firestore {
         || post.visibility == 'public'
         || (post.visibility == 'circle' && request.auth.uid in post.audience));
     }
+    // A dream in the author's story is also for the people who follow the author, a circle dream too, but
+    // only for its 24 hours. Anybody can follow anybody, so nothing older opens this way, and neither do the
+    // comments the circle wrote. storyExpiresAt is text (2026-12-28T19:00:00.000Z), so the time is compared
+    // as text, with an hour to spare for phones whose clock is a little off.
+    function two(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function asText(t) {
+      return string(t.year()) + '-' + two(t.month()) + '-' + two(t.day()) + 'T' + two(t.hours()) + ':' + two(t.minutes());
+    }
+    function inLiveStory(post) {
+      return member() && post.visibility == 'circle' && post.inStory == true
+        && post.storyExpiresAt > asText(request.time - duration.value(1, 'h'))
+        && exists(/databases/$(database)/documents/users/$(post.authorId)/followers/$(request.auth.uid))
+        && !blockedBy(post.authorId);
+    }
+    function maySeeNow(post) { return maySee(post) || inLiveStory(post); }
     function postAt(postId) { return get(/databases/$(database)/documents/feed/$(postId)).data; }
 
     match /feed/{postId} {
@@ -146,15 +161,15 @@ service cloud.firestore {
         return post().authorId == request.auth.uid
           && (post().visibility == 'public' || (post().visibility == 'circle' && post().audience is list && post().audience.size() <= 500));
       }
-      allow get:    if member() && (resource == null || maySee(resource.data));
-      allow list:   if maySee(resource.data);
+      allow get:    if member() && (resource == null || maySeeNow(resource.data));
+      allow list:   if maySeeNow(resource.data);
       allow create: if member() && fair() && !post().keys().hasAny(['moderation']);
       allow delete: if member() && resource.data.authorId == request.auth.uid;
       allow update: if member() && (
         (resource.data.authorId == request.auth.uid && post().authorId == request.auth.uid
           && !changed().hasAny(['moderation'])
           && (resource.data.visibility == 'hidden' ? post().visibility == 'hidden' : fair()))
-        || (maySee(resource.data) && changed().hasOnly(['likeCount', 'commentCount']) && oneStep('likeCount') && oneStep('commentCount'))
+        || (maySeeNow(resource.data) && changed().hasOnly(['likeCount', 'commentCount']) && oneStep('likeCount') && oneStep('commentCount'))
       );
     }
 
@@ -163,14 +178,14 @@ service cloud.firestore {
     // its writer in userId; the dream's author may also remove comments on their own dream.
     match /feed/{postId}/likes/{likerId} {
       allow read: if member() && (request.auth.uid == likerId || maySee(postAt(postId)));
-      allow create, update: if member() && request.auth.uid == likerId && maySee(postAt(postId));
+      allow create, update: if member() && request.auth.uid == likerId && maySeeNow(postAt(postId));
       allow delete: if member() && request.auth.uid == likerId;
     }
     match /feed/{postId}/comments/{commentId} {
       function said() { return request.resource.data; }
       allow read:   if maySee(postAt(postId));
       allow create: if member() && said().userId == request.auth.uid
-        && maySee(postAt(postId)) && !blockedBy(postAt(postId).authorId);
+        && maySeeNow(postAt(postId)) && !blockedBy(postAt(postId).authorId);
       allow update: if member() && resource.data.userId == request.auth.uid
         && said().userId == request.auth.uid;
       allow delete: if member() && (

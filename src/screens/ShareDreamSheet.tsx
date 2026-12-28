@@ -55,7 +55,7 @@ export function ShareDreamSheet({ dream, onClose, onShareToStory, onAddFriends }
           <div className="sds-community-info">
             <span className="sds-community-name">Share with community</span>
             <span className="sds-community-desc">
-              Contribute to the community by sharing your dream. It will help train our AI, and allow others to discover it.
+              {dream.visibility === 'public' ? 'Everyone' : 'Your circle and your followers'} can see it in your story for 24 hours.
             </span>
           </div>
           <div className={`sds-radio ${shareWithCommunity ? 'active' : ''}`} />

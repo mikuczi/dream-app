@@ -459,7 +459,7 @@
 .log-more-hint {
   font-family: var(--font-ui);
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   margin: 0;
 }
 

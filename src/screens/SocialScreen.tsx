@@ -441,7 +441,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               <div className="circle-feed-empty-icon"><DoorMark size={64} lit={false} /></div>
               <p className="circle-feed-empty-title">Nothing shared yet</p>
               <p className="circle-feed-empty-sub">
-                Open one of your dreams, then choose Circle to share it only with these people.
+                Open one of your dreams, then choose Circle to share it with these people.
               </p>
             </div>
           ) : (

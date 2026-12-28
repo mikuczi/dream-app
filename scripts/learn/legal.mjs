@@ -18,7 +18,7 @@ export const PRIVACY = [
 <div><dt>Your account</dt><dd>When you sign in with Google: your name, email address, profile picture link and a Google account id. A picture you choose yourself stays on your device, and is shown to people you follow. When you sign in with Apple: an Apple account id, your name if you let Apple pass it on, and your email address or the private one Apple makes for you. In the iPhone app you can start without signing in; then the journal is tied to an anonymous id for that phone.</dd></div>
 <div><dt>Your profile</dt><dd>The username you pick, and the birthday if you add one (it’s used for readings and only shown as a star sign if you turn that on).</dd></div>
 <div><dt>Your dreams</dt><dd>What you say or type, the title, mood, tags and other notes you add, and the readings and patterns made from them.</dd></div>
-<div><dt>What you share</dt><dd>Dreams you post to your circle or to everyone, comments, likes, who you follow and who is in your circle. People who already know your email address can use it to invite you to theirs; nobody can look it up.</dd></div>
+<div><dt>What you share</dt><dd>Dreams you post to your circle or to everyone. If you put one in your story, the people who follow you can see it too, for 24 hours, also when it’s for your circle. Any member can follow you; blocking someone ends it. Also your comments, likes, who you follow and who is in your circle. People who already know your email address can use it to invite you to theirs; nobody can look it up.</dd></div>
 <div><dt>Dream twin</dt><dd>Only if you ask for one, and only from 18: other members can see your name, profile picture and up to five words for what keeps coming back in the dreams you shared, like “water”. Private dreams are never used. You can switch it off in Settings.</dd></div>
 <div><dt>Invitations</dt><dd>If a friend’s link brought you here, that they invited you, and whether you saved a first dream. They see that you did, not the dream.</dd></div>
 <div><dt>Reports and blocks</dt><dd>If you report a post or a person: what you reported, why, and that it was you, so we can look into it. The person isn’t told who did. The list of people you blocked is only for you.</dd></div>
@@ -73,7 +73,7 @@ export const SUPPORT = [
   ['Quick answers', `<dl>
 <div><dt>How do I delete my account?</dt><dd>Settings, then <b>Delete my account</b>. Everything goes, on every device. <a href="/privacy#delete">What is removed</a>.</dd></div>
 <div><dt>How do I cancel the paid plan?</dt><dd>See <a href="/terms">the terms</a>: on the web from your account, in the iPhone app from Settings, then <b>Change or cancel</b>. You keep it until the end of the period you paid for.</dd></div>
-<div><dt>Who can see my dreams?</dt><dd>Only you, until you share one with your circle or everyone.</dd></div>
+<div><dt>Who can see my dreams?</dt><dd>Only you, until you share one with your circle or everyone. A dream in your story can also be seen by your followers, for 24 hours.</dd></div>
 <div><dt>Someone posts things that don’t belong here.</dt><dd>Tap the three dots by the dream or the person, then Report or Block. We look at every report within 24 hours.</dd></div>
 <div><dt>I bought Premium but the app doesn’t show it.</dt><dd>In the iPhone app: Settings, then <b>Restore purchases</b>, on the same Apple Account you paid with.</dd></div>
 <div><dt>The microphone doesn’t hear me.</dt><dd>Allow the microphone for this site in your browser, or for Dreams in iPhone Settings, and try again. You can always type instead.</dd></div>

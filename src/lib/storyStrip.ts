@@ -27,9 +27,10 @@ export function canSeeStory(p: FeedPost, o: StripOptions): boolean {
   if (!p.inStory || time(p.storyExpiresAt) <= now) return false
   if ((p.visibility as string) === 'hidden') return false
   if (p.authorId === o.me || o.blocked.has(p.authorId) || o.skip?.has(p.authorId)) return false
-  // Following someone means seeing the stories they share with everyone. A circle story stays in their
-  // circle: anybody can follow anybody, so a follow must not open what was meant for a few people.
-  return p.visibility === 'public' || (p.visibility === 'circle' && !!o.me && (p.audience ?? []).includes(o.me))
+  // A circle story is for the circle and for the people who follow the author (Miki, 28 Dec 2026).
+  // firestore.rules decides the same way, and closes it for followers when the 24 hours are over.
+  return p.visibility === 'public'
+    || (p.visibility === 'circle' && !!o.me && ((p.audience ?? []).includes(o.me) || o.following.has(p.authorId)))
 }
 
 export function buildStoryStrip(posts: FeedPost[], o: StripOptions): StoryAuthor[] {

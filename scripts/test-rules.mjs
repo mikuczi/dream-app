@@ -1,5 +1,5 @@
 // Tries to break firestore.rules: node scripts/test-rules.mjs
-// A small stand-in for Firebase's rules engine (the real emulator needs Java). It reads the actual rules
+// A small stand-in for Firebase's rules engine (scripts/test-stories.mjs asks the real one, which needs Java). It reads the actual rules
 // file and runs its conditions, so it catches wrong logic. Firebase itself checks the syntax on deploy.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -17,6 +17,8 @@ const M = {
   hasOnly: (x, l) => new RSet(vals(x)).hasOnly(l), hasAny: (x, l) => new RSet(vals(x)).hasAny(l), hasAll: (x, l) => new RSet(vals(x)).hasAll(l),
   toSet: l => new RSet(l), difference: (a, b) => a.difference(b), lower: s => s.toLowerCase(), matches: (s, r) => new RegExp(`^(?:${r})$`).test(s),
   get: (o, k, d) => (k in o ? o[k] : d), affectedKeys: d => d,
+  value: (_, n) => n * 3600e3, // only hours are used
+  year: t => new Date(t).getUTCFullYear(), month: t => new Date(t).getUTCMonth() + 1, day: t => new Date(t).getUTCDate(), hours: t => new Date(t).getUTCHours(), minutes: t => new Date(t).getUTCMinutes(),
   diff: (a, b) => new RSet([...Object.keys(a), ...Object.keys(b)].filter(k => !same(a[k], b[k]))),
 }
 class Fail extends Error {}
@@ -76,6 +78,7 @@ function run(e, env) {
       if (e.a.k === 'dot') { const o = r(e.a.a), f = M[e.a.v]; if (!f) throw new Error('unknown method ' + e.a.v); if (o == null) throw new Fail('nothing there'); return f(o, ...args) }
       const name = e.a.v
       if (name === 'exists') return args[0] in env.db
+      if (name === 'string') return String(args[0])
       if (name === 'get') { if (!(args[0] in env.db)) throw new Fail('missing ' + args[0]); return { data: env.db[args[0]] } }
       const f = env.fns[name]; if (!f) throw new Error('unknown function ' + name)
       return run(f.body, { ...env, vars: { ...env.vars, ...Object.fromEntries(f.args.map((a, n) => [a, args[n]])) } })
@@ -93,7 +96,7 @@ function allowed(op, at, who, db, data) {
     const v = { ...vars, ...Object.fromEntries(pat.map((p, k) => [p.name, parts[n + k]]).filter(([x]) => x)) }
     if (n + pat.length < parts.length) return walk(kid, n + pat.length, v)
     return kid.allows.some(a => a.ops.some(o => COVERS[op].includes(o)) && (() => {
-      try { return run(a.cond, { db, fns: kid.fns, vars: { ...v, request: { auth, resource: { data: next } }, resource: old ? { data: old } : null } }) === true } catch (x) { if (x instanceof Fail) return false; throw x }
+      try { return run(a.cond, { db, fns: kid.fns, vars: { ...v, duration: {}, request: { auth, time: Date.now(), resource: { data: next } }, resource: old ? { data: old } : null } }) === true } catch (x) { if (x instanceof Fail) return false; throw x }
     })())
   })
   return walk(root, 0, { database: '(default)' })
@@ -140,8 +143,19 @@ const fol = uid => ({ followerUid: uid })
 yes('a member sees who follows Ann', 'list', 'users/ann/followers/bo', eve); yes('…and whom she follows', 'list', 'users/ann/following/bo', eve); no('a phone account sees it', 'list', 'users/ann/followers/bo', phone); no('a stranger sees it', 'list', 'users/ann/followers/bo', null)
 yes('Eve follows Ann', 'create', 'users/ann/followers/eve', eve, fol('eve')); yes('…and keeps it on her side', 'create', 'users/eve/following/ann', eve, {}); no('Eve signs Bo up', 'create', 'users/ann/followers/bo', eve, fol('bo')); no('Eve follows herself', 'create', 'users/eve/followers/eve', eve, fol('eve')); no('…on the other side', 'create', 'users/eve/following/eve', eve, {}); no('Eve makes Ann follow her', 'create', 'users/ann/following/eve', eve, {})
 yes('Eve stops', 'delete', 'users/ann/followers/eve', eve); yes('Ann removes a follower', 'delete', 'users/ann/followers/eve', ann); no('Eve removes Bo', 'delete', 'users/ann/followers/bo', eve)
-// Stories: a follower who isn't in the circle never gets a circle story, not even through the list
-yes('a follower lists a story for everyone', 'list', 'feed/s1', eve, undefined, { ...DB, 'feed/s1': { authorId: 'ann', visibility: 'public', inStory: true } }); no('a follower lists a circle story', 'list', 'feed/s2', eve, undefined, { ...DB, 'feed/s2': { authorId: 'ann', visibility: 'circle', audience: ['bo'], inStory: true } }); yes('Ann lists her own', 'list', 'feed/s2', ann, undefined, { ...DB, 'feed/s2': { authorId: 'ann', visibility: 'circle', audience: ['bo'], inStory: true } })
+// Stories: a circle story is also for Ann's followers, for its 24 hours. Eve follows Ann, Cy doesn't, Rex does but is blocked.
+const inHours = h => new Date(Date.now() + h * 3600e3).toISOString()
+const told = { authorId: 'ann', visibility: 'circle', audience: ['bo'], inStory: true, storyExpiresAt: inHours(20), title: 'Us' }
+const ST = { ...DB, 'users/ann/followers/eve': {}, 'users/ann/followers/rex': {}, 'users/ann/followers/p1': {}, 'feed/live': told, 'feed/over': { ...told, storyExpiresAt: inHours(-3) }, 'feed/quiet': { ...told, inStory: false }, 'feed/gone': { ...told, visibility: 'hidden' },
+  'feed/all': { ...told, visibility: 'public' }, 'feed/live/comments/c1': { userId: 'bo', text: 'x' }, 'feed/live/likes/bo': {} }
+for (const op of ['get', 'list']) {
+  yes(`a follower: a circle story (${op})`, op, 'feed/live', eve, undefined, ST); yes(`…a story for everyone (${op})`, op, 'feed/all', eve, undefined, ST); yes(`Bo from the circle (${op})`, op, 'feed/live', bo, undefined, ST); yes(`…also after a day (${op})`, op, 'feed/over', bo, undefined, ST); yes(`Ann, her own (${op})`, op, 'feed/over', ann, undefined, ST)
+  no(`a follower, after the 24 hours (${op})`, op, 'feed/over', eve, undefined, ST); no(`a follower, a circle dream that is no story (${op})`, op, 'feed/quiet', eve, undefined, ST); no(`a follower, a story taken down (${op})`, op, 'feed/gone', eve, undefined, ST)
+  for (const [name, who] of [['somebody who doesn’t follow', cy], ['a follower Ann blocked', rex], ['a phone account', phone], ['nobody', null]]) no(`${name}: a circle story (${op})`, op, 'feed/live', who, undefined, ST)
+}
+yes('a follower likes it', 'create', 'feed/live/likes/eve', eve, {}, ST); yes('…and it is counted', 'update', 'feed/live', eve, { likeCount: 1 }, ST); no('…not after the 24 hours', 'create', 'feed/over/likes/eve', eve, {}, ST); no('a stranger likes it', 'create', 'feed/live/likes/cy', cy, {}, ST)
+yes('a follower replies', 'create', 'feed/live/comments/c5', eve, { userId: 'eve', text: 'x' }, ST); no('…reads what the circle wrote', 'list', 'feed/live/comments/c1', eve, undefined, ST); no('…sees who liked it', 'list', 'feed/live/likes/bo', eve, undefined, ST); no('the blocked follower replies', 'create', 'feed/live/comments/c6', rex, { userId: 'rex', text: 'x' }, ST)
+no('a follower adds herself to the circle', 'update', 'feed/live', eve, { audience: ['bo', 'eve'] }, ST); no('…makes the story last longer', 'update', 'feed/live', eve, { storyExpiresAt: inHours(900) }, ST)
 no('counting pictures yourself', 'update', 'image_usage/ann_1', ann, { count: 0 })
 // Notifications
 const note = over => ({ id: 'n', type: 'like', fromUserId: 'eve', fromUserName: 'Eve', read: false, createdAt: 'now', ...over })

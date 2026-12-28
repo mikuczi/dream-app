@@ -10,7 +10,7 @@
 //   feed/{postId}                    — Denormalised public/circle posts
 
 import type { Dream, FeedPost, DreamCircle, AIChatMessage, DreamPattern, DreamSymbol, Follow, AppNotification, CircleInvitation, CircleMembership, Comment } from '../types/dream'
-import { deleteField } from 'firebase/firestore'
+import { deleteField, waitForPendingWrites } from 'firebase/firestore'
 import {
   db, doc, setDoc, collection, query,
   getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit,
@@ -97,7 +97,7 @@ export async function fetchActiveStories(uid: string | undefined, count = 20): P
 
 /**
  * Live stories of the people you follow, however many stories everybody else has out: the ones they
- * shared with everyone. Those for their circle come from fetchActiveStories, and only when you are in it.
+ * shared with everyone, and the ones for their circle. Followers see both for their 24 hours.
  * Needs the feed index (visibility, authorId, inStory, storyExpiresAt). While that one is still being
  * built, asks in a way Firestore can answer without it and drops expired stories here.
  */
@@ -105,9 +105,14 @@ export async function fetchFollowedStories(followingUids: string[]): Promise<Fee
   if (!db || followingUids.length === 0) return []
   const batches: string[][] = []
   for (let i = 0; i < followingUids.length; i += 30) batches.push(followingUids.slice(i, i + 30))
-  const results = await Promise.all(batches.map(ids =>
-    liveStories([where('visibility', '==', 'public'), where('authorId', 'in', ids)])))
-  return results.flat()
+  const forEveryone = batches.map(ids => liveStories([where('visibility', '==', 'public'), where('authorId', 'in', ids)]))
+  // The database checks for each author that you follow them, so a follow made a moment ago has to be
+  // saved first. Asked one person at a time: somebody who blocked you is refused, and that must not
+  // take everybody else's stories with it.
+  await Promise.race([waitForPendingWrites(db), new Promise(done => setTimeout(done, 3000))])
+  const forTheirCircle = followingUids.map(uid =>
+    liveStories([where('visibility', '==', 'circle'), where('authorId', '==', uid)]).catch(() => [] as FeedPost[]))
+  return (await Promise.all([...forEveryone, ...forTheirCircle])).flat()
 }
 
 /** My own stories still within their 24 hours, whoever they are for. */
@@ -124,7 +129,8 @@ async function liveStories(whose: QueryConstraint[]): Promise<FeedPost[]> {
     const snap = await getDocs(query(feed, ...all, where('storyExpiresAt', '>', nowIso), orderBy('storyExpiresAt', 'desc'), limit(100)))
     return snap.docs.map(d => d.data() as FeedPost)
   } catch (err) {
-    console.warn('[liveStories] using the fallback query:', (err as { code?: string })?.code)
+    if ((err as { code?: string })?.code !== 'failed-precondition') throw err // not a missing index
+    console.warn('[liveStories] using the fallback query: the index is not ready')
     const snap = await getDocs(query(feed, ...all))
     return snap.docs.map(d => d.data() as FeedPost).filter(p => (p.storyExpiresAt ?? '') > nowIso)
   }
