@@ -299,11 +299,12 @@ ${part('Recurring dreams and nightmares', `<p>A dream that keeps coming back usu
 })
 
 /* ── What the search box looks through ── */
-const thing = (t, u, d, k, p, at, w) => ({ t, u, d, k, p, at, w: [...new Set(plainText(w).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2))].join(' ') })
+/* m: the words picked by hand for this page. They count as much as the title */
+const thing = (t, u, d, k, p, at, w, m = '') => ({ t, u, d, k, p, at, m, w: [...new Set(plainText(w).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2))].join(' ') })
 writeFileSync(`${OUT}/site/search.json`, JSON.stringify([
   ...LESSONS.map(l => thing(l.title, `/learn/${l.slug}`, l.line, 'Lesson', pic(l.pic), l.at, `${l.nav} ${l.desc} ${l.body.map(b => b[0]).join(' ')}`)),
   ...LESSONS.find(l => l.slug === 'common-dreams').body.filter(b => b[2]).map(([h, html, id]) => thing(h, `/learn/common-dreams#${id}`, plainText(html).split(/(?<=[.?]) /)[0], 'Common dream', pic({ falling: 'city.jpg', chased: 'tall-grass.jpg', flying: 'above-clouds.jpg', water: 'lamp-room.jpg', house: 'lamp-room.jpg', animal: 'horses.jpg' }[id] ?? 'mist.jpg'), '50%', `${id} ${plainText(html)}`)),
-  ...ARTICLES.map(a => thing(a.title, `/blog/${a.slug}`, a.line, 'Blog', shot(a.slug, true), a.at, `${a.desc} ${a.words ?? ''} ${spoken(a)}`)),
+  ...ARTICLES.map(a => thing(a.title, `/blog/${a.slug}`, a.line, 'Blog', shot(a.slug, true), a.at, `${a.desc} ${spoken(a)}`, a.words)),
   ...SYMBOLS.map(s => thing(`Dream about ${s.q}`, `/dreams/${s.slug}`, s.reading, 'Dream symbol', pic(s.pic), s.at, `${s.name} ${s.q} ${s.reading} ${s.ask} ${s.ways.map(w => w.join(' ')).join(' ')}`)),
   ...SCHOOLS.map(s => thing(ACADEMY[s.id].title, `/academy/${s.id}`, s.question, 'Academy', pic(ACADEMY[s.id].pic), ACADEMY[s.id].at, `${s.name} ${ACADEMY[s.id].desc} ${ACADEMY[s.id].idea}`)),
 ]))
