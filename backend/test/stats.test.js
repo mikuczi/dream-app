@@ -16,6 +16,7 @@ import { costOf, ESTIMATE } from '../aiPrices.js'
 import { createCosts } from '../costs.js'
 import { interpretDream } from '../interpret.js'
 import { createPlans, STORE_SLACK_MS } from '../plans.js'
+import { createPlanRoute } from '../planRoute.js'
 import { checkGuide, createGuide, FIXED, instructions, ORIGINAL } from '../readingGuide.js'
 import { readingsLeft } from '../analyzeRoute.js'
 
@@ -232,6 +233,59 @@ describe('plans with an end date', () => {
     assert.equal(tier('ada'), null)
   })
 
+  test('somebody who is given a plan is told once', async () => {
+    const until = NOW + 30 * DAY
+    assert.deepEqual(await plans.mine('ada'), { tier: null, gift: null })
+    await plans.give('ada', { tier: 'premium', until }, { by, label: 'Ada' })
+    const { tier: now, gift } = await plans.mine('ada')
+    assert.deepEqual([now, gift.tier, gift.until], ['premium', 'premium', new Date(until).toISOString()])
+    await plans.greeted('ada', gift.id)
+    assert.deepEqual(await plans.mine('ada'), { tier: 'premium', gift: null })
+    clock += DAY
+    await plans.give('ada', { tier: 'premium', until: until + DAY }, { by, label: 'Ada' }) // longer: no news
+    assert.equal((await plans.mine('ada')).gift, null)
+    await plans.give('ada', { tier: 'tester' }, { by, label: 'Ada' }) // something else: news
+    assert.deepEqual([(await plans.mine('ada')).gift.tier, (await plans.mine('ada')).gift.until], ['tester', null])
+  })
+
+  test('a gift that came while the welcome for another was open is still announced', async () => {
+    await plans.give('ada', { tier: 'premium' }, { by, label: 'Ada' })
+    const first = (await plans.mine('ada')).gift
+    clock += 1000
+    await plans.give('ada', { tier: 'tester' }, { by, label: 'Ada' })
+    await plans.greeted('ada', first.id)
+    assert.equal((await plans.mine('ada')).gift.tier, 'tester')
+  })
+
+  test('no welcome for a plan that is over, was bought, or was taken away', async () => {
+    await plans.give('ada', { tier: 'premium', until: NOW + DAY }, { by, label: 'Ada' })
+    clock += 2 * DAY
+    assert.deepEqual(await plans.mine('ada'), { tier: null, gift: null })
+    await plans.give('ada', { tier: 'premium' }, { by, label: 'Ada' })
+    await plans.give('ada', { tier: null }, { by, label: 'Ada' })
+    assert.deepEqual(await plans.mine('ada'), { tier: null, gift: null })
+    await sub('1', { gaveTier: false })
+    await plans.give('ada', { tier: 'premium' }, { by, label: 'Ada' })
+    assert.deepEqual(await plans.mine('ada'), { tier: 'premium', gift: null })
+  })
+
+  test('the app only hears about its own account', async () => {
+    const route = createPlanRoute({ plans, verifyToken: async t => { if (t !== 'ada') throw new Error('no'); return { uid: t } } })
+    const call = async (work, token, body) => {
+      let status = 200, said
+      const res = { set: () => res, status: s => { status = s; return res }, json: b => { said = b; return res } }
+      await route[work]({ headers: token ? { authorization: `Bearer ${token}` } : {}, body }, res)
+      return [status, said]
+    }
+    await plans.give('ada', { tier: 'premium' }, { by, label: 'Ada' })
+    for (const token of [undefined, 'eve']) for (const work of ['show', 'greeted']) assert.deepEqual(await call(work, token, { id: 'x' }), [401, { error: 'sign_in_required' }])
+    const [, mine] = await call('show', 'ada')
+    assert.deepEqual([mine.tier, mine.readingsADay, mine.gift.tier], ['premium', 5, 'premium'])
+    assert.equal((await call('greeted', 'ada', {}))[0], 400)
+    assert.deepEqual(await call('greeted', 'ada', { id: mine.gift.id }), [200, { ok: true }])
+    assert.equal((await call('show', 'ada'))[1].gift, null)
+  })
+
   test('taking away a plan by hand keeps the one they pay for', async () => {
     await sub('1', { gaveTier: false })
     await plans.give('ada', { tier: 'premium' }, { by, label: 'Ada' })
@@ -357,13 +411,14 @@ describe('the dashboard pages', () => {
     const until = new Date(NOW + 30 * DAY).toISOString()
     let r = await call('/users/di/tier', { tier: 'premium', until })
     assert.equal(r.status, 200)
+    assert.deepEqual([r.body.plan.tier, r.body.plan.until, r.body.plan.greetedAt], ['premium', until, null]) // the answer is what is saved now
     let one = (await call('/users/di')).body
     assert.deepEqual([one.plan.source, one.plan.until, one.plan.status, one.plan.by], ['hand', until, 'ending', 'miki@example.com'])
     assert.deepEqual(one.history[0].details, { from: null, to: 'premium', until })
     await call('/users/di/tier', { tier: 'premium' }) // the same plan, now without an end
     one = (await call('/users/di')).body
     assert.deepEqual([one.plan.until, one.plan.status, one.history.length], [null, 'running', 2])
-    await call('/users/di/tier', { tier: null })
+    assert.equal((await call('/users/di/tier', { tier: null })).body.plan, null)
     assert.equal((await call('/users/di')).body.plan, null)
     for (const bad of ['soon', iso(1), new Date(NOW + 9000 * DAY).toISOString()]) {
       assert.deepEqual((await call('/users/di/tier', { tier: 'premium', until: bad })).body, { error: 'bad_until' })

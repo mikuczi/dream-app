@@ -29,6 +29,7 @@ export const SettingsScreen         = lazy(() => import('./SettingsScreen').then
 export const AddDreamsScreen        = lazy(() => import('./AddDreamsScreen').then(m => ({ default: m.AddDreamsScreen })))
 export const StoryViewer            = lazy(() => import('./StoryViewer').then(m => ({ default: m.StoryViewer })))
 export const SearchScreen           = lazy(() => import('./SearchScreen').then(m => ({ default: m.SearchScreen })))
+export const GiftScreen             = lazy(() => import('./GiftScreen').then(m => ({ default: m.GiftScreen })))
 export const WrappedScreen          = lazy(() => import('./WrappedScreen').then(m => ({ default: m.WrappedScreen })))
 export const UserProfileScreen      = lazy(() => import('./UserProfileScreen').then(m => ({ default: m.UserProfileScreen })))
 export const DreamCircleScreen      = lazy(() => import('./DreamCircleScreen').then(m => ({ default: m.DreamCircleScreen })))

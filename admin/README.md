@@ -29,6 +29,10 @@ Enter as an admin, as a moderator, or try a member account to see the refusal.
   `apple_subscriptions`. `stripe_subscriptions` is read too, but nothing writes it until paying on the
   web is built. A plan with an end date ends when somebody looks: the person opens the app or asks for
   a reading, or staff open the dashboard. Income is at list prices, before Apple's part and tax.
+- **Giving a plan** (`admin/src/components/PlanPicker.tsx`): what is lit is what the person has, and one tap saves,
+  on People and on Subscriptions. The next time they open the app they see once what they can do now and until
+  when (`src/screens/GiftScreen.tsx`). The app asks `GET /plan` and says `POST /plan/greeted` when it was shown
+  (`backend/planRoute.js`); that is `greetedAt` in `plan_grants`. A new end date for the same plan is no new welcome.
 - **Analytics** (`backend/adminStats.js`): who opened the app comes from `POST /seen`
   (`backend/activity.js`, `src/lib/seen.ts`): the day, web or iPhone, and the version. It starts with
   the first app version that sends it. The privacy policy has to say so before that version is out.

@@ -34,6 +34,7 @@ import { createActivity } from './activity.js'
 import { createCosts } from './costs.js'
 import { createGuide } from './readingGuide.js'
 import { createPlans } from './plans.js'
+import { createPlanRoute } from './planRoute.js'
 
 const {
   WHATSAPP_VERIFY_TOKEN,
@@ -127,6 +128,11 @@ const tierOf = async uid => {
   await plans.settle(uid)
   return tier()
 }
+
+// ── Which plan do I have (backend/planRoute.js) ────────────
+const myPlan = db && createPlanRoute({ plans, verifyToken: async token => verifyToken(token) })
+app.get('/plan', (req, res) => myPlan ? myPlan.show(req, res) : res.status(503).json({ error: 'try_again' }))
+app.post('/plan/greeted', (req, res) => myPlan ? myPlan.greeted(req, res) : res.status(503).json({ error: 'try_again' }))
 
 // ── How dreams are read, and what it costs (backend/readingGuide.js, backend/costs.js) ──
 const guide = db && createGuide({ db })

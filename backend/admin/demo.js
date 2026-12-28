@@ -205,7 +205,7 @@ async function seedUse(db, people, { now, iso, day, put }) {
   await store(5, { since: 48, until: -17 })
   await store(8, { since: 20, until: -14, revoked: true })
   const byHand = { by: { uid: 'demo_admin', email: 'you@example.com' } }
-  await put(`plan_grants/${at(2)}`, { uid: at(2), tier: 'premium', at: iso(now - 6 * DAY), until: now + 24 * DAY, label: `${people[2].username}@example.com`, ...byHand })
+  await put(`plan_grants/${at(2)}`, { uid: at(2), tier: 'premium', at: iso(now - 6 * DAY), until: now + 24 * DAY, greetedAt: iso(now - 5 * DAY), label: `${people[2].username}@example.com`, ...byHand })
   await put(`plan_grants/${at(7)}`, { uid: at(7), tier: 'tester', at: iso(now - 15 * DAY), until: null, label: `${people[7].username}@example.com`, ...byHand })
   await put(`users/${at(7)}`, { ...(await db.doc(`users/${at(7)}`).get()).data(), tier: 'tester' })
 

@@ -45,6 +45,8 @@ export interface Plan {
   since: string | null
   until: string | null
   by: string | null
+  /** A plan given here: when the app showed them what they got. Null: not yet. */
+  greetedAt?: string | null
   status: 'running' | 'ending' | 'late' | 'ended' | 'refunded'
 }
 

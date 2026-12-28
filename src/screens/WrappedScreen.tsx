@@ -4,7 +4,7 @@ import './WrappedScreen.css'
 import type { Dream, DreamMood } from '../types/dream'
 import { buildWrapped, cardsFor, num, themePicture, MONTHS, type CardId, type Wrapped } from '../lib/wrapped'
 import { renderWrappedImage, wrappedTitle } from '../lib/wrappedImage'
-import { WrappedLights, type WrappedLightsHandle } from '../components/WrappedLights'
+import { Said, Spot, WrappedLights, type WrappedLightsHandle } from '../components/WrappedLights'
 
 interface Props {
   /** The person's own journal. Nothing else is counted. */
@@ -147,15 +147,6 @@ export function WrappedScreen({ dreams, pictureStyle, onRecord, onBack }: Props)
   )
 }
 
-/** A headline said word by word */
-function Said({ children }: { children: string }) {
-  return (
-    <h1 aria-label={children}>
-      {children.split(' ').map((word, i) => <span key={i} aria-hidden="true" style={{ animationDelay: `calc(var(--after) + ${(0.45 + i * 0.11).toFixed(2)}s)` }}>{word} </span>)}
-    </h1>
-  )
-}
-
 /** A number that counts up to itself, slower towards the end */
 function Big({ n }: { n: number }) {
   const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -173,11 +164,6 @@ function Big({ n }: { n: number }) {
     return () => cancelAnimationFrame(raf)
   }, [n, still])
   return <p className="wrapped-big" aria-label={num(n)}><span aria-hidden="true">{num(shown)}</span></p>
-}
-
-/** A place for a light. The lights themselves are drawn by WrappedLights. */
-function Spot({ glow, water, round, picture, style }: { glow?: number; water?: number; round?: number; picture?: string; style?: React.CSSProperties }) {
-  return <i data-light="" data-glow={glow} data-water={water} data-round={round} data-picture={picture} style={style} />
 }
 
 function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }: {

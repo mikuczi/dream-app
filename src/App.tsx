@@ -23,6 +23,8 @@ import { useDeviceAccount } from './hooks/useDeviceAccount'
 import { dreamStage } from './utils/dreamStatus'
 import { block, NOT_SHARED, okToShare, subscribeBlocked, unblock } from './lib/safety'
 import { useSeen } from './lib/seen'
+import { useGift } from './hooks/useGift'
+import type { Gift } from './lib/gift'
 import { useStorePlan } from './lib/store'
 import { requestReading, requestDreamImage, forgetDreamImage, readingToDreamPatch, readingMessage, ReadingError } from './lib/analyze'
 import { analyzeConnections } from './utils/dreamConnections'
@@ -45,7 +47,7 @@ import {
   MyPlacesScreen, CollectionsScreen, DashboardScreen, DreamerDigestScreen, DraftsScreen,
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
   SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
-  AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, UserProfileScreen,
+  AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
   DreamCircleScreen, PatternsScreen,
 } from './screens/lazyScreens'
 import { BottomBar }            from './components/BottomBar'
@@ -213,6 +215,7 @@ export function App() {
   const [profiles,          setProfiles]          = useState<string[]>([])
   const [wrappedOpen,       setWrappedOpen]       = useState(false)
   const [twinOpen,          setTwinOpen]          = useState(false)
+  const [giftOpen,          setGiftOpen]          = useState<Gift | null>(null)
   const [blocked,           setBlocked]           = useState<Set<string>>(new Set())
   // The question whether an AI may read dreams, while it is on screen
   const [askReading,        setAskReading]        = useState<{ answer: (yes: boolean) => void } | null>(null)
@@ -626,6 +629,12 @@ export function App() {
   const storePlan = useStorePlan(accountUid)
   const paid = isPaid(tier) || storePlan.active
   const patternDreams = useMemo(() => dreamsForPatterns(dreams, paid), [dreams, paid])
+
+  // ── Something new for them: shown once, when nothing else is on screen ──
+  const { gift, greeted } = useGift(accountUid, setTier)
+  const quiet = appState === 'app' && !overlay && !checkInOpen && !askReading && !paywallOpen && !wrappedOpen && !twinOpen
+    && !searchOpen && !notifOpen && !peopleTab && !profiles.length
+  useEffect(() => { if (gift && quiet) setGiftOpen(gift) }, [gift, quiet])
 
   // ── Dream twin ────────────────────────────────────────
   const twinUid = fbUser?.uid ?? (TWIN_PREVIEW ? 'preview' : null)
@@ -1334,6 +1343,24 @@ export function App() {
           pictureStyle={settings.imageStyle}
           onRecord={() => { setWrappedOpen(false); openRecording() }}
           onBack={() => setWrappedOpen(false)}
+        />
+      )}
+
+      {giftOpen && (
+        <GiftScreen
+          key={giftOpen.id}
+          gift={giftOpen}
+          dreams={dreams}
+          pictureStyle={settings.imageStyle}
+          onSeen={() => greeted(giftOpen)}
+          onRecord={() => {
+            setGiftOpen(null)
+            setCheckInOpen(false) // "Did you dream last night?" has just been answered
+            localStorage.setItem(KEY_CHECKIN_DATE, new Date().toDateString())
+            openRecording()
+          }}
+          onPatterns={() => { setGiftOpen(null); setActiveView('patterns') }}
+          onClose={() => { greeted(giftOpen); setGiftOpen(null) }}
         />
       )}
 

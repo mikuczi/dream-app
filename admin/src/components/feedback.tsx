@@ -6,8 +6,9 @@ import { CircleCheck, CircleX, Info } from 'lucide-react'
 
 type ToastTone = 'ok' | 'error' | 'info'
 interface ToastAction { label: string; run: () => void }
-interface ToastItem { id: number; text: string; tone: ToastTone; action?: ToastAction }
-export type ToastFn = (text: string, options?: { tone?: ToastTone; action?: ToastAction; ms?: number }) => void
+interface ToastItem { id: number; text: string; tone: ToastTone; action?: ToastAction; about?: string }
+/** `about`: a newer message about the same thing takes the place of the old one, and of its Undo. */
+export type ToastFn = (text: string, options?: { tone?: ToastTone; action?: ToastAction; ms?: number; about?: string }) => void
 
 const ToastContext = createContext<ToastFn>(() => {})
 export const useToast = () => useContext(ToastContext)
@@ -33,7 +34,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback<ToastFn>((text, options = {}) => {
     const id = nextId.current++
-    setToasts(list => [...list.slice(-2), { id, text, tone: options.tone ?? 'ok', action: options.action }])
+    const { about } = options
+    setToasts(list => [...list.filter(t => !about || t.about !== about).slice(-2), { id, text, tone: options.tone ?? 'ok', action: options.action, about }])
     schedule(id, options.ms ?? (options.action ? 6500 : options.tone === 'error' ? 5200 : 3400))
   }, [schedule])
 

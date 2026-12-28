@@ -2,7 +2,8 @@
  * Whose plan comes from where, and until when.
  *
  * users/{uid}.tier is what the app and the reading limits look at. Behind it there can be:
- *   plan_grants/{uid}               given by hand in the admin dashboard: { uid, tier, until, at, by, label }
+ *   plan_grants/{uid}               given by hand in the admin dashboard: { uid, tier, until, at, by, label, greetedAt }
+ *                                   greetedAt: when the app showed them what they got (planRoute.js), missing until then
  *   apple_subscriptions/{id}        bought in the iPhone app (apple.js)
  *   stripe_subscriptions/{id}       bought on the web: { uid, period: 'month' | 'year', since, until, renews, test, revoked }
  *                                   Nothing writes these yet, because paying on the web isn't built.
@@ -57,6 +58,8 @@ export function describePlan({ tier, grant, subs = [] }, now = Date.now()) {
     tier, source: 'hand', period: null, test: false,
     since: given?.at ?? null, until: iso(given?.until), by: given?.by?.email ?? null,
     status: given?.until ? 'ending' : 'running',
+    // Only for a plan given here: did the app show them what they got? Null: not yet
+    ...(given ? { greetedAt: given.greetedAt ?? null } : {}),
   }
 }
 
@@ -132,10 +135,29 @@ export function createPlans({ db, FieldValue, syncStore = async () => {}, now = 
 
     /** Gives a plan until `until` (ms, or null for no end), or takes it away with tier null. */
     async give(uid, { tier, until = null }, { by, label }) {
-      if (tier) await grants.doc(uid).set({ uid, tier, until, at: new Date(now()).toISOString(), by, label })
-      else await grants.doc(uid).delete()
+      if (tier) {
+        // A new end date for the same plan is no news, so they aren't greeted twice
+        const old = (await grants.doc(uid).get()).data()
+        const greetedAt = grantRuns(old, now()) && old.tier === tier ? old.greetedAt : null
+        await grants.doc(uid).set({ uid, tier, until, at: new Date(now()).toISOString(), by, label, ...(greetedAt ? { greetedAt } : {}) })
+      } else await grants.doc(uid).delete()
       await users.doc(uid).set(stamp(tier), { merge: true })
       if (!tier) await syncStore(uid) // a plan they pay for themselves stays
     },
+
+    /** For the app: the plan right now, and one given to them that they haven't been told about yet. */
+    async mine(uid) {
+      await settle(uid)
+      const [user, grant] = await Promise.all([users.doc(uid).get(), grants.doc(uid).get()])
+      const tier = user.data()?.tier ?? null, given = grant.data()
+      const news = tier && grantRuns(given, now()) && !given.greetedAt && !(await bought(uid)).some(s => storeRuns(s, now()))
+      return { tier, gift: news ? { id: given.at, tier: given.tier, until: iso(given.until) } : null }
+    },
+
+    /** They have seen it. `id` is the one they saw, so a plan given in the meantime is still announced. */
+    greeted: (uid, id) => db.runTransaction(async tx => {
+      const ref = grants.doc(uid), grant = (await tx.get(ref)).data()
+      if (grant && grant.at === id && !grant.greetedAt) tx.set(ref, { greetedAt: new Date(now()).toISOString() }, { merge: true })
+    }),
   }
 }

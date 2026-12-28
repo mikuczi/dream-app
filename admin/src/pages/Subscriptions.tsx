@@ -1,10 +1,12 @@
-import { useState } from 'react'
-import { Info, WalletCards } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { Info, Search, WalletCards, X } from 'lucide-react'
 import { useApi } from '../lib/api'
-import type { PlanRow, Subscriptions as Data } from '../lib/types'
+import type { Me, PeoplePage, PlanRow, Subscriptions as Data } from '../lib/types'
 import { day, displayName, eur, planEnd, planSource, plural } from '../lib/format'
-import { Avatar, Empty, PlanBadge, Skeleton } from '../components/ui'
+import { Avatar, Empty, PlanBadge, Skeleton, useDebounced } from '../components/ui'
 import { Figure, LoadError, PageHead } from '../components/Page'
+import { PersonSheet } from './PersonSheet'
 
 const VIEWS = {
   all: { label: 'Everyone', has: (p: PlanRow) => !over(p) },
@@ -17,17 +19,21 @@ const VIEWS = {
 type View = keyof typeof VIEWS
 const over = (p: PlanRow) => p.status === 'ended' || p.status === 'refunded'
 
-export function Subscriptions() {
+const linkTo = (uid: string) => `#/subscriptions/${encodeURIComponent(uid)}`
+
+export function Subscriptions({ me, uid }: { me: Me; uid: string | null }) {
   const { data, error, loading, reload } = useApi<Data>('/subscriptions')
   const [view, setView] = useState<View>('all')
   const t = data?.totals
   const rows = data?.plans.filter(VIEWS[view].has) ?? []
+  const close = useCallback(() => { window.location.hash = '#/subscriptions' }, [])
 
   return (
     <>
       <PageHead title="Subscriptions" onReload={reload} loading={loading}>
-        Who has a plan, where it comes from and when it ends. Open a person to give them Premium or take it away.
+        Who has a plan, where it comes from and when it ends. Open a person to change theirs.
       </PageHead>
+      <GivePlan key={uid ?? ''} />
       {error && !data && <LoadError error={error} onRetry={reload} />}
       {data && !data.everPaid && (
         <div className="notice">
@@ -65,20 +71,56 @@ export function Subscriptions() {
         ))}
         {data && rows.length === 0 && (
           <Empty icon={<WalletCards />} title={{ all: 'Nobody has a plan', paying: 'Nobody is paying yet', hand: 'No plans given by hand', testers: 'No testers', ending: 'Nothing is about to end', over: 'No plan has ended' }[view]}>
-            {view === 'all' || view === 'hand' ? 'Open somebody under People to give them Premium.' : null}
+            {view === 'all' || view === 'hand' ? 'Find somebody at the top of this page to give them one.' : null}
           </Empty>
         )}
         {rows.map(p => <Row key={p.person.uid} row={p} prices={data!.totals.prices} />)}
         {data?.truncated && <div className="table__note">Only the first 10,000 accounts are shown.</div>}
       </div>
+
+      <AnimatePresence>
+        {uid && <PersonSheet key="sheet" uid={uid} me={me} onClose={close} onChanged={reload} onDeleted={() => { reload(); close() }} />}
+      </AnimatePresence>
     </>
+  )
+}
+
+/** Anybody, also people who have no plan yet and so aren't in the list below. */
+function GivePlan() {
+  const [query, setQuery] = useState('')
+  const q = useDebounced(query.trim(), 220)
+  const { data, error, loading, reload } = useApi<PeoplePage>(q ? `/users?${new URLSearchParams({ q, filter: 'all', sort: 'name', limit: '6', offset: '0' })}` : null)
+  const people = q && query.trim() ? data?.people : undefined
+  return (
+    <div className="give-plan">
+      <div className="search">
+        <Search />
+        <input type="search" className="field" value={query} onChange={e => setQuery(e.target.value)} placeholder="Give or change a plan: name or email" aria-label="Find somebody to give or change a plan" autoComplete="off" spellCheck={false} />
+        {query && <button type="button" className="search__clear" onClick={() => setQuery('')} aria-label="Clear"><X /></button>}
+      </div>
+      {q && error && !loading && <LoadError error={error} onRetry={reload} />}
+      {people && !error && (
+        <div className="give-plan__found panel" aria-busy={loading}>
+          {people.length === 0 && !loading && <div className="table__note">Nobody with “{q}”.</div>}
+          {people.map(p => (
+            <a key={p.uid} className="row" href={linkTo(p.uid)}>
+              <span className="row__person">
+                <Avatar id={p.uid} name={displayName(p)} photo={p.photoURL} anonymous={p.anonymous} />
+                <span className="row__stack"><span className="row__name ellipsis">{displayName(p)}</span><span className="row__sub ellipsis">{p.email ?? (p.anonymous ? 'No login' : 'No email')}</span></span>
+              </span>
+              <PlanBadge tier={p.tier} />
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
 function Row({ row: p, prices }: { row: PlanRow; prices: { month: number; year: number } }) {
   const name = displayName(p.person)
   return (
-    <a className="row" href={`#/people/${encodeURIComponent(p.person.uid)}`}>
+    <a className="row" href={linkTo(p.person.uid)}>
       <span className="row__person">
         <Avatar id={p.person.uid} name={name} photo={p.person.photoURL} anonymous={p.person.anonymous} />
         <span className="row__stack"><span className="row__name ellipsis">{name}</span><span className="row__sub ellipsis">{p.person.email ?? 'No email'}</span></span>

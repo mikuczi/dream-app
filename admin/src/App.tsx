@@ -180,7 +180,7 @@ function Root() {
   )
 }
 
-// ── Routes: #/overview, #/people, #/people/<uid>, #/subscriptions … ──
+// ── Routes: #/overview, #/people, #/people/<uid>, #/subscriptions/<uid> … ──
 
 type Page = 'overview' | 'people' | 'subscriptions' | 'analytics' | 'readings' | 'access' | 'wall' | 'activity'
 
@@ -270,7 +270,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         >
           {page === 'overview' && <Overview me={me} />}
           {page === 'people' && <People me={me} uid={route.page === 'people' ? route.uid : null} />}
-          {page === 'subscriptions' && <Subscriptions />}
+          {page === 'subscriptions' && <Subscriptions me={me} uid={route.page === 'subscriptions' ? route.uid : null} />}
           {page === 'analytics' && <Analytics />}
           {page === 'readings' && <Readings />}
           {page === 'access' && <Access me={me} />}

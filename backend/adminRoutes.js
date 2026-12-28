@@ -699,7 +699,8 @@ export function registerAdminRoutes(app, {
       await plans.give(uid, { tier, until }, { by: { uid: req.staff.uid, email: req.staff.email }, label: target.label })
       await audit(req, 'user.tier', target, { from, to: tier, ...(until ? { until: new Date(until).toISOString() } : {}) })
     }
-    res.json({ ok: true, person: await personFor(uid) })
+    const person = await personFor(uid)
+    res.json({ ok: true, person, plan: describePlan({ tier: person.tier, grant: await plans.grant(uid), subs }) })
   })
 
   router.post('/users/:uid/role', adminOnly, notSelf, async (req, res) => {

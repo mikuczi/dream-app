@@ -2,26 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { ArrowRight, Ban, EyeOff, Heart, Info, LogOut, MessageCircle, Phone, Trash, UserCheck, UserX, X } from 'lucide-react'
 import { apiPost, errorText, useApi } from '../lib/api'
-import type { DeleteReport, Me, Person, PersonDetail, Role, WallPost } from '../lib/types'
-import { ago, day, displayName, fullDate, maskPhone, onDay, planEnd, planSource, plural, PROVIDER_LABEL, ROLE_LABEL, shortDay, TIER_LABEL } from '../lib/format'
+import type { DeleteReport, Me, Person, PersonDetail, Plan, Role, WallPost } from '../lib/types'
+import { ago, displayName, fullDate, maskPhone, onDay, plural, PROVIDER_LABEL, ROLE_LABEL, shortDay } from '../lib/format'
 import { Avatar, Copyable, PlanBadge, ProviderIcon, RoleBadge, Segmented, Skeleton } from '../components/ui'
 import { Doors } from '../components/charts'
+import { PlanPicker } from '../components/PlanPicker'
 import { ActivityRow } from '../components/events'
 import { useConfirm, useToast, type ConfirmOptions } from '../components/feedback'
-
-type PlanChoice = 'free' | 'premium' | 'tester'
-
-const LENGTHS = [
-  { key: 'week', label: 'A week', end: (d: Date) => d.setDate(d.getDate() + 7) },
-  { key: 'month', label: 'A month', end: (d: Date) => d.setMonth(d.getMonth() + 1) },
-  { key: 'year', label: 'A year', end: (d: Date) => d.setFullYear(d.getFullYear() + 1) },
-  { key: 'open', label: 'No end date', end: null },
-] as const
-type Length = (typeof LENGTHS)[number]['key']
-const endOf = (length: Length) => {
-  const end = LENGTHS.find(l => l.key === length)!.end
-  return end ? new Date(end(new Date())).toISOString() : undefined
-}
 
 const NO_LOGIN_WARNING =
   'This account has no login. Once its phone is signed out it can never sign back in, so its dreams are out of reach from the app for good.'
@@ -71,28 +58,10 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
     }
   }
 
-  const plan = p && data ? data.plan : null
-  const now: PlanChoice = !p?.tier ? 'free' : p.tier === 'tester' ? 'tester' : 'premium'
-  /** A plan being set up: which one and for how long. Nothing changes until the button is pressed. */
-  const [giving, setGiving] = useState<Exclude<PlanChoice, 'free'> | null>(null)
-  const [length, setLength] = useState<Length>('month')
-
-  async function choosePlan(next: PlanChoice) {
-    if (next !== 'free') { setGiving(next === now ? null : next); setLength(next === 'tester' ? 'open' : 'month'); return }
-    setGiving(null)
-    if (now === 'free' || !(await ask({
-      title: `Move ${name} to Free?`,
-      body: 'They go back to 3 readings and then 1 a month, and to patterns from the last 30 days. Their dreams stay.',
-      confirmLabel: 'Move to Free',
-      tone: 'neutral',
-    }))) return
-    await act('tier', 'tier', { tier: null }, `${name} is on Free now`)
-  }
-  async function give() {
-    if (!giving) return
-    const until = endOf(length)
-    await act('tier', 'tier', { tier: giving, ...(until ? { until } : {}) }, `${name} has ${TIER_LABEL[giving]}${until ? ` until ${day(until)}` : ''} now`)
-    setGiving(null)
+  function planSaved(person: Person, plan: Plan | null) {
+    setData(d => d && { ...d, person: { ...d.person, ...person }, plan })
+    onChanged(person)
+    reload() // the readings a day and the history follow the plan
   }
 
   async function changeRole(role: Role) {
@@ -235,7 +204,11 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
                 </div>
               )}
 
-              <div className="stats">
+              <Section title="Plan" aside={!p.tier ? '3 readings, then 1 a month' : p.tier === 'tester' ? 'No limits' : `${data.readings.limit} readings a day`}>
+                <PlanPicker person={p} plan={data.plan} disabled={busy !== null || p.authMissing} onSaved={planSaved} />
+              </Section>
+
+              <div className="stats" style={{ marginTop: 38 }}>
                 <Stat label="Dreams" value={data.dreams.total}>{data.dreams.lastAt ? `Latest ${ago(data.dreams.lastAt)}` : 'None yet'}</Stat>
                 <Stat label="Shared" value={data.dreams.public + data.dreams.circle}>{data.dreams.public} public, {data.dreams.circle} for circles</Stat>
                 <Stat label="Readings today" value={data.readings.today} small={data.readings.limit !== null && data.readings.limit < 1000 ? `of ${data.readings.limit}` : undefined}>
@@ -261,44 +234,6 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
                       </p>
                     </>
                   )}
-              </Section>
-
-              <Section title="Plan" aside={now === 'free' ? '3 readings, then 1 a month' : now === 'tester' ? 'No limits' : `${data.readings.limit} readings a day`}>
-                <Segmented<PlanChoice>
-                  block
-                  label="Plan"
-                  value={giving ?? now}
-                  onChange={choosePlan}
-                  disabled={busy !== null || p.authMissing || (plan !== null && plan.source !== 'hand')}
-                  options={[{ value: 'free', label: 'Free' }, { value: 'premium', label: 'Premium' }, { value: 'tester', label: 'Tester' }]}
-                />
-                {giving ? (
-                  <div style={{ marginTop: 18 }}>
-                    <div className="label" style={{ marginBottom: 10 }}>For how long?</div>
-                    <div className="chips" role="group" aria-label="For how long">
-                      {LENGTHS.map(l => <button key={l.key} type="button" className="chip" aria-pressed={length === l.key} onClick={() => setLength(l.key)}>{l.label}</button>)}
-                    </div>
-                    <p className="hint">
-                      {giving === 'tester' ? 'A tester has no limits and never pays. ' : 'They get Premium without paying. '}
-                      {endOf(length) ? `On ${day(endOf(length))} it goes back to Free by itself.` : 'It stays until you change it.'}
-                    </p>
-                    <div className="actions" style={{ marginTop: 16 }}>
-                      <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={give}>{busy === 'tier' ? 'Saving…' : plan ? 'Save' : `Give ${TIER_LABEL[giving]}`}</button>
-                      <button type="button" className="btn btn--ghost" onClick={() => setGiving(null)}>Cancel</button>
-                    </div>
-                  </div>
-                ) : plan && (
-                  <>
-                    <p className="hint">
-                      {planSource(plan)}{plan.since ? ` since ${day(plan.since)}` : ''}{plan.by ? `, by ${plan.by}` : ''}. {planEnd(plan)}.
-                      {plan.test && ' Bought with a test account, so no money came in.'}
-                      {plan.source !== 'hand' && ' They pay for it themselves, so only they can end it.'}
-                    </p>
-                    {plan.source === 'hand' && now !== 'free' && (
-                      <button type="button" className="btn btn--sm" style={{ marginTop: 12 }} disabled={busy !== null} onClick={() => { setGiving(now); setLength(plan.until ? 'month' : 'open') }}>Change how long</button>
-                    )}
-                  </>
-                )}
               </Section>
 
               <Section

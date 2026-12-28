@@ -28,7 +28,7 @@ function cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, l: Light) {
   ctx.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) / 2, w, h, l.x, l.y, l.w, l.h)
 }
 
-/** Draws the lit shapes of Dreams wrapped behind the words (lib/wrappedLights.ts moves them). */
+/** Draws the lit shapes of Dreams wrapped and of the welcome behind the words (lib/wrappedLights.ts moves them). */
 export const WrappedLights = forwardRef<WrappedLightsHandle, { pictures: string[] }>(function WrappedLights({ pictures }, handle) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const lights = useRef<Light[] | null>(null)
@@ -126,3 +126,17 @@ export const WrappedLights = forwardRef<WrappedLightsHandle, { pictures: string[
 
   return <canvas ref={canvas} className="wrapped-lights" aria-hidden="true" />
 })
+
+/** A headline said word by word */
+export function Said({ children }: { children: string }) {
+  return (
+    <h1 aria-label={children}>
+      {children.split(' ').map((word, i) => <span key={i} aria-hidden="true" style={{ animationDelay: `calc(var(--after) + ${(0.45 + i * 0.11).toFixed(2)}s)` }}>{word} </span>)}
+    </h1>
+  )
+}
+
+/** A place for a light. The lights themselves are drawn by WrappedLights. */
+export function Spot({ glow, water, round, picture, style }: { glow?: number; water?: number; round?: number; picture?: string; style?: React.CSSProperties }) {
+  return <i data-light="" data-glow={glow} data-water={water} data-round={round} data-picture={picture} style={style} />
+}
