@@ -17,6 +17,8 @@ const OUTPUT_SCHEMA = {
     title: { type: 'string' },
     mood: { type: 'string', enum: ['peaceful', 'joyful', 'anxious', 'scary', 'strange'] },
     tags: { type: 'array', items: { type: 'string' } },
+    // Written before the readings: the app shows them as they are written, and somebody in a crisis should see this first
+    support_note: { type: 'string' },
     interpretations: {
       type: 'object',
       properties: Object.fromEntries(FRAMEWORKS.map(f => [f, { type: 'string' }])),
@@ -24,9 +26,8 @@ const OUTPUT_SCHEMA = {
       additionalProperties: false,
     },
     reflection: { type: 'string' },
-    support_note: { type: 'string' },
   },
-  required: ['title', 'mood', 'tags', 'interpretations', 'reflection', 'support_note'],
+  required: ['title', 'mood', 'tags', 'support_note', 'interpretations', 'reflection'],
   additionalProperties: false,
 }
 
@@ -71,8 +72,10 @@ export function validateReading(raw) {
  * @param {object} [how.guide]  the instructions, model and effort (readingGuide.js)
  * @param {(spent: {model: string, usage: object, ok: boolean}) => unknown} [how.onSpent]
  *        told about every answer that came back, also a useless one: those cost money too
+ * @param {(json: string) => unknown} [how.onWords]  told what Claude has written so far, again and again (liveReading.js)
+ * @param {() => unknown} [how.onAgain]  the words so far don't count, it starts over
  */
-export async function interpretDream(dream, client = new Anthropic(), { guide = ORIGINAL, onSpent } = {}) {
+export async function interpretDream(dream, client = new Anthropic(), { guide = ORIGINAL, onSpent, onWords, onAgain } = {}) {
   const request = {
     model: guide.model,
     max_tokens: 16000,
@@ -86,13 +89,37 @@ export async function interpretDream(dream, client = new Anthropic(), { guide = 
     request.fallbacks = 'default'
   }
 
+  if (!onWords) return ask(() => client.beta.messages.create(request), guide, onSpent)
+
+  let begun = false
+  try {
+    return await ask(() => {
+      const stream = client.beta.messages.stream(request)
+      stream.on('text', (_more, soFar) => { begun = true; onWords(soFar) })
+      return stream.finalMessage()
+    }, guide, onSpent)
+  } catch (err) {
+    // Once words were sent, the API no longer hands a refusal to another model, and an answer that breaks off
+    // isn't tried again by itself. Asking once more, in one piece, does both.
+    if (!err.brokeOff && !(begun && err.code === 'refusal')) throw err
+    onAgain?.()
+    return ask(() => client.beta.messages.create(request), guide, onSpent)
+  }
+}
+
+async function ask(claude, guide, onSpent) {
   let response
   try {
-    response = await client.beta.messages.create(request)
+    response = await claude()
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) throw new InterpretError('busy', 'Too many readings right now. Try again in a minute.')
     if (err instanceof Anthropic.AuthenticationError) throw new InterpretError('config', 'Dream reading is not configured on the server.')
-    if (err instanceof Anthropic.APIError) throw new InterpretError('upstream', `Claude API error ${err.status}`)
+    if (err instanceof Anthropic.APIConnectionError || (err instanceof Anthropic.APIError && err.status)) {
+      throw new InterpretError('upstream', `Claude API error ${err.status ?? err.message}`)
+    }
+    if (err instanceof Anthropic.AnthropicError) {
+      throw Object.assign(new InterpretError('upstream', `The answer broke off: ${err.message}`), { brokeOff: true })
+    }
     throw err
   }
 

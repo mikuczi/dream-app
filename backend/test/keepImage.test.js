@@ -40,3 +40,26 @@ test('a deleted account takes all its pictures, page by page, and nobody else’
   assert.deepEqual(gone, ['a', 'b'])
   await assert.rejects(forgetDreamImages('', undefined, { listImpl, delImpl: async () => {} }), /whose/)
 })
+
+test('a big picture is kept twice: for a whole phone screen, and small for lists', async () => {
+  const { default: sharp } = await import('sharp')
+  // Soft noise, so it doesn't pack down to nothing the way one flat colour would
+  const came = await sharp({ create: { width: 1600, height: 2000, channels: 3, background: '#223', noise: { type: 'gaussian', mean: 90, sigma: 12 } } }).png().toBuffer()
+  const kept = []
+  const putImpl = async (path, body, options) => { kept.push({ path, body, options }); return { url: `https://store/${path}` } }
+  const url = await keepDreamImage('https://h/x', 'u1', 'd1', { fetchImpl: answer('image/png', came), putImpl })
+  const [big, small] = kept
+  assert.match(url, /^https:\/\/store\/dream-images\/u1\/d1-[\w-]{24}\.big\.webp$/, 'nobody can guess it')
+  assert.equal(url, `https://store/${big.path}`)
+  assert.equal(small.path, big.path.replace('.big.', '.small.'))
+  assert.ok(kept.every(k => k.options.contentType === 'image/webp' && k.options.addRandomSuffix === false && k.options.access === 'public'))
+  const size = async b => { const m = await sharp(b.body).metadata(); return [m.width, m.height, m.format] }
+  assert.deepEqual(await size(big), [1320, 1650, 'webp'])
+  assert.deepEqual(await size(small), [480, 600, 'webp'])
+  assert.ok(big.body.length < came.length / 5 && small.body.length < big.body.length / 4)
+
+  // Both go when the dream is deleted
+  const gone = []
+  const listImpl = async ({ prefix }) => ({ blobs: kept.map(k => ({ pathname: k.path, url: k.path })).filter(b => b.pathname.startsWith(prefix)), hasMore: false })
+  assert.equal(await forgetDreamImages('u1', 'd1', { listImpl, delImpl: async urls => { gone.push(...urls) } }), 2)
+})

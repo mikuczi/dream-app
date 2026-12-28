@@ -47,7 +47,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
  * Makes the picture and waits for it. Returns a URL that Higgsfield keeps for about 7 days,
  * so the caller copies it somewhere lasting.
  */
-export async function generateDreamImage({ transcript, title, dreamId, style }, { fetchImpl = fetch, timeoutMs = 60_000, pollMs = 2500, model = MODEL } = {}) {
+export async function generateDreamImage({ transcript, title, dreamId, style }, { fetchImpl = fetch, timeoutMs = 60_000, pollMs = 1000, model = MODEL } = {}) {
   if (!imageConfigured()) throw new ImageError('config', 'Higgsfield keys are not set (HF_API_KEY_ID, HF_API_KEY_SECRET)')
 
   let submit

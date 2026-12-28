@@ -262,6 +262,8 @@
   color: var(--text-primary);
   margin-top: 8px;
 }
+/* As tall as most questions, which take two lines */
+.dd-reflection-text.is-coming { min-height: 2.6em; color: var(--text-tertiary); }
 .dd-support-note {
   padding: 14px 16px;
   border-radius: var(--radius-md);

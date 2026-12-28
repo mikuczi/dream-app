@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import './NightDoors.css'
 import type { Dream } from '../types/dream'
-import { dreamPicture } from '../lib/analyze'
+import { dreamPicture, smallPicture } from '../lib/analyze'
 
 const nightKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
@@ -66,7 +66,7 @@ export function NightDoors({ dreams, waitingIds, selected, onSelect }: {
           const pic = n.dreams.filter(d => !waitingIds?.has(d.id)).map(dreamPicture).find(Boolean)
           return (
             <button key={i} data-lit={i} className={open ? 'is-open' : ''} aria-pressed={Boolean(open)}
-              style={pic ? { backgroundImage: `url("${pic}")` } : undefined}
+              style={pic ? { backgroundImage: `url("${smallPicture(pic)}")` } : undefined}
               onClick={e => { if (e.detail === 0) onSelect(open ? null : n.date) }}
               aria-label={`${n.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}: ${n.dreams.map(d => d.title).join(', ')}`} />
           )

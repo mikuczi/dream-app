@@ -35,3 +35,11 @@ export const dreamBackground = (dream: Dream): string => {
 
 /** Whether a card's background is a picture, which gets the tall 4:5 shape, or only the feeling's gradient. */
 export const hasPicture = (visual: string): boolean => visual.includes('url(')
+
+const PICTURE = /url\((?:"([^"]+)"|([^")]+))\)/
+
+/** The address of the picture in a card's background, for an <img> that can wait until it is on the screen. */
+export const pictureIn = (visual: string): string | undefined => visual.match(PICTURE)?.slice(1).find(Boolean)
+
+/** What is behind that picture: the feeling's colours, which show when it can't be loaded. */
+export const behindPicture = (visual: string): string | undefined => visual.split(PICTURE).pop()?.match(/,\s*(.+)/)?.[1]

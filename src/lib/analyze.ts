@@ -1,6 +1,7 @@
 // Asks the backend (Claude) for a reading of a dream.
 import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
+import { endLiveReading, followReading } from './liveReading'
 import type { Dream, DreamInterpretation } from '../types/dream'
 
 export interface DreamReading {
@@ -45,6 +46,7 @@ export async function idToken(): Promise<string> {
   return user.getIdToken()
 }
 
+/** Resolves to the whole reading. While it is written, useLiveReading has the words so far. */
 export async function requestReading(dream: Dream, dob?: string): Promise<DreamReading> {
   const backend = import.meta.env.VITE_BACKEND_URL
   if (!backend) throw new ReadingError('not_connected', readingMessage('not_connected'))
@@ -54,7 +56,7 @@ export async function requestReading(dream: Dream, dob?: string): Promise<DreamR
   try {
     res = await fetch(`${backend}/analyze`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         transcript: dream.transcript,
         dreamDate: dream.createdAt.slice(0, 10),
@@ -65,6 +67,17 @@ export async function requestReading(dream: Dream, dob?: string): Promise<DreamR
     })
   } catch {
     throw new ReadingError('offline', readingMessage('offline'))
+  }
+  // Anything that goes wrong before the first word is an ordinary reply, and so is a reading from an older server
+  if (res.ok && res.body && res.headers.get('content-type')?.startsWith('text/event-stream')) {
+    const last = await followReading(dream.id, res.body).catch(() => ({ error: 'offline', reading: undefined }))
+    if (last.reading) {
+      // The caller saves the reading next. The words so far stay until the page surely has the saved ones.
+      setTimeout(() => endLiveReading(dream.id), 1000)
+      return last.reading as DreamReading
+    }
+    endLiveReading(dream.id)
+    throw new ReadingError(last.error ?? 'server_error', readingMessage(last.error ?? 'server_error'))
   }
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -107,6 +120,9 @@ export async function forgetDreamImage(dreamId: string): Promise<void> {
 
 /** The picture made from the dream (WhatsApp dreams keep theirs in thumbnailUrl). Without one, the door shows instead. */
 export const dreamPicture = (dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'>) => ownPicture(dream.imageUrl) ?? ownPicture(dream.thumbnailUrl)
+
+/** The same picture for lists, where a small one is enough. Older pictures only have the big one. */
+export const smallPicture = (url: string) => url.replace(/\.big\.webp$/, '.small.webp')
 
 /** The fields a reading adds to a saved dream. Keeps the dreamer's own title and tags first. */
 export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partial<Dream> {

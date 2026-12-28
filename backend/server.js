@@ -123,16 +123,17 @@ const plans = db && createPlans({ db, FieldValue, syncStore: uid => apple.sync(u
 /** The plan as it is now: one given for a set time, or bought from Apple, may have ended since anybody looked. */
 const tierOf = async uid => {
   const tier = async () => (await db.collection('users').doc(uid).get()).data()?.tier ?? null
-  if (await tier()) await plans.settle(uid)
+  if (!await tier()) return null
+  await plans.settle(uid)
   return tier()
 }
 
 // ── How dreams are read, and what it costs (backend/readingGuide.js, backend/costs.js) ──
 const guide = db && createGuide({ db })
 const costs = db && createCosts({ db, FieldValue })
-const readDream = async dream => {
+const readDream = async (dream, live) => {
   const { version, guide: how } = await guide.current()
-  return interpretDream(dream, undefined, { guide: how, onSpent: spent => costs.reading({ ...spent, version }) })
+  return interpretDream(dream, undefined, { ...live, guide: how, onSpent: spent => costs.reading({ ...spent, version }) })
 }
 
 // ── The app was opened (backend/activity.js) ───────────────
@@ -199,7 +200,10 @@ const whatsapp = createPipeline({
     await Promise.all(snap.docs.map(d => d.ref.delete()))
     return dreams
   },
-  canRead: async uid => readingsLeft(await tierOf(uid), await readingDays(uid), today(), await invites.extra(uid)) > 0,
+  canRead: async uid => {
+    const [tier, used, extra] = await Promise.all([tierOf(uid), readingDays(uid), invites.extra(uid)])
+    return readingsLeft(tier, used, today(), extra) > 0
+  },
   countRead: uid => usageDoc(uid, today()).set({ uid, day: today(), count: FieldValue.increment(1) }, { merge: true }),
 })
 
