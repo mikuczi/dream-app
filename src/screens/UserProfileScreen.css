@@ -252,3 +252,7 @@
   background: var(--bg-elevated);
   animation: upSkel 1.4s ease-in-out infinite 0.2s;
 }
+
+.userprofile-counts { display: flex; gap: 22px; margin-top: 6px; font-family: var(--font-ui); font-size: 15px; color: var(--text-secondary); }
+.userprofile-counts span { display: flex; align-items: baseline; gap: 6px; }
+.userprofile-counts b { font-weight: 600; color: var(--text-primary); }

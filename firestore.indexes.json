@@ -28,6 +28,15 @@
       "collectionGroup": "feed",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "authorId",       "order": "ASCENDING" },
+        { "fieldPath": "inStory",        "order": "ASCENDING" },
+        { "fieldPath": "storyExpiresAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "feed",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "visibility", "order": "ASCENDING" },
         { "fieldPath": "authorId",   "order": "ASCENDING" },
         { "fieldPath": "createdAt",  "order": "DESCENDING" }

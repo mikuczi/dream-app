@@ -11,152 +11,77 @@
   top: 0; left: 0; right: 0;
   z-index: 20;
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  padding: calc(var(--top) + 4px) 16px 12px;
-  background: linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 100%);
+  padding: calc(var(--top) + 4px) 16px 28px;
+  background: linear-gradient(180deg, var(--bg) 0%, transparent 100%);
   pointer-events: none;
 }
-
 .dd-header > * { pointer-events: auto; }
 
-.dd-back {
-  width: 36px; height: 36px;
-  display: flex; align-items: center; justify-content: center;
-  color: rgba(255,255,255,0.8); cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.dd-header-center { display: flex; align-items: center; gap: 8px; }
-
-.dd-header-avatar {
-  width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; color: var(--text-primary);
-}
-
-.dd-header-label {
-  font-family: var(--font-ui); font-size: 15px; font-weight: 500;
-  color: rgba(255,255,255,0.85);
-}
-
-.dd-options {
-  width: 36px; height: 36px;
-  display: flex; align-items: center; justify-content: center;
-  color: rgba(255,255,255,0.7); cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.dd-menu-scrim {
-  position: absolute; inset: 0; z-index: 25;
-}
-
+.dd-menu-scrim { position: absolute; inset: 0; z-index: 25; }
 .dd-menu {
-  position: absolute; top: 90px; right: 16px;
+  position: absolute; top: calc(var(--top) + 52px); right: 16px;
   background: var(--bg-card); border: 1px solid var(--border);
-  border-radius: 12px; z-index: 26; overflow: hidden;
-  min-width: 200px; box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  border-radius: var(--radius-md); z-index: 26; overflow: hidden;
+  min-width: 240px;
 }
-
 .dd-menu-item {
   display: block; width: 100%; text-align: left;
-  padding: 14px 16px; font-family: var(--font-ui); font-size: 14px;
-  color: var(--text-primary); cursor: pointer; border-bottom: 1px solid var(--border);
+  padding: 14px 16px; font-size: 16px;
+  color: var(--text-primary); border-bottom: 1px solid var(--border);
 }
 .dd-menu-item:last-child { border-bottom: none; }
-.dd-menu-item:active { background: rgba(255,255,255,0.05); }
+.dd-menu-item:active { background: var(--border); }
 
-/* ── Artwork ─────────────────────────────────────────────── */
-.dd-artwork {
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 52%;
-  z-index: 0;
-}
-
-.dd-artwork-overlay {
-  position: absolute; inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(0,0,0,0.35) 0%,
-    transparent 40%,
-    rgba(0,0,0,0.55) 80%,
-    var(--bg) 100%
-  );
-}
-
-/* ── Scroll body ─────────────────────────────────────────── */
 .dd-scroll {
   position: absolute;
   inset: 0;
-  z-index: 5;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding-top: 42%;
+  padding-bottom: calc(40px + var(--safe-area-bottom));
 }
 .dd-scroll::-webkit-scrollbar { display: none; }
 
-.dd-scroll-card {
-  background: var(--bg);
-  border-radius: 20px 20px 0 0;
-  min-height: 60vh;
-  padding-bottom: 80px;
+/* ── Picture ─────────────────────────────────────────────── */
+/* The server makes pictures 4:5. While one is made its room is already here, so nothing jumps. */
+.dd-hero { position: relative; display: grid; place-items: center; overflow: hidden; min-height: calc(var(--top) + 220px); }
+.dd-hero.has-image, .dd-hero.is-making { aspect-ratio: 4 / 5; }
+.dd-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fade-in 0.8s ease both; }
+.dd-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 62%, var(--bg) 100%); pointer-events: none; }
+.dd-hero-status {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  padding: var(--top) 32px 0; text-align: center;
+  font-size: 15px; line-height: 1.4; color: var(--text-secondary);
 }
+.dd-hero.is-making .dd-hero-status { gap: 28px; font-size: 17px; }
+.dd-hero.is-making svg { color: var(--lamp); }
+.dd-image-btn { min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font-size: 15px; font-weight: 500; }
 
 /* ── Title ───────────────────────────────────────────────── */
-.dd-title-section { padding: 20px 24px 20px; text-align: center; }
-
+.dd-title-section { padding: 12px 20px 24px; }
 .dd-title {
-  font-family: var(--font-display);
-  font-size: clamp(26px, 8vw, 38px);
-  font-weight: 400;
-  color: var(--text-primary);
-  line-height: 1.15;
-  margin: 0 0 8px;
+  font-size: 38px; font-weight: 300; line-height: 1.04; letter-spacing: -0.03em;
+  color: var(--text-primary); overflow-wrap: anywhere; text-wrap: balance;
 }
-
-.dd-date {
-  font-family: var(--font-ui); font-size: 13px;
-  color: var(--text-tertiary);
-}
+.dd-facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; }
+.dd-fact { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 15px; color: var(--text-secondary); }
+.dd-fact-mood { text-transform: capitalize; }
 
 /* ── Tab bar ─────────────────────────────────────────────── */
-.dd-tabs {
-  display: flex; padding: 0 20px;
-  overflow-x: auto; scrollbar-width: none;
-}
-.dd-tabs::-webkit-scrollbar { display: none; }
-
-.dd-tab {
-  flex-shrink: 0; padding: 10px 14px;
-  font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--text-tertiary);
-  cursor: pointer; transition: color 0.15s;
-  -webkit-tap-highlight-color: transparent; position: relative;
-}
-
+.dd-tabs { display: flex; gap: 26px; padding: 0 20px; }
+.dd-tab { position: relative; min-height: 44px; font-size: 16px; font-weight: 500; color: var(--text-secondary); transition: color 0.15s; }
 .dd-tab.active { color: var(--text-primary); }
-.dd-tab.active::after {
-  content: ''; position: absolute; bottom: 0; left: 14px; right: 14px;
-  height: 1px; background: var(--text-primary);
-}
-
-.dd-tab-line { height: 1px; background: rgba(255,255,255,0.08); margin: 0 20px 20px; }
+.dd-tab.active::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--lamp); }
+.dd-tab-line { height: 1px; background: var(--border); margin: 0 0 24px; }
 
 /* ── Tab content ─────────────────────────────────────────── */
-.dd-tab-content { padding: 0 24px; }
+.dd-tab-content { padding: 0 20px; }
 
-.dd-transcript {
-  font-family: var(--font-display); font-size: 16px;
-  line-height: 1.8; color: var(--text-secondary); margin-bottom: 24px;
-}
+.dd-transcript { font-size: 19px; line-height: 1.5; color: var(--text-primary); margin-bottom: 40px; white-space: pre-wrap; text-wrap: pretty; }
 
-.dd-notes-section { margin-bottom: 24px; }
-
-.dd-notes-label {
-  font-family: var(--font-ui); font-size: 12px; font-weight: 600; color: var(--text-tertiary); margin-bottom: 8px;
-}
+.dd-notes-section { margin-bottom: 32px; }
 
 .dd-notes-input {
   width: 100%; background: var(--bg-card); border: 1px solid var(--border);
@@ -167,21 +92,8 @@
 .dd-notes-input::placeholder { color: var(--text-tertiary); }
 .dd-notes-input:focus { border-color: var(--border-strong); }
 
-.dd-meta-strip {
-  display: flex; margin-bottom: 28px;
-  border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden;
-}
-
-.dd-meta-item {
-  flex: 1; display: flex; flex-direction: column; align-items: center;
-  gap: 3px; padding: 12px 4px; border-right: 1px solid var(--border);
-}
-.dd-meta-item:last-child { border-right: none; }
-.dd-meta-val { font-family: var(--font-ui); font-size: 13px; font-weight: 500; color: var(--text-primary); }
-.dd-meta-key { font-family: var(--font-ui); font-size: 12px; color: var(--text-tertiary); }
-
 .dd-section { margin-bottom: 28px; }
-.dd-section-title { font-family: var(--font-ui); font-size: 12px; font-weight: 600; color: var(--text-tertiary); margin-bottom: 12px; }
+.dd-section-title { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; color: var(--text-primary); margin-bottom: 12px; }
 
 .dd-empty-note { font-family: var(--font-ui); font-size: 13px; color: var(--text-tertiary); margin-bottom: 12px; }
 
@@ -204,8 +116,9 @@
 }
 .dd-comment-send:active { opacity: 0.8; }
 
-.dd-delete-section { margin-bottom: 16px; }
-.dd-delete-btn { font-family: var(--font-ui); font-size: 13px; color: var(--text-tertiary); padding: 8px 0; cursor: pointer; }
+.dd-delete-section { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); }
+.dd-date { font-size: 14px; color: var(--text-secondary); }
+.dd-delete-btn { min-height: 44px; font-size: 15px; color: var(--text-secondary); }
 .dd-delete-btn:active { color: #e05a6b; }
 
 .dd-delete-confirm {
@@ -322,13 +235,6 @@
   color: var(--text-primary);
 }
 
-.dd-vis-icon {
-  font-size: 14px;
-}
-
-/* ── Visibility badge (on the dream screen) ──────────────── */
-.dd-date { display: flex; justify-content: center; align-items: center; gap: 14px; }
-.dd-who { display: inline-flex; align-items: center; gap: 5px; }
 
 /* ── Circle toast ────────────────────────────────────────── */
 .dd-toast-circle {
@@ -336,25 +242,7 @@
   border-color: rgba(241, 227, 204,0.4);
 }
 
-/* ── Map tab ─────────────────────────────────────────────── */
-.dd-map-placeholder { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 60px 20px; text-align: center; }
-.dd-map-label { font-family: var(--font-ui); font-size: 14px; color: var(--text-tertiary); }
-.dd-map-btn { padding: 10px 24px; border: 1px solid var(--border-strong); border-radius: 100px; font-family: var(--font-ui); font-size: 13px; font-weight: 500; color: var(--text-primary); cursor: pointer; }
-.dd-map-btn:active { background: rgba(255,255,255,0.06); }
-
 /* Readings from Claude */
-.dd-image-status {
-  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
-  margin-top: 10px; font-size: 13px; color: var(--text-secondary);
-}
-/* The lit door stands where the picture will be */
-.dd-image-making { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 18px 0 6px; font-size: 15px; }
-.dd-image-making > svg { color: var(--lamp); animation: dd-image-pulse 2.4s ease-in-out infinite; }
-@keyframes dd-image-pulse { 50% { opacity: 0.45; } }
-.dd-image-btn {
-  border: 1px solid var(--border); border-radius: 999px; background: transparent;
-  color: var(--text-primary); font-size: 13px; padding: 6px 12px; cursor: pointer;
-}
 .dd-interpret-error {
   color: var(--text-secondary);
   font-size: 14px;
@@ -391,5 +279,5 @@
   50%      { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dd-transcript-pending, .dd-image-making > svg { animation: none; }
+  .dd-transcript-pending, .dd-hero-img { animation: none; }
 }

@@ -585,6 +585,9 @@
   animation: screenFadeIn 0.15s ease;
 }
 
+/* The bell floats above every screen, right where this one has its Follow button */
+.app-shell:has(.feed-detail-overlay) .app-bell-btn { display: none; }
+
 .feed-detail-header {
   display: flex;
   align-items: center;

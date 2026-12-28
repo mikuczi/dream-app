@@ -74,7 +74,7 @@ export async function requestReading(dream: Dream, dob?: string): Promise<DreamR
 }
 
 /** Asks the server for a picture made from the dream (Higgsfield). Resolves to the picture's address. */
-export async function requestDreamImage(dream: Dream): Promise<string> {
+export async function requestDreamImage(dream: Dream, style?: string): Promise<string> {
   const backend = import.meta.env.VITE_BACKEND_URL
   if (!backend) throw new ReadingError('image_not_connected', readingMessage('image_not_connected'))
   const token = await idToken()
@@ -83,7 +83,7 @@ export async function requestDreamImage(dream: Dream): Promise<string> {
     res = await fetch(`${backend}/dream-image`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ dreamId: dream.id, transcript: dream.transcript, title: dream.title }),
+      body: JSON.stringify({ dreamId: dream.id, transcript: dream.transcript, title: dream.title, style }),
     })
   } catch {
     throw new ReadingError('offline', readingMessage('offline'))

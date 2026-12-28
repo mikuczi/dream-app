@@ -2,10 +2,11 @@
  * POST /dream-image — a picture made from a dream (Higgsfield), kept in our own storage.
  *
  * Header: Authorization: Bearer <Firebase ID token>
- * Body:   { dreamId, transcript, title? }
+ * Body:   { dreamId, transcript, title?, style? }
  * Reply:  { imageUrl }
  */
 import { ImageError } from './higgsfield.js'
+import { isStyle } from './pictureStyles.js'
 
 const MAX_CHARS = 20000
 const PER_DAY = Number(process.env.DREAM_IMAGES_PER_DAY ?? 5)
@@ -30,7 +31,7 @@ export function imageHandler({ verifyToken, getUsage, addUsage, generate, keep, 
     if (!account) return res.status(401).json({ error: 'sign_in_required' })
     const { uid } = account
 
-    const { dreamId, transcript, title } = req.body ?? {}
+    const { dreamId, transcript, title, style } = req.body ?? {}
     if (typeof transcript !== 'string' || transcript.trim().length < 3) return res.status(400).json({ error: 'empty_dream' })
     if (transcript.length > MAX_CHARS) return res.status(413).json({ error: 'dream_too_long' })
     const id = typeof dreamId === 'string' && /^[\w-]{1,80}$/.test(dreamId) ? dreamId : null
@@ -40,7 +41,7 @@ export function imageHandler({ verifyToken, getUsage, addUsage, generate, keep, 
     if ((await getUsage(uid, day)) >= PER_DAY) return res.status(429).json({ error: 'image_daily_limit' })
 
     try {
-      const made = await generate({ transcript: transcript.trim(), title: typeof title === 'string' ? title.slice(0, 120) : undefined, dreamId: `${uid}:${id}` })
+      const made = await generate({ transcript: transcript.trim(), title: typeof title === 'string' ? title.slice(0, 120) : undefined, dreamId: `${uid}:${id}`, ...(isStyle(style) && { style }) })
       await addUsage(uid, day)
       // Higgsfield deletes its copy after about a week; keep our own. If that fails, the week-long link still works today.
       const imageUrl = await keep(made, uid, id).catch(err => {

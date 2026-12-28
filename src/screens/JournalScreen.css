@@ -17,7 +17,6 @@
 /* The dream's own picture is on its way (lit door), or didn't come through (door ajar) */
 .jn-pic.is-door { display: grid; place-items: center; color: var(--text-secondary); }
 .jn-pic.is-making { color: var(--lamp); }
-.jn-pic.is-making > svg { animation: jn-breathe 2.4s ease-in-out infinite; }
 .jn-pic.is-failed { animation: none; background: var(--bg-card); }
 @keyframes jn-breathe { 0%, 100% { opacity: 0.18; } 50% { opacity: 0.6; } }
 .jn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; align-self: center; }
@@ -39,4 +38,4 @@
 .jn-empty h2 { font-size: 24px; font-weight: 500; letter-spacing: -0.015em; }
 .jn-empty p { font-size: 16px; line-height: 1.5; color: var(--text-secondary); max-width: 290px; }
 .jn-empty .btn-primary { margin-top: 16px; width: auto; padding: 0 28px; }
-@media (prefers-reduced-motion: reduce) { .jn-pic.is-pending { animation: none; opacity: 0.4; } .jn-pic.is-making > svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .jn-pic.is-pending { animation: none; opacity: 0.4; } }

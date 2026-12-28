@@ -6,6 +6,7 @@
  * The key stays on this server; the app never sees it.
  */
 import crypto from 'crypto'
+import { isDrawn, lookFor } from './pictureStyles.js'
 
 const API = 'https://api.higgsfield.ai'
 const MODEL = process.env.HF_IMAGE_MODEL || 'meta/muse-image-2.0/text-to-image'
@@ -18,17 +19,19 @@ export const imageConfigured = () => Boolean(process.env.HF_API_KEY_ID && proces
 
 const auth = () => ({ Authorization: `Key ${process.env.HF_API_KEY_ID}:${process.env.HF_API_KEY_SECRET}` })
 
-/** The picture prompt: the dream's own words, with one fixed look so every dream belongs to the same journal. */
-export function dreamImagePrompt({ transcript, title }) {
+/** The picture prompt: the dream's own words, with the look the dreamer chose (pictureStyles.js). */
+export function dreamImagePrompt({ transcript, title, style }) {
   const words = transcript.replace(/\s+/g, ' ').trim().slice(0, 1200)
+  const drawn = isDrawn(style)
   return [
-    `A single still frame from somebody's dream${title ? `, "${title}"` : ''}.`,
+    `${drawn ? 'One picture made' : 'A single still frame'} from somebody's dream${title ? `, "${title}"` : ''}.`,
     `The dream, in the dreamer's words: ${words}`,
-    'Show the one moment of this dream that is easiest to picture, as if a camera had been standing inside it:',
-    'the place, the objects and, only if the dream names them, the people, seen from a little distance, nobody looking into the lens.',
-    'Photograph on 35mm colour film, fine organic grain, soft night light from one source inside the scene (a lamp, a window, the moon),',
-    'deep blue-black shadows, warm cream highlights, muted colour, real textures, slightly unreal proportions as in a dream.',
-    'No text, letters, captions, logos or watermarks anywhere in the picture. Not a 3D render, not a cartoon, no neon, no haze.',
+    ...(drawn
+      ? ['Choose the one moment of this dream that is easiest to picture and build the whole picture from it, using only the place, the objects, the animals and the people the dream names.']
+      : ['Show the one moment of this dream that is easiest to picture, as if a camera had been standing inside it:',
+         'the place, the objects and, only if the dream names them, the people, seen from a little distance, nobody looking into the lens.']),
+    lookFor(style),
+    'No text, letters, captions, logos or watermarks anywhere in the picture.',
   ].join(' ')
 }
 
@@ -38,7 +41,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
  * Makes the picture and waits for it. Returns a URL that Higgsfield keeps for about 7 days,
  * so the caller copies it somewhere lasting.
  */
-export async function generateDreamImage({ transcript, title, dreamId }, { fetchImpl = fetch, timeoutMs = 120_000, pollMs = 2500 } = {}) {
+export async function generateDreamImage({ transcript, title, dreamId, style }, { fetchImpl = fetch, timeoutMs = 120_000, pollMs = 2500 } = {}) {
   if (!imageConfigured()) throw new ImageError('config', 'Higgsfield keys are not set (HF_API_KEY_ID, HF_API_KEY_SECRET)')
 
   let submit
@@ -48,10 +51,10 @@ export async function generateDreamImage({ transcript, title, dreamId }, { fetch
       headers: {
         ...auth(),
         'Content-Type': 'application/json',
-        // Same dream, same request: a retry never pays twice.
-        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}`).digest('hex').slice(0, 40) }),
+        // Same dream in the same style, same request: a retry never pays twice.
+        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}${style ? `:${style}` : ''}`).digest('hex').slice(0, 40) }),
       },
-      body: JSON.stringify({ prompt: dreamImagePrompt({ transcript, title }), resolution: '1k', aspect_ratio: '4:5' }),
+      body: JSON.stringify({ prompt: dreamImagePrompt({ transcript, title, style }), resolution: '1k', aspect_ratio: '4:5' }),
     })
   } catch (err) {
     throw new ImageError('upstream', `Higgsfield unreachable: ${err.message}`)

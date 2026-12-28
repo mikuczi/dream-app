@@ -42,7 +42,7 @@ type PictureState = 'making' | 'missing' | null
 function Picture({ dream, stage, picture }: { dream: Dream; stage: DreamStage | null; picture: PictureState }) {
   if (stage && stage !== 'reading') return <span className={`jn-pic is-pending ${stage === 'failed' ? 'is-failed' : ''}`} aria-hidden="true" />
   // The stock photo would look like a finished picture, so it stays away while the real one is made or missing
-  if (picture) return <span className={`jn-pic is-door ${picture === 'making' ? 'is-making' : ''}`} aria-hidden="true"><DoorMark size={44} lit={picture === 'making'} /></span>
+  if (picture) return <span className={`jn-pic is-door ${picture === 'making' ? 'is-making' : ''}`} aria-hidden="true"><DoorMark size={44} lit={false} opening={picture === 'making'} /></span>
   const pic = dreamPicture(dream)
   if (pic) return <span className="jn-pic" style={{ backgroundImage: `url("${pic}")` }} aria-hidden="true" />
   return <span className="jn-pic is-blank" aria-hidden="true"><MoodMark mood={dream.mood} size={24} /></span>

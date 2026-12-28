@@ -172,3 +172,5 @@
 /* The delete sheet covers the whole screen, not just the scroll area */
 .st-sheet-scrim { position: fixed; z-index: 120; }
 .st-sheet-scrim .sheet { max-width: var(--screen-max); margin: 0 auto; }
+
+.st-styles { padding: 16px; }

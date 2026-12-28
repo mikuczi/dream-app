@@ -94,6 +94,8 @@ export interface FeedPost {
   transcript: string
   mood?: DreamMood
   tags: string[]
+  /** The dream's picture (made from the dream, else its stock photo), so others see it on the wall. A URL, never a data: URL. */
+  imageUrl?: string
   visibility: 'circle' | 'public'
   circleId?: string
   inStory: boolean

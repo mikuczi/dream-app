@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { imageHandler } from '../imageRoute.js'
 import { generateDreamImage, dreamImagePrompt, ImageError } from '../higgsfield.js'
+import { DEFAULT_LOOK, LOOKS, lookFor } from '../pictureStyles.js'
 
 function reply() {
   const r = { status: 200, body: null }
@@ -111,4 +112,27 @@ test('the prompt keeps the dream and asks for no lettering', () => {
   const p = dreamImagePrompt({ transcript: 'I was flying  over Kraków', title: 'Flight' })
   assert.match(p, /I was flying over Kraków/)
   assert.match(p, /No text/)
+})
+
+test('a chosen style replaces the standard look, an unknown one is ignored', () => {
+  const looks = { ink: 'Black ink on paper.' }
+  assert.equal(lookFor('ink', looks), 'Black ink on paper.')
+  for (const id of ['nope', 'toString', undefined, 7]) assert.equal(lookFor(id, looks), DEFAULT_LOOK)
+  assert.ok(dreamImagePrompt({ transcript: 'A lamp by the sea' }).includes(DEFAULT_LOOK))
+})
+
+test('a drawn style never asks for a camera, a photographed one does', () => {
+  const ask = style => dreamImagePrompt({ transcript: 'A lamp by the sea', style })
+  for (const style of ['ember', 'paper-cut', 'grain']) {
+    assert.ok(ask(style).includes(LOOKS[style]))
+    assert.doesNotMatch(ask(style), /camera|lens|still frame/)
+  }
+  for (const style of ['blue-hour', undefined]) assert.match(ask(style), /still frame.*camera.*lens/)
+})
+
+test('every style in the app also exists on the server', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const app = await readFile(new URL('../../src/data/pictureStyles.ts', import.meta.url), 'utf8')
+  const list = app.slice(app.indexOf('PICTURE_STYLES:'))
+  assert.deepEqual([...list.matchAll(/\bid: '([^']+)'/g)].map(m => m[1]).sort(), Object.keys(LOOKS).sort())
 })
