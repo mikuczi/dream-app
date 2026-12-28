@@ -233,9 +233,9 @@ export function SettingsScreen({
           )}
         </Group>
 
-        {(languages.length > 1 || canTranscribe) && (
+        {languages.length > 1 && (
           <Group title="Voice" delay={210}
-            note={canTranscribe ? 'For a more accurate transcript, the recording goes to our server, is turned into words by AI and is not kept.' : null}>
+            note={canTranscribe ? 'Your recording is turned into words by AI on our server and is not kept.' : null}>
             {languages.length > 1 && (
               <Row label="I speak">
                 <select className="st-select" value={language} aria-label="Language you speak"
@@ -244,19 +244,11 @@ export function SettingsScreen({
                 </select>
               </Row>
             )}
-            {canTranscribe && (
-              <Row label="More accurate transcripts" sub={settings.cloudVoice === 'on' ? 'Checked again after you stop talking' : 'Words are written down on this phone only'}>
-                <Toggle label="More accurate transcripts" on={settings.cloudVoice === 'on'} onChange={v => onChangeSettings({ ...settings, cloudVoice: v ? 'on' : 'off' })} />
-              </Row>
-            )}
           </Group>
         )}
 
         {READINGS && <Group title="Readings" delay={240}
-          note="A reading sends the dream's words, date and mood, whether it was lucid, and your birthday if you gave one, to Claude, an AI made by Anthropic. Your name isn't sent.">
-          <Row label="Let an AI read my dreams" sub={settings.aiReading === 'on' ? 'You said yes' : settings.aiReading === 'off' ? 'You said no' : 'You’ll be asked before the first one'}>
-            <Toggle label="Let an AI read my dreams" on={settings.aiReading === 'on'} onChange={v => onChangeSettings({ ...settings, aiReading: v ? 'on' : 'off' })} />
-          </Row>
+          note="As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday if you gave one. Your name isn't sent.">
           <Row label="Read my dreams automatically" sub={settings.autoRead ? 'After every recording' : 'Only when I ask'}>
             <Toggle label="Read my dreams automatically" on={settings.autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v })} />
           </Row>

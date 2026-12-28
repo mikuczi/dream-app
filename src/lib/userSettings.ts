@@ -19,7 +19,7 @@ export interface UserSettings {
   /** How often they remember dreams, 0 (almost never) to 4 (every night) */
   recall?: number
   goals?: string[]
-  /** May recordings go to our server for a more accurate transcript? Asked once, after the first recording. */
+  /** No longer used: recordings always go to the server transcript when there is one. */
   cloudVoice?: 'on' | 'off'
   /** When they asked to hear about the dream course (ISO). Missing = don't write to them. */
   courseNews?: string | null

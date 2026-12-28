@@ -70,7 +70,6 @@ import { BottomBar }            from './components/BottomBar'
 import { DoorMark } from './components/DoorMark'
 import { whatsappReady } from './lib/whatsappLink'
 import { firstDreamDone, sayInvitedBy, REWARD } from './lib/invites'
-import { AskReading } from './components/AskReading'
 import { SavedCard } from './components/SavedCard'
 import type { PeopleTab } from './screens/PeopleScreen'
 import type { ActiveView }      from './components/BottomBar'
@@ -185,8 +184,6 @@ export function App() {
   const [profileUid,        setProfileUid]        = useState<string | null>(null)
   const [twinOpen,          setTwinOpen]          = useState(false)
   const [blocked,           setBlocked]           = useState<Set<string>>(new Set())
-  // The question whether an AI may read dreams, while it is on screen
-  const [askReading,        setAskReading]        = useState<{ answer: (yes: boolean) => void } | null>(null)
   const [foundTwin,         setTwin]              = useState<Twin | null>(null)
   const seenConnectionIds = useRef<Set<string>>(new Set())
 
@@ -638,14 +635,7 @@ export function App() {
 
   /** Gets a reading for a dream and saves it onto the dream. Returns an error message, or null. */
   async function runReading(dream: Dream, opts: { toast?: boolean } = {}): Promise<string | null> {
-    if (HAS_SERVER && settings.aiReading !== 'on') {
-      // Somebody who said no is only asked again when they ask for a reading themselves
-      if (opts.toast && settings.aiReading === 'off') return null
-      const yes = await new Promise<boolean>(answer => setAskReading({ answer }))
-      setAskReading(null)
-      updateSettings({ ...settings, aiReading: yes ? 'on' : 'off' })
-      if (!yes) return null
-    }
+    // AI readings are part of the Terms of Service: no extra question before a reading
     setReadingIds(s => new Set(s).add(dream.id))
     try {
       const reading = await requestReading(dream, user?.dob)
@@ -1047,8 +1037,7 @@ export function App() {
 
       {overlay === 'recording' && (
         <div className="overlay-screen screen-enter">
-          <RecordingScreen onDone={handleRecordingDone} onCancel={() => setOverlay(null)}
-            cloudVoice={settings.cloudVoice} onCloudVoice={v => updateSettings({ ...settings, cloudVoice: v })} />
+          <RecordingScreen onDone={handleRecordingDone} onCancel={() => setOverlay(null)} />
         </div>
       )}
       {overlay === 'several' && (
@@ -1299,7 +1288,6 @@ export function App() {
           onAddMore={() => { setJustSaved(null); setFocusDream(justSaved); setMoreFrom('card'); setOverlay('log') }} />
       )}
 
-      {askReading && <AskReading onAnswer={askReading.answer} />}
 
       {/* ── Save toast ───────────────────────────────── */}
       {saveToast && (

@@ -6,23 +6,21 @@ import { useVoice } from '../hooks/useVoice'
 import { canOpenSettings, openPhoneSettings, type VoiceResult } from '../lib/voice'
 import { canTranscribe, transcribe } from '../lib/transcribe'
 import { haptic } from '../lib/haptics'
-import type { UserSettings } from '../lib/userSettings'
 
 interface RecordingScreenProps {
   onDone: (transcript: string) => void
   onCancel: () => void
-  cloudVoice?: UserSettings['cloudVoice']
-  onCloudVoice: (choice: 'on' | 'off') => void
 }
 
 const join = (...parts: string[]) => parts.map(p => p.trim()).filter(Boolean).join(' ')
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 /** What is being asked over the recording, if anything */
-type Sheet = { kind: 'discard' } | { kind: 'language'; id: string; label: string } | { kind: 'cloud' } | null
+type Sheet = { kind: 'discard' } | { kind: 'language'; id: string; label: string } | null
 
-export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: RecordingScreenProps) {
-  const voice = useVoice({ keepAudio: canTranscribe && cloudVoice !== 'off' })
+export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
+  // The accurate server transcript is always used when the server is there; the phone's own words are the fallback.
+  const voice = useVoice({ keepAudio: canTranscribe })
   // A phone call or a change of language splits one dream into parts. Each part keeps its own sound.
   const parts = useRef<VoiceResult[]>([])
   const [kept, setKept] = useState('')
@@ -62,8 +60,7 @@ export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: 
     haptic('medium')
     if (recording) await setAside()
     setPhase('writing')
-    if (canTranscribe && !cloudVoice && parts.current.some(p => p.audio)) setSheet({ kind: 'cloud' })
-    else void finish(cloudVoice === 'on')
+    void finish(canTranscribe)
   }
 
   async function finish(careful: boolean) {
@@ -176,12 +173,6 @@ export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: 
               <p className="sheet-sub">You can keep what you have said so far or start over.</p>
               <button className="btn-primary" onClick={() => { voice.setLanguage(sheet.id); void carryOn(sheet.id) }}>Keep it and continue</button>
               <button className="btn-quiet" onClick={() => { voice.setLanguage(sheet.id); again(sheet.id) }}>Start over</button>
-            </>}
-            {sheet.kind === 'cloud' && <>
-              <p className="sheet-title">Want a more accurate transcript?</p>
-              <p className="sheet-sub">Your recording goes to OpenAI to be written down, and we don't keep it. Or stay with the words your phone heard. You can change this in Settings.</p>
-              <button className="btn-primary" onClick={() => { onCloudVoice('on'); void finish(true) }}>Use the accurate one</button>
-              <button className="btn-quiet" onClick={() => { onCloudVoice('off'); void finish(false) }}>Use my phone's words</button>
             </>}
           </div>
         </div>
