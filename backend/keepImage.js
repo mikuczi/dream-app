@@ -1,27 +1,26 @@
 /**
- * Copies a dream picture into Firebase Storage, because Higgsfield deletes its own copy after about 7 days.
- * Uses the same Firebase Admin keys as the rest of the server; the bucket is FIREBASE_STORAGE_BUCKET
- * or <project>.firebasestorage.app. The link carries a download token, like a link made by the app.
+ * Copies a dream picture into our own storage, because Higgsfield deletes its copy after about 7 days.
+ * Storage: the Vercel Blob store "dream-pictures" (BLOB_READ_WRITE_TOKEN, set by Vercel when the store is linked).
+ * The store is public, so the random ending is what keeps a link from being guessed.
  */
-import crypto from 'crypto'
-import { getApps } from 'firebase-admin/app'
-import { getStorage } from 'firebase-admin/storage'
+import { put } from '@vercel/blob'
 
-export async function keepDreamImage(url, uid, dreamId, { fetchImpl = fetch } = {}) {
-  if (!getApps().length) throw new Error('Firebase Admin not configured')
+const EXT = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' }
+const MAX_BYTES = 20 * 1024 * 1024
+
+export async function keepDreamImage(url, uid, dreamId, { fetchImpl = fetch, putImpl = put } = {}) {
   const res = await fetchImpl(url)
   if (!res.ok) throw new Error(`download ${res.status}`)
-  const type = res.headers.get('content-type') || 'image/jpeg'
+  const type = (res.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase()
+  if (!EXT[type]) throw new Error(`not a picture: ${type}`)
   const buffer = Buffer.from(await res.arrayBuffer())
+  if (!buffer.length || buffer.length > MAX_BYTES) throw new Error(`picture size ${buffer.length}`)
 
-  const name = process.env.FIREBASE_STORAGE_BUCKET || `${process.env.FIREBASE_PROJECT_ID}.firebasestorage.app`
-  const bucket = getStorage().bucket(name)
-  const path = `dream-images/${uid}/${dreamId}.${type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'}`
-  const token = crypto.randomUUID()
-  await bucket.file(path).save(buffer, {
+  const blob = await putImpl(`dream-images/${uid}/${dreamId}.${EXT[type]}`, buffer, {
+    access: 'public',
+    addRandomSuffix: true,
     contentType: type,
-    resumable: false,
-    metadata: { cacheControl: 'public, max-age=31536000', metadata: { firebaseStorageDownloadTokens: token } },
+    cacheControlMaxAge: 31536000,
   })
-  return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`
+  return blob.url
 }
