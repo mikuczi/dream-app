@@ -1,9 +1,9 @@
 /**
- * POST /dream-image — a picture made from a dream (Higgsfield), kept in our own storage.
+ * POST /dream-image — a picture made from a dream (Higgsfield, or a fallback: pictureMakers.js), kept in our own storage.
  *
  * Header: Authorization: Bearer <Firebase ID token>
- * Body:   { dreamId, transcript, title?, style? }
- * Reply:  { imageUrl }
+ * Body:   { dreamId, transcript, title?, style?, skip? }  skip: testers only, leaves one maker out to try the fallback
+ * Reply:  { imageUrl, provider }
  */
 import { ImageError } from './higgsfield.js'
 import { isStyle } from './pictureStyles.js'
@@ -21,7 +21,7 @@ const STATUS = { config: 503, busy: 503, upstream: 502, bad_output: 502, timeout
  * @param {(uid: string, day: string) => Promise<void>} deps.addUsage
  * @param {(uid: string) => Promise<boolean>} [deps.takeExtra]  uses one picture from inviting friends, false when there is none
  * @param {(uid: string) => Promise<void>} [deps.returnExtra]  gives it back when the picture didn't come out
- * @param {(dream: {transcript: string, title?: string, dreamId: string}) => Promise<string>} deps.generate  URL of the new picture
+ * @param {(dream: {transcript: string, title?: string, dreamId: string}, opts?: {skip?: string}) => Promise<string|{url: string, provider: string}>} deps.generate  the new picture
  * @param {(url: string, uid: string, dreamId: string) => Promise<string>} deps.keep  copies it to lasting storage, returns that URL
  * @param {() => boolean} deps.configured
  */
@@ -42,19 +42,25 @@ export function imageHandler({ verifyToken, getTier = async () => null, getUsage
     if (!id) return res.status(400).json({ error: 'no_dream' })
 
     const day = new Date().toISOString().slice(0, 10)
+    const tester = isTester(await getTier(uid).catch(() => null))
     // Past today's pictures: a tester goes on, others use the ones they got for inviting friends
-    const past = (await getUsage(uid, day)) >= PER_DAY && !isTester(await getTier(uid).catch(() => null))
+    const past = (await getUsage(uid, day)) >= PER_DAY && !tester
     if (past && !(await takeExtra(uid).catch(() => false))) return res.status(429).json({ error: 'image_daily_limit' })
 
     try {
-      const made = await generate({ transcript: transcript.trim(), title: typeof title === 'string' ? title.slice(0, 120) : undefined, dreamId: `${uid}:${id}`, ...(isStyle(style) && { style }) })
-      await addUsage(uid, day)
+      const skip = tester && typeof req.body.skip === 'string' ? req.body.skip : undefined
+      const result = await generate({ transcript: transcript.trim(), title: typeof title === 'string' ? title.slice(0, 120) : undefined, dreamId: `${uid}:${id}`, ...(isStyle(style) && { style }) }, skip ? { skip } : undefined)
+      const { url: made, provider } = typeof result === 'string' ? { url: result, provider: 'higgsfield' } : result
+      console.log(`[dream-image] ${uid}: made by ${provider}`)
       // Higgsfield deletes its copy after about a week; keep our own. If that fails, the week-long link still works today.
+      // A picture that came as data (OpenAI) has no link of its own, so then there is no picture.
       const imageUrl = await keep(made, uid, id).catch(err => {
-        console.warn(`[dream-image] ${uid}: could not keep the picture, using Higgsfield's link:`, err.message)
+        if (made.startsWith('data:')) throw new ImageError('bad_output', `could not keep the ${provider} picture: ${err.message}`)
+        console.warn(`[dream-image] ${uid}: could not keep the picture, using ${provider}'s link:`, err.message)
         return made
       })
-      return res.json({ imageUrl })
+      await addUsage(uid, day)
+      return res.json({ imageUrl, provider })
     } catch (err) {
       if (past) await returnExtra(uid).catch(() => {})
       if (err instanceof ImageError) {

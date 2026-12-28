@@ -21,7 +21,7 @@ import { interpretDream }  from './interpret.js'
 import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
 import { forgetImageHandler, imageHandler } from './imageRoute.js'
-import { generateDreamImage, imageConfigured } from './higgsfield.js'
+import { anyMakerReady, makeDreamImage } from './pictureMakers.js'
 import { forgetDreamImages, keepDreamImage } from './keepImage.js'
 import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js'
 import { getAllDreams } from './db.js'
@@ -77,7 +77,7 @@ app.use(express.json({
 app.get('/health', (_req, res) => res.json({
   ok: true,
   readings: Boolean(adminAuth && process.env.ANTHROPIC_API_KEY),
-  images: Boolean(adminAuth && imageConfigured()),
+  images: Boolean(adminAuth && anyMakerReady()),
   database: Boolean(db),
 }))
 
@@ -280,14 +280,14 @@ app.post('/transcribe', needs(accounts, () => Boolean(process.env.OPENAI_API_KEY
 // ── A picture for a dream (Higgsfield), copied into Firebase Storage ──
 const imageDoc = (uid, day) => db.collection('image_usage').doc(`${uid}_${day}`)
 app.post('/dream-image', imageHandler({
-  configured: () => imageConfigured() && Boolean(adminAuth),
+  configured: () => anyMakerReady() && Boolean(adminAuth),
   verifyToken: token => adminAuth.verifyIdToken(token),
   getTier: tierOf,
   takeExtra: uid => invites.takePicture(uid),
   returnExtra: uid => invites.returnPicture(uid),
   getUsage: async (uid, day) => (await imageDoc(uid, day).get()).data()?.count ?? 0,
   addUsage: (uid, day) => imageDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
-  generate: dream => generateDreamImage(dream),
+  generate: (dream, opts) => makeDreamImage(dream, opts),
   keep: keepDreamImage,
 }))
 app.delete('/dream-image/:dreamId', forgetImageHandler({

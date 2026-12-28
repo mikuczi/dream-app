@@ -2,14 +2,22 @@
  * One picture per dream, made by Higgsfield (https://docs.higgsfield.ai).
  *
  * Needs HF_API_KEY_ID and HF_API_KEY_SECRET (Higgsfield Console → API keys).
- * Optional: HF_IMAGE_MODEL (default meta/muse-image-2.0/text-to-image, about $0.01 a picture).
+ * Optional: HF_IMAGE_MODEL (default meta/muse-image-2.0/text-to-image, about $0.01 a picture),
+ * HF_BACKUP_MODEL (default recraft/v4.1/text-to-image: a second model on the same account, used when the first fails).
  * The key stays on this server; the app never sees it.
  */
 import crypto from 'crypto'
 import { lookFor } from './pictureStyles.js'
 
 const API = 'https://api.higgsfield.ai'
-const MODEL = process.env.HF_IMAGE_MODEL || 'meta/muse-image-2.0/text-to-image'
+export const MODEL = process.env.HF_IMAGE_MODEL || 'meta/muse-image-2.0/text-to-image'
+export const BACKUP_MODEL = process.env.HF_BACKUP_MODEL || 'recraft/v4.1/text-to-image'
+
+/** What each model is sent besides the prompt (their docs list different sizes). */
+const SHAPE = {
+  'meta/muse-image-2.0/text-to-image': { resolution: '1k', aspect_ratio: '4:5' },
+  'recraft/v4.1/text-to-image': { resolution: '1k', aspect_ratio: '4:5' },
+}
 
 export class ImageError extends Error {
   constructor(code, message) { super(message); this.code = code }
@@ -39,20 +47,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
  * Makes the picture and waits for it. Returns a URL that Higgsfield keeps for about 7 days,
  * so the caller copies it somewhere lasting.
  */
-export async function generateDreamImage({ transcript, title, dreamId, style }, { fetchImpl = fetch, timeoutMs = 120_000, pollMs = 2500 } = {}) {
+export async function generateDreamImage({ transcript, title, dreamId, style }, { fetchImpl = fetch, timeoutMs = 60_000, pollMs = 2500, model = MODEL } = {}) {
   if (!imageConfigured()) throw new ImageError('config', 'Higgsfield keys are not set (HF_API_KEY_ID, HF_API_KEY_SECRET)')
 
   let submit
   try {
-    submit = await fetchImpl(`${API}/${MODEL}`, {
+    submit = await fetchImpl(`${API}/${model}`, {
       method: 'POST',
+      signal: AbortSignal.timeout(Math.min(timeoutMs, 20_000)),
       headers: {
         ...auth(),
         'Content-Type': 'application/json',
         // Same dream in the same look, same request: a retry never pays twice. When we rewrite a look, a retry gets the new one.
-        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}:${lookFor(style)}`).digest('hex').slice(0, 40) }),
+        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}:${lookFor(style)}${model === MODEL ? '' : `:${model}`}`).digest('hex').slice(0, 40) }),
       },
-      body: JSON.stringify({ prompt: dreamImagePrompt({ transcript, title, style }), resolution: '1k', aspect_ratio: '4:5' }),
+      body: JSON.stringify({ prompt: dreamImagePrompt({ transcript, title, style }), ...(SHAPE[model] ?? { aspect_ratio: '3:4' }) }),
     })
   } catch (err) {
     throw new ImageError('upstream', `Higgsfield unreachable: ${err.message}`)
@@ -66,7 +75,7 @@ export async function generateDreamImage({ transcript, title, dreamId, style }, 
   const until = Date.now() + timeoutMs
   while (Date.now() < until) {
     await sleep(pollMs)
-    const res = await fetchImpl(statusUrl, { headers: auth() }).catch(() => null)
+    const res = await fetchImpl(statusUrl, { headers: auth(), signal: AbortSignal.timeout(15_000) }).catch(() => null)
     if (!res?.ok) continue
     const body = await res.json().catch(() => ({}))
     if (body.status === 'completed') {
@@ -77,5 +86,5 @@ export async function generateDreamImage({ transcript, title, dreamId, style }, 
     if (body.status === 'nsfw') throw new ImageError('refusal', 'Higgsfield would not draw this dream')
     if (body.status === 'failed' || body.status === 'canceled') throw new ImageError('upstream', `Higgsfield ${body.status}`)
   }
-  throw new ImageError('timeout', 'Higgsfield took too long')
+  throw new ImageError('timeout', `Higgsfield ${model} took longer than ${Math.round(timeoutMs / 1000)} s`)
 }
