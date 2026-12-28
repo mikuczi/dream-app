@@ -2,9 +2,8 @@ import { useState, useMemo } from 'react'
 import './JournalScreen.css'
 import type { Dream } from '../types/dream'
 import { dreamStage, STAGE_LABEL, type DreamStage } from '../utils/dreamStatus'
-import { MoodMark, VisibilityMark } from '../components/MoodMark'
+import { VisibilityMark } from '../components/MoodMark'
 import { NightDoors } from '../components/NightDoors'
-import { DoorMark } from '../components/DoorMark'
 import { DoorLogo } from '../components/DoorLogo'
 import { dreamPicture } from '../lib/analyze'
 
@@ -42,12 +41,11 @@ function when(iso: string): string {
 type PictureState = 'making' | 'missing' | null
 
 function Picture({ dream, stage, picture }: { dream: Dream; stage: DreamStage | null; picture: PictureState }) {
-  // The stock photo would look like a finished picture, so it stays away while the real one is made or missing
+  // Without its own picture a dream shows the moving door: lit while the picture is being made, quiet otherwise
   const coming = stage && stage !== 'reading' ? stage !== 'failed' : picture === 'making'
-  if (picture || (stage && stage !== 'reading')) return <span className={`jn-pic is-door ${coming ? 'is-making' : ''}`} aria-hidden="true">{coming ? <DoorLogo size={52} /> : <DoorMark size={44} lit={false} />}</span>
-  const pic = dreamPicture(dream)
+  const pic = coming || picture === 'missing' ? undefined : dreamPicture(dream)
   if (pic) return <span className="jn-pic" style={{ backgroundImage: `url("${pic}")` }} aria-hidden="true" />
-  return <span className="jn-pic is-blank" aria-hidden="true"><MoodMark mood={dream.mood} size={24} /></span>
+  return <span className={`jn-pic is-door ${coming ? 'is-making' : ''}`} aria-hidden="true"><DoorLogo size={52} /></span>
 }
 
 function DreamRow({ dream, stage, picture, grid, onOpen }: { dream: Dream; stage: DreamStage | null; picture: PictureState; grid: boolean; onOpen: () => void }) {

@@ -1,4 +1,5 @@
 // Asks the backend (Claude) for a reading of a dream.
+import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
 import type { Dream, DreamInterpretation } from '../types/dream'
 
@@ -104,8 +105,8 @@ export async function forgetDreamImage(dreamId: string): Promise<void> {
   if (!res.ok) throw new ReadingError('server_error', readingMessage('server_error'))
 }
 
-/** The dream's picture: the one made from it. Older dreams may still have the stock photo they got on saving. */
-export const dreamPicture = (dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'>) => dream.imageUrl || dream.thumbnailUrl
+/** The picture made from the dream (WhatsApp dreams keep theirs in thumbnailUrl). Without one, the door shows instead. */
+export const dreamPicture = (dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'>) => ownPicture(dream.imageUrl) ?? ownPicture(dream.thumbnailUrl)
 
 /** The fields a reading adds to a saved dream. Keeps the dreamer's own title and tags first. */
 export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partial<Dream> {

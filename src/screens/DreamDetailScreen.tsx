@@ -3,7 +3,6 @@ import { dreamStage, STAGE_LABEL } from '../utils/dreamStatus'
 import './DreamDetailScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
-import { DoorMark } from '../components/DoorMark'
 import { DoorLogo } from '../components/DoorLogo'
 import type { Dream, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { DREAM_SYMBOLS } from '../data/symbols'
@@ -196,7 +195,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                   </>
                 ) : (
                   <>
-                    <DoorMark size={84} lit={false} />
+                    <DoorLogo size={140} />
                     {imageError && <p>{imageError}</p>}
                     {onRequestImage && (
                       <button className="dd-image-btn" onClick={() => void onRequestImage(dream)}>

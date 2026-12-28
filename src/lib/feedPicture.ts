@@ -1,5 +1,6 @@
 import type { Dream, DreamMood } from '../types/dream'
 import { dreamPicture } from './analyze'
+import { ownPicture } from './stockPhoto'
 
 /** A dark gradient per feeling, for a dream with no picture (same as the dream page). */
 export const MOOD_ARTWORK: Record<DreamMood, string> = {
@@ -11,7 +12,7 @@ export const MOOD_ARTWORK: Record<DreamMood, string> = {
 }
 
 /**
- * The picture to put on a dream's feed post: the one made from the dream, else its stock photo.
+ * The picture to put on a dream's feed post: the one made from the dream.
  * Never a data: URL, which would not fit in a Firestore document.
  */
 export function feedPicture(dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'> | undefined): string | undefined {
@@ -21,7 +22,8 @@ export function feedPicture(dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'> | un
 
 /** CSS background for a dream card on the wall: the picture, else the feeling's gradient. */
 export function wallBackground(imageUrl: string | undefined, mood: DreamMood | undefined): string {
-  if (imageUrl) return `center / cover no-repeat url("${imageUrl.replace(/"/g, '%22')}"), ${MOOD_ARTWORK[mood ?? 'strange']}`
+  const own = ownPicture(imageUrl)
+  if (own) return `center / cover no-repeat url("${own.replace(/"/g, '%22')}"), ${MOOD_ARTWORK[mood ?? 'strange']}`
   return MOOD_ARTWORK[mood ?? 'strange']
 }
 

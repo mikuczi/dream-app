@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { DoorLogo } from '../components/DoorLogo'
+import { hasPicture } from '../lib/feedPicture'
 import './StoryViewer.css'
 import { VoiceInput } from '../components/VoiceInput'
 import { SafetyMenu } from '../components/SafetyMenu'
@@ -152,7 +154,9 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
       <div
         className="story-bg"
         style={{ background: dream.visual }}
-      />
+      >
+        {!hasPicture(dream.visual) && <DoorLogo size={200} />}
+      </div>
       {/* Subtle overlay gradient */}
       <div className="story-overlay-top" />
       <div className="story-overlay-bottom" />

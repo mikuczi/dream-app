@@ -31,6 +31,7 @@ export function DoorLogo({ size = 64, animated = true, label, className }: {
 }) {
   const moving = animated && !useReducedMotion()
   const water = useRef<(SVGPathElement | null)[]>([])
+  const svg = useRef<SVGSVGElement>(null)
 
   // Redraw the three slices straight on the paths (no React render per frame).
   // requestAnimationFrame stops by itself while the tab is hidden.
@@ -41,19 +42,28 @@ export function DoorLogo({ size = 64, animated = true, label, className }: {
       return
     }
     const loop = DOOR_LOGO_MOTION.dur * 1000
-    let raf = 0, last = -Infinity
+    let raf = 0, last = -Infinity, seen = false
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw)
       if (now - last < FRAME_MS) return
       last = now
       doorLogoWater((now % loop) / loop).forEach((d, i) => paths[i]?.setAttribute('d', d))
     }
-    raf = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(raf)
+    // A journal can hold a door for every dream, so only the ones on screen move
+    const watch = new IntersectionObserver(entries => {
+      const now = entries[entries.length - 1].isIntersecting
+      if (now === seen) return
+      seen = now
+      cancelAnimationFrame(raf)
+      if (seen) raf = requestAnimationFrame(draw)
+    })
+    if (svg.current) watch.observe(svg.current)
+    return () => { watch.disconnect(); cancelAnimationFrame(raf) }
   }, [moving])
 
   return (
     <svg
+      ref={svg}
       className={`door-logo${className ? ` ${className}` : ''}`}
       width={(size * V.w) / V.h}
       height={size}
