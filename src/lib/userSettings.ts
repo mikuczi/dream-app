@@ -17,6 +17,8 @@ export interface UserSettings {
   /** How often they remember dreams, 0 (almost never) to 4 (every night) */
   recall?: number
   goals?: string[]
+  /** How dream pictures look (data/pictureStyles). Missing = the standard look. */
+  imageStyle?: string
   /** May recordings go to our server for a more accurate transcript? Asked once, after the first recording. */
   cloudVoice?: 'on' | 'off'
   /** When they asked to hear about the dream course (ISO). Missing = don't write to them. */
@@ -102,6 +104,6 @@ export async function resolveUsername(name: string): Promise<string | null> {
 
 /** Public link to a profile, for sharing */
 export function profileLink(username: string): string {
-  const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app'
+  const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com'
   return `${base.replace(/\/$/, '')}/u/${username}`
 }

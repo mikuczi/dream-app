@@ -5,6 +5,7 @@ import type { Dream, User } from '../types/dream'
 import { getZodiacElement, ZODIAC_DREAM_DESCRIPTIONS } from '../utils/astro'
 import { BADGES, getEarnedBadgeIds, type BadgeFlags } from '../data/badges'
 import { Journal } from './JournalScreen'
+import { whatsappReady } from '../lib/whatsappLink'
 import { DoorMark } from '../components/DoorMark'
 
 interface MeScreenProps {
@@ -13,9 +14,14 @@ interface MeScreenProps {
   hasAccount: boolean
   dreams: Dream[]
   readingIds?: Set<string>
+  /** Dreams whose picture is being made, and those where it didn't come through */
+  imagingIds?: Set<string>
+  imageErrors?: Record<string, string>
   followingCount: number
   followerCount: number
   onPeople: (tab: 'following' | 'followers') => void
+  /** Opens Dreams wrapped */
+  onWrapped: () => void
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
@@ -70,7 +76,7 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount, followerCount, onPeople, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
   const [tab, setTab] = useState<'journal' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
 
@@ -119,6 +125,14 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
           <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? 'Follower' : 'Followers'}</button>
         </div>
 
+        {dreams.length > 0 && (
+          <button className="me-wrapped" onClick={onWrapped}>
+            <DoorMark size={34} />
+            <span><b>Your {new Date().getFullYear()} in dreams</b><small>Dreams wrapped, from your own journal</small></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+          </button>
+        )}
+
         <div className="me-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'journal'} onClick={() => setTab('journal')}>Journal</button>
           <button role="tab" aria-selected={tab === 'profile'} onClick={() => setTab('profile')}>Profile</button>
@@ -126,7 +140,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
 
         {tab === 'journal' && (
           <section ref={journal}>
-            <Journal dreams={dreams} readingIds={readingIds} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} />
+            <Journal dreams={dreams} readingIds={readingIds} imagingIds={imagingIds} imageErrors={imageErrors} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} />
           </section>
         )}
 
@@ -170,8 +184,9 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
             </section>
 
             <section className="me-rows">
-              <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />
-              <Row label="Invite a friend" onClick={onInvite} />
+              {whatsappReady && <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />}
+              <Row label="Dreams wrapped" detail="Your year in dreams, to look back on and share" onClick={onWrapped} />
+              <Row label="Invite a friend" detail="10 more readings and pictures for you both" onClick={onInvite} />
               <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />
               {dreams.length > 0 && <Row label="Export my dreams" onClick={() => exportDreams(dreams, user.name)} />}
               <Row label="Settings" onClick={onSettings} />

@@ -3,6 +3,8 @@ import { dreamStage, STAGE_LABEL } from '../utils/dreamStatus'
 import './DreamDetailScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
+import { DoorMark } from '../components/DoorMark'
+import { DoorLogo } from '../components/DoorLogo'
 import type { Dream, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { DREAM_SYMBOLS } from '../data/symbols'
 import { ShareDreamSheet } from './ShareDreamSheet'
@@ -38,8 +40,8 @@ interface DreamDetailScreenProps {
 /** The written readings come from our server. Until it is online only the eight questions are shown. */
 const CAN_READ = Boolean(import.meta.env.VITE_BACKEND_URL)
 
-export type DreamTab = 'dream' | 'interpretations' | 'tags' | 'map'
-const TAB_LABELS: Record<DreamTab, string> = { dream: 'Dream', interpretations: 'Meanings', tags: 'Symbols', map: 'Map' }
+export type DreamTab = 'dream' | 'interpretations' | 'tags'
+const TAB_LABELS: Record<DreamTab, string> = { dream: 'Dream', interpretations: 'Meanings', tags: 'Symbols' }
 
 
 const FRAMEWORKS: DreamInterpretation['framework'][] = [
@@ -63,10 +65,8 @@ const MOOD_ARTWORK: Record<DreamMood, string> = {
   strange:   'radial-gradient(ellipse at 30% 60%, #0a0a1a 0%, #060610 50%, #020204 100%)',
 }
 
-function formatDateShort(isoString: string): string {
-  const date = new Date(isoString)
-  return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`
-}
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
@@ -130,18 +130,13 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
       {/* ── Header ──────────────────────────────────────── */}
       <div className="dd-header">
-        <button className="dd-back" onClick={onBack} aria-label="Back">
+        <button className="glass glass-circle" onClick={onBack} aria-label="Back">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
 
-        <div className="dd-header-center">
-          <div className="dd-header-avatar"><MoodMark mood={dream.mood} size={18} /></div>
-          <span className="dd-header-label">Dream</span>
-        </div>
-
-        <button className="dd-options" onClick={() => setShowMenu(v => !v)}>
+        <button className="glass glass-circle" aria-label="More" onClick={() => setShowMenu(v => !v)}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
             <circle cx="4"  cy="10" r="1.5"/>
             <circle cx="10" cy="10" r="1.5"/>
@@ -184,44 +179,52 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         </>
       )}
 
-      {/* ── Artwork ─────────────────────────────────────── */}
-      <div
-        className={`dd-artwork ${dream.imageUrl ? 'has-image' : ''}`}
-        style={{ background: dream.imageUrl ? `center / cover no-repeat url("${dream.imageUrl}"), ${artwork}` : artwork }}
-      >
-        <div className="dd-artwork-overlay" />
-      </div>
-
-      {/* ── Scrollable body ─────────────────────────────── */}
       <div className="dd-scroll">
-      <div className="dd-scroll-card">
 
-        {/* Title + date */}
-        <div className="dd-title-section">
-          <h1 className="dd-title">{dream.title}</h1>
-          <p className="dd-date">
-            {formatDateShort(dream.createdAt)}
-            {currentVisibility !== 'public' && <span className="dd-who"><VisibilityMark who={currentVisibility === 'circle' ? 'circle' : 'private'} size={14} /> {currentVisibility === 'circle' ? 'Circle' : 'Only me'}</span>}
-          </p>
-          {!dream.imageUrl && onRequestImage && (
-            <div className="dd-image-status" role="status">
-              {imaging
-                ? <span className="dd-image-making">Painting your dream…</span>
-                : (
+        {/* ── Picture, or the door it will come through ───── */}
+        <div className={`dd-hero ${dream.imageUrl ? 'has-image' : imaging ? 'is-making' : ''}`} style={dream.imageUrl ? undefined : { background: artwork }}>
+          {dream.imageUrl
+            ? <img key={dream.imageUrl} className="dd-hero-img" src={dream.imageUrl} alt="" />
+            : (
+              <div className="dd-hero-status" role="status">
+                {imaging ? (
                   <>
-                    {imageError && <span className="dd-image-error">{imageError}</span>}
-                    <button className="dd-image-btn" onClick={() => void onRequestImage(dream)}>
-                      {imageError ? 'Try again' : 'Picture this dream'}
-                    </button>
+                    <DoorLogo size={140} />
+                    <p>Making your picture</p>
+                  </>
+                ) : (
+                  <>
+                    <DoorMark size={84} lit={false} />
+                    {imageError && <p>{imageError}</p>}
+                    {onRequestImage && (
+                      <button className="dd-image-btn" onClick={() => void onRequestImage(dream)}>
+                        {imageError ? 'Try again' : 'Picture this dream'}
+                      </button>
+                    )}
                   </>
                 )}
-            </div>
-          )}
+              </div>
+            )}
+        </div>
+
+        {/* ── Title ───────────────────────────────────── */}
+        <div className="dd-title-section">
+          <h1 className="dd-title">{dream.title}</h1>
+          <div className="dd-facts">
+            <button className="dd-fact" onClick={() => setShowMenu(true)} aria-label={`Who can see it: ${VIS_LABELS[currentVisibility]}`}>
+              <VisibilityMark who={currentVisibility} size={16} /> {VIS_LABELS[currentVisibility]}
+            </button>
+            <button className="dd-fact" onClick={onAddMore}>
+              {dream.mood ? <><MoodMark mood={dream.mood} size={16} /> <span className="dd-fact-mood">{dream.mood}</span></> : 'Add a feeling'}
+            </button>
+            {dream.lucid && <span className="dd-fact">Lucid</span>}
+            {dream.recurring && <span className="dd-fact">Recurring</span>}
+          </div>
         </div>
 
         {/* ── Tab bar ─────────────────────────────────── */}
         <div className="dd-tabs">
-          {(['dream', 'interpretations', 'tags', 'map'] as DreamTab[]).map(t => (
+          {(['dream', 'interpretations', 'tags'] as DreamTab[]).map(t => (
             <button
               key={t}
               className={`dd-tab ${tab === t ? 'active' : ''}`}
@@ -247,34 +250,15 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
             {/* Notes */}
             <div className="dd-notes-section">
-              <p className="dd-notes-label">Notes</p>
+              <h2 className="dd-section-title">Notes</h2>
               <VoiceInput kind="note" label="Notes" value={notes} onChange={saveNotes} placeholder="Say a note to yourself">
                 {notes && <button className="voice-input-side is-quiet" onClick={() => saveNotes('')}>Clear</button>}
               </VoiceInput>
             </div>
 
-            {/* Meta strip */}
-            <div className="dd-meta-strip">
-              <button className="dd-meta-item" onClick={onAddMore}>
-                <span className="dd-meta-val"><MoodMark mood={dream.mood} size={20} /></span>
-                <span className="dd-meta-key">{dream.mood ?? 'add a feeling'}</span>
-              </button>
-              <div className="dd-meta-item">
-                <span className="dd-meta-val">{dream.lucid ? 'Lucid' : 'Non-lucid'}</span>
-                <span className="dd-meta-key">state</span>
-              </div>
-              <div className="dd-meta-item">
-                <span className="dd-meta-val">{dream.clarity ? `${dream.clarity}/5` : '–'}</span>
-                <span className="dd-meta-key">clarity</span>
-              </div>
-            </div>
-
             {/* Reflections */}
             <div className="dd-section">
-              <p className="dd-section-title">Reflections</p>
-              {localComments.length === 0 && (
-                <p className="dd-empty-note">Nothing here yet.</p>
-              )}
+              <h2 className="dd-section-title">Reflections</h2>
               {localComments.map(c => (
                 <div key={c.id} className="dd-comment">
                   <p className="dd-comment-text">{c.text}</p>
@@ -287,6 +271,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
             {/* Delete */}
             <div className="dd-delete-section">
+              <p className="dd-date">{longDate(dream.createdAt)}{dream.clarity ? `. Clarity ${dream.clarity} of 5.` : "."}</p>
               {confirmDelete ? (
                 <div className="dd-delete-confirm">
                   <p className="dd-delete-text">Delete this dream? This cannot be undone.</p>
@@ -389,26 +374,6 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           </div>
         )}
 
-        {/* ── MAP tab ─────────────────────────────────── */}
-        {tab === 'map' && (
-          <div className="dd-tab-content">
-            <div className="dd-map-placeholder">
-              <svg width="48" height="48" viewBox="0 0 48 48" fill="none" opacity="0.3">
-                <circle cx="24" cy="20" r="8" stroke="currentColor" strokeWidth="1.5"/>
-                <path d="M24 44C24 44 8 30 8 20a16 16 0 0132 0c0 10-16 24-16 24z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-              </svg>
-              <p className="dd-map-label">Show it to everyone</p>
-              <button
-                className="dd-map-btn"
-                onClick={() => onSetVisibility(dream.id, currentVisibility === 'public' ? 'private' : 'public')}
-              >
-                {currentVisibility === 'public' ? 'Shared' : 'Share with everyone'}
-              </button>
-            </div>
-          </div>
-        )}
-
-      </div>{/* dd-scroll-card */}
       </div>{/* dd-scroll */}
 
       {storyShared && (

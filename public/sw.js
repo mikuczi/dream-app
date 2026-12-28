@@ -60,7 +60,9 @@ self.addEventListener('fetch', e => {
   // Firebase sign-in pages are proxied from firebaseapp.com: never cache or rewrite them
   if (url.pathname.startsWith('/__/')) return
   // The website (sales page, Learn, Academy, free reading, course) is not part of the app
-  if (url.pathname === '/' || /^\/(site|learn|academy|reading|course)(\/|$)|^\/(sitemap\.xml|robots\.txt)$/.test(url.pathname)) return
+  // On app.speakwithdreams.com the app itself is at /
+  if (url.pathname === '/' && self.location.hostname !== 'app.speakwithdreams.com') return
+  if (/^\/(site|learn|blog|dreams|academy|reading|course|privacy|terms|support)(\/|$)|^\/(sitemap\.xml|robots\.txt)$/.test(url.pathname)) return
 
   // Images / photos → cache-first, background update
   if (/\.(png|jpe?g|svg|ico|webp)(\?.*)?$/.test(url.pathname) || url.pathname.startsWith('/photos/')) {

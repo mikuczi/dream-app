@@ -1,9 +1,11 @@
 // The careful version of a dream's words: the recording goes to our server, which has OpenAI's
 // transcription model write it down and keeps nothing. Only with the person's yes (Settings → Voice).
+import { Capacitor } from '@capacitor/core'
 import { idToken } from './analyze'
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL as string | undefined
-export const canTranscribe = Boolean(BACKEND)
+/** Web only. In the iPhone app the phone writes the words down itself and the recording is never sent. */
+export const canTranscribe = Boolean(BACKEND) && !Capacitor.isNativePlatform()
 
 /** The words, or null if it couldn't be done (the live words are used instead). */
 export async function transcribe(audio: Blob, languages: string[]): Promise<string | null> {

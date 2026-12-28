@@ -9,11 +9,13 @@ interface StoryViewerProps {
   startIndex: number
   onClose: () => void
   onViewed: (dreamId: string) => void
+  /** Opens the profile of the person whose story is playing */
+  onOpenProfile?: (uid: string) => void
 }
 
 const STORY_DURATION = 6000 // ms per story
 
-export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: StoryViewerProps) {
+export function StoryViewer({ stories, users, startIndex, onClose, onViewed, onOpenProfile }: StoryViewerProps) {
   const [current, setCurrent] = useState(startIndex)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -157,7 +159,8 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
 
       {/* Header */}
       <div className="story-header">
-        <div className="story-user-row">
+        {/* Its own touches: otherwise a tap here also skips to another story */}
+        <button className="story-user-row" disabled={!onOpenProfile} onClick={() => onOpenProfile?.(user.id)} onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
           <div className="story-avatar-sm">
           {user.avatar
             ? <img src={user.avatar} alt={user.name} className="story-avatar-img" />
@@ -169,15 +172,9 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
               <span className="story-username">{user.name}</span>
               <span className="story-time">· {dream.timeAgo}</span>
             </div>
-            <span className="story-subtitle">Dream story preview</span>
           </div>
-        </div>
+        </button>
         <div className="story-header-actions">
-          <button className="story-icon-btn" aria-label="Mute">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <path d="M8 5L4 8H2v2h2l4 3V5zM15 6l-3 6M12 6l3 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-            </svg>
-          </button>
           <button className="story-icon-btn" onClick={onClose} aria-label="Close">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>

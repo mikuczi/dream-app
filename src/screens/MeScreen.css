@@ -14,10 +14,9 @@
 .me-counts b { font-weight: 600; color: var(--text-primary); }
 
 /* Stays at the top while the journal scrolls under it */
-.me-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 24px; padding: calc(var(--top) - 34px) 20px 0; margin-top: -8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.me-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 24px; padding: calc(var(--top) - 34px) 20px 0; margin-top: -8px; background: var(--bg); }
 .me-tabs button { position: relative; height: 48px; font-size: 17px; font-weight: 500; color: var(--text-tertiary); }
 .me-tabs button[aria-selected=true] { color: var(--text-primary); }
-.me-tabs button[aria-selected=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--lamp); }
 
 .me-profile section { padding: 28px 20px 0; }
 .me-profile h2 { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
@@ -38,3 +37,11 @@
 .me-row:active { opacity: 0.6; }
 .me-row small { display: block; margin-top: 2px; font-size: 14px; color: var(--text-secondary); }
 .me-row svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--text-tertiary); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Dreams wrapped, between the counts and the tabs */
+.me-wrapped { display: flex; align-items: center; gap: 14px; width: calc(100% - 40px); margin: 14px 20px 22px; padding: 14px 14px 14px 12px; border-radius: var(--radius-lg); background: var(--bg-elevated); color: var(--lamp); text-align: left; }
+.me-wrapped span { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.me-wrapped b { font-size: 17px; font-weight: 500; color: var(--text-primary); }
+.me-wrapped small { font-size: 14px; color: var(--text-secondary); }
+.me-wrapped svg { width: 20px; height: 20px; fill: none; stroke: var(--text-tertiary); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.me-wrapped:active { transform: scale(0.98); }

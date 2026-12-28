@@ -156,6 +156,8 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
           )}
           {error && <p className="wa-error" role="alert">{error}</p>}
 
+          <button className="btn-quiet wa-done" onClick={onBack}>{connected ? 'Go to my journal' : 'Not now'}</button>
+
           <p className="wa-disclaimer">
             Voice notes are transcribed and read by AI. They start private in your journal.
           </p>

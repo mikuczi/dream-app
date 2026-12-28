@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import './NightDoors.css'
 import type { Dream } from '../types/dream'
+import { dreamPicture } from '../lib/analyze'
 
 const nightKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
 /** A month as a row of doors, one for each night. Nights with a dream are lit; tap or slide to open one. */
-export function NightDoors({ dreams, selected, onSelect }: {
+export function NightDoors({ dreams, waitingIds, selected, onSelect }: {
   dreams: Dream[]
+  /** Dreams without their own picture yet: their night is a plain lit door, not a stock photo */
+  waitingIds?: Set<string>
   selected: Date | null
   onSelect: (night: Date | null) => void
 }) {
@@ -60,10 +63,10 @@ export function NightDoors({ dreams, selected, onSelect }: {
         {nights.map((n, i) => {
           if (!n.dreams.length) return <i key={i} className={n.future ? 'is-ahead' : ''} />
           const open = selected && nightKey(selected) === nightKey(n.date)
-          const pic = n.dreams.find(d => d.thumbnailUrl)?.thumbnailUrl
+          const pic = n.dreams.filter(d => !waitingIds?.has(d.id)).map(dreamPicture).find(Boolean)
           return (
             <button key={i} data-lit={i} className={open ? 'is-open' : ''} aria-pressed={Boolean(open)}
-              style={pic ? { backgroundImage: `url(${pic})` } : undefined}
+              style={pic ? { backgroundImage: `url("${pic}")` } : undefined}
               onClick={e => { if (e.detail === 0) onSelect(open ? null : n.date) }}
               aria-label={`${n.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}: ${n.dreams.map(d => d.title).join(', ')}`} />
           )

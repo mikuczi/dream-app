@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { haptic } from '../lib/haptics'
 
 export type ActiveView =
@@ -54,27 +53,14 @@ interface BottomBarProps {
   homeBadge?: boolean
 }
 
-/** Floating liquid-glass tab bar with a separate round record button (iOS 26 style). */
+/** Flat tab bar with the round record button at the end. */
 export function BottomBar({ active, onSelect, onRecord, homeBadge }: BottomBarProps) {
   const current = tabOf(active)
-  const index = TABS.findIndex(t => t.id === current)
-  const [moving, setMoving] = useState(false)
-  const last = useRef(index)
-
-  useEffect(() => {
-    if (last.current === index) return
-    last.current = index
-    setMoving(true)
-    const t = setTimeout(() => setMoving(false), 520)
-    return () => clearTimeout(t)
-  }, [index])
-
   return (
     <>
       <div className="fnav-scrim" aria-hidden="true" />
       <nav className="fnav" aria-label="Main">
-        <div className="fnav-pill glass" role="tablist">
-          <span className={`fnav-lens ${moving ? 'is-moving' : ''}`} style={{ '--i': index } as React.CSSProperties} aria-hidden="true" />
+        <div className="fnav-tabs" role="tablist">
           {TABS.map(t => (
             <button
               key={t.id}

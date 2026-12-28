@@ -1,0 +1,7 @@
+.style-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+.style-picker button { display: flex; flex-direction: column; gap: 8px; text-align: left; color: var(--text-secondary); transition: color 0.25s ease; }
+.style-picker img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: var(--bg-card); opacity: 0.6; outline: 2px solid transparent; outline-offset: 3px; transition: opacity 0.25s ease, outline-color 0.25s ease; }
+.style-picker span { display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-size: 16px; font-weight: 500; }
+.style-picker .is-on { color: var(--text-primary); }
+.style-picker .is-on img { opacity: 1; outline-color: var(--lamp); }
+.style-picker .is-on svg { color: var(--lamp); }

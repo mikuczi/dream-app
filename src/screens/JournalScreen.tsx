@@ -5,6 +5,8 @@ import { dreamStage, STAGE_LABEL, type DreamStage } from '../utils/dreamStatus'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
 import { NightDoors } from '../components/NightDoors'
 import { DoorMark } from '../components/DoorMark'
+import { DoorLogo } from '../components/DoorLogo'
+import { dreamPicture } from '../lib/analyze'
 
 const VIEW_MODE_KEY = 'dj_journal_view'
 
@@ -12,6 +14,10 @@ interface JournalProps {
   dreams: Dream[]
   /** Dreams whose reading is in progress on this phone */
   readingIds?: Set<string>
+  /** Dreams whose picture is being made right now */
+  imagingIds?: Set<string>
+  /** Dreams whose picture didn't come through, with the reason */
+  imageErrors?: Record<string, string>
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
@@ -31,23 +37,30 @@ function when(iso: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
 }
 
-function Picture({ dream, stage }: { dream: Dream; stage: DreamStage | null }) {
-  if (stage && stage !== 'reading') return <span className={`jn-pic is-pending ${stage === 'failed' ? 'is-failed' : ''}`} aria-hidden="true" />
-  if (dream.thumbnailUrl) return <span className="jn-pic" style={{ backgroundImage: `url(${dream.thumbnailUrl})` }} aria-hidden="true" />
+/** How the dream's own picture is doing. Null = nothing to say: it is there, or nobody asked for one. */
+type PictureState = 'making' | 'missing' | null
+
+function Picture({ dream, stage, picture }: { dream: Dream; stage: DreamStage | null; picture: PictureState }) {
+  // The stock photo would look like a finished picture, so it stays away while the real one is made or missing
+  const coming = stage && stage !== 'reading' ? stage !== 'failed' : picture === 'making'
+  if (picture || (stage && stage !== 'reading')) return <span className={`jn-pic is-door ${coming ? 'is-making' : ''}`} aria-hidden="true">{coming ? <DoorLogo size={52} /> : <DoorMark size={44} lit={false} />}</span>
+  const pic = dreamPicture(dream)
+  if (pic) return <span className="jn-pic" style={{ backgroundImage: `url("${pic}")` }} aria-hidden="true" />
   return <span className="jn-pic is-blank" aria-hidden="true"><MoodMark mood={dream.mood} size={24} /></span>
 }
 
-function DreamRow({ dream, stage, grid, onOpen }: { dream: Dream; stage: DreamStage | null; grid: boolean; onOpen: () => void }) {
+function DreamRow({ dream, stage, picture, grid, onOpen }: { dream: Dream; stage: DreamStage | null; picture: PictureState; grid: boolean; onOpen: () => void }) {
   return (
     <button className="jn-dream" onClick={onOpen}>
-      <Picture dream={dream} stage={stage} />
+      <Picture dream={dream} stage={stage} picture={picture} />
       <span className="jn-text">
         <span className="jn-title">{dream.title}</span>
         {!grid && dream.transcript && <span className="jn-excerpt">{dream.transcript}</span>}
         <span className="jn-meta">
           {stage
             ? <span className={stage === 'failed' ? 'is-failed' : 'is-working'} role="status">{STAGE_LABEL[stage]}</span>
-            : <>{when(dream.createdAt)}{!grid && dream.source === 'whatsapp' && ', WhatsApp'}</>}
+            : picture === 'making' ? <span className="is-working" role="status">Making the picture</span>
+            : <>{when(dream.createdAt)}{picture === 'missing' && ', no picture yet'}{!grid && dream.source === 'whatsapp' && ', WhatsApp'}</>}
           {dream.visibility !== 'private' && <VisibilityMark who={dream.visibility} size={15} />}
         </span>
       </span>
@@ -56,13 +69,16 @@ function DreamRow({ dream, stage, grid, onOpen }: { dream: Dream; stage: DreamSt
 }
 
 /** The journal, inside the You tab */
-export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch }: JournalProps) {
+export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDream, onRecord, onSearch }: JournalProps) {
   const [filter, setFilter] = useState<Filter>('all')
   const [night,  setNight]  = useState<Date | null>(null)
   const [grid,   setGrid]   = useState(() => localStorage.getItem(VIEW_MODE_KEY) === 'grid')
 
   const sorted = useMemo(() => [...dreams].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [dreams])
   // A filter only shows up once there is something behind it
+  const waiting = new Set([...(imagingIds ?? []), ...Object.keys(imageErrors ?? {})])
+  const pictureState = (d: Dream): PictureState =>
+    d.imageUrl ? null : imagingIds?.has(d.id) ? 'making' : imageErrors?.[d.id] ? 'missing' : null
   const filters = (Object.keys(FILTERS) as Filter[]).filter(f => f === 'all' || dreams.some(d => d[f]))
   const shown = sorted.filter(d =>
     (filter === 'all' || d[filter]) && (!night || midnight(new Date(d.createdAt)) === night.getTime()))
@@ -70,7 +86,7 @@ export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch }:
   if (dreams.length === 0) {
     return (
       <div className="jn-empty">
-        <DoorMark size={72} />
+        <DoorLogo size={72} />
         <h2>No dreams yet.</h2>
         <p>When you wake up, tap the microphone and say what you remember. It will be here.</p>
         <button className="btn-primary" onClick={onRecord}>Record a dream</button>
@@ -80,7 +96,7 @@ export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch }:
 
   return (
     <div className="jn">
-      <NightDoors dreams={dreams} selected={night} onSelect={setNight} />
+      <NightDoors dreams={dreams} waitingIds={waiting} selected={night} onSelect={setNight} />
 
       <div className="jn-bar">
         {night
@@ -105,7 +121,7 @@ export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch }:
       {shown.length === 0
         ? <p className="jn-none">No dreams here.</p>
         : <div className={grid ? 'jn-grid' : 'jn-list'}>
-            {shown.map(d => <DreamRow key={d.id} dream={d} grid={grid} stage={dreamStage(d, readingIds)} onOpen={() => onOpenDream(d)} />)}
+            {shown.map(d => <DreamRow key={d.id} dream={d} grid={grid} stage={dreamStage(d, readingIds)} picture={pictureState(d)} onOpen={() => onOpenDream(d)} />)}
           </div>}
     </div>
   )
