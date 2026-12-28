@@ -83,10 +83,10 @@ export async function stillTwin(uid: string): Promise<Twin | null> {
   return next
 }
 
-/** Finds somebody new. Whoever was shown before is not shown again until everybody has been. */
-export async function findTwin(uid: string, mine: string[]): Promise<Twin | null> {
+/** Finds somebody new, never someone you blocked. Whoever was shown before is not shown again until everybody has been. */
+export async function findTwin(uid: string, mine: string[], blocked: ReadonlySet<string>): Promise<Twin | null> {
   const { twin, passed } = keptTwin(uid)
-  const all = await people()
+  const all = (await people()).filter(p => !blocked.has(p.uid))
   const seen = twin ? [...passed, twin.uid] : passed
   const next = pickTwin(mine, all, new Set([uid, ...seen]))
   if (next) { keep(uid, { twin: next, passed: seen }); return next }

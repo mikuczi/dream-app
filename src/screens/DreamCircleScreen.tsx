@@ -102,7 +102,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
     }
 
     if (currentUid) {
-      const inviteId = `inv_${currentUid}_${Date.now()}`
+      const inviteId = `inv_${currentUid}` // one per circle; the database rules look it up by this name
       const invite: CircleInvitation = {
         id: inviteId,
         fromUid: currentUid,
@@ -116,7 +116,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
       sendCircleInvitation(fsUser.uid, invite).catch(err => console.error('[invite] send error:', err))
       // Also create a bell notification so they see it immediately
       const notif: AppNotification = {
-        id: `circle_invite_${inviteId}`,
+        id: `circle_invite_${inviteId}_${Date.now()}`,
         type: 'circle_invite',
         fromUserId: currentUid,
         fromUserName: currentName ?? 'Someone',

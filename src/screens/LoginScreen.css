@@ -189,3 +189,6 @@
 .login-install-btn:hover   { background: rgba(241, 227, 204, 0.22); }
 .login-install-btn:active  { opacity: 0.8; }
 .login-install-btn:disabled { opacity: 0.4; cursor: default; }
+
+.login-legal { margin: 14px auto 0; max-width: 300px; text-align: center; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.login-legal a { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }

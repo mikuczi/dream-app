@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:ios": "tsc && vite build --mode ios && cap sync ios",
     "build:web": "VITE_BACKEND_URL= npm run build && node scripts/web.mjs",
     "preview": "vite preview",
     "postinstall": "patch-package"

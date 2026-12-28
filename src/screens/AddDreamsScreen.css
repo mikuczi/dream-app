@@ -1,0 +1,16 @@
+.add-dreams { height: 100%; overflow-y: auto; background: var(--bg); padding: calc(var(--top) + 56px) 20px 0; }
+.add-dreams-back { position: absolute; top: var(--top); left: 16px; z-index: 3; }
+.add-dreams h1 { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.035em; }
+.add-dreams-sub { margin-top: 14px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+.add-dreams-note { margin-top: 14px; font-size: 15px; color: var(--lamp); }
+.add-dreams ol { list-style: none; display: grid; gap: 14px; margin: 26px 0 14px; padding: 0; }
+.add-dreams li { padding: 8px 16px 14px; border-radius: var(--radius-lg); background: var(--bg-elevated); box-shadow: inset 0 0 0 1px var(--border); }
+.add-dreams li:focus-within { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.add-dreams-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px; color: var(--text-secondary); }
+.add-dreams-top label { display: flex; align-items: center; gap: 8px; }
+.add-dreams-top input { min-height: 44px; border: 0; background: none; color: var(--text-primary); font: inherit; color-scheme: dark; }
+.add-dreams-top button { min-height: 44px; padding: 0 2px; color: var(--text-secondary); font-size: 15px; }
+.add-dreams textarea { display: block; width: 100%; min-height: 84px; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: none; color: var(--text-primary); font: inherit; font-size: 17px; line-height: 1.5; }
+.add-dreams textarea::placeholder { color: var(--text-secondary); }
+.add-dreams-foot { position: sticky; bottom: 0; margin: 0 -20px; padding: 28px 20px calc(env(safe-area-inset-bottom, 0px) + 18px); background: linear-gradient(transparent, var(--bg) 26px); }
+.add-dreams-scrim { position: fixed; }

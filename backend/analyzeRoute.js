@@ -9,7 +9,7 @@
 import { InterpretError } from './interpret.js'
 
 const MAX_CHARS = 20000
-const FREE_READINGS = 3 // the app says the same number, in src/lib/plan.ts
+export const FREE_READINGS = 3 // the app says the same number, in src/lib/plan.ts
 const PAID_PER_DAY = Number(process.env.PAID_ANALYSES_PER_DAY ?? 5)
 const PAID_TIERS = new Set(['premium', 'ai']) // 'ai' was a second paid plan before there was one plan
 
@@ -19,11 +19,12 @@ export const dailyLimit = tier => (PAID_TIERS.has(tier) ? PAID_PER_DAY : null)
 /**
  * Free: three readings, then one each calendar month. Shared by the app and WhatsApp.
  * @param {{day: string, count: number}[]} used every day (YYYY-MM-DD) this person had a reading
+ * @param {number} extra readings from bringing friends (invites.js)
  */
-export function readingsLeft(tier, used, day) {
+export function readingsLeft(tier, used, day, extra = 0) {
   const count = since => used.reduce((n, u) => (u.day.startsWith(since) ? n + u.count : n), 0)
   if (PAID_TIERS.has(tier)) return Math.max(0, PAID_PER_DAY - count(day))
-  const ofTheFirst = FREE_READINGS - count('')
+  const ofTheFirst = FREE_READINGS + extra - count('')
   return ofTheFirst > 0 ? ofTheFirst : count(day.slice(0, 7)) ? 0 : 1
 }
 
@@ -34,10 +35,11 @@ const STATUS = { busy: 503, config: 503, upstream: 502, refusal: 422, bad_output
  * @param {(token: string) => Promise<{uid: string}>} deps.verifyToken
  * @param {(uid: string) => Promise<string|null>} deps.getTier
  * @param {(uid: string) => Promise<{day: string, count: number}[]>} deps.getUsage
+ * @param {(uid: string) => Promise<number>} [deps.getExtra]
  * @param {(uid: string, day: string) => Promise<void>} deps.addUsage
  * @param {(dream: object) => Promise<object>} deps.interpret
  */
-export function analyzeHandler({ verifyToken, getTier, getUsage, addUsage, interpret }) {
+export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = async () => 0, addUsage, interpret }) {
   return async (req, res) => {
     const header = req.headers?.authorization ?? ''
     const token = header.startsWith('Bearer ') ? header.slice(7) : ''
@@ -61,7 +63,8 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, addUsage, inter
     const day = new Date().toISOString().slice(0, 10)
     const tier = await getTier(uid).catch(() => null)
     const used = await getUsage(uid)
-    if (!readingsLeft(tier, used, day)) {
+    const extra = await getExtra(uid).catch(() => 0)
+    if (!readingsLeft(tier, used, day, extra)) {
       return res.status(429).json({ error: PAID_TIERS.has(tier) ? 'daily_limit' : 'free_limit' })
     }
 
@@ -75,7 +78,7 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, addUsage, inter
       })
       // Count only readings that succeeded.
       await addUsage(uid, day)
-      return res.json({ ...reading, remaining: readingsLeft(tier, [...used, { day, count: 1 }], day) })
+      return res.json({ ...reading, remaining: readingsLeft(tier, [...used, { day, count: 1 }], day, extra) })
     } catch (err) {
       if (err instanceof InterpretError) {
         console.warn(`[analyze] ${uid}: ${err.code} ${err.message}`)

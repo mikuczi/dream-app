@@ -1,6 +1,6 @@
 // Keeping the shared part of the app safe: report a dream, block a person, and stop the worst words
 // before they are shared. Reports are read in the admin dashboard (Wall → Reported).
-import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { arrayRemove, collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { unfollowUser } from './firestore'
 
@@ -27,12 +27,13 @@ export async function report(from: string, about: { authorId: string; postId?: s
   })
 }
 
-/** Blocked people's dreams disappear from yours, and you stop following each other. */
+/** Blocked people's dreams disappear from yours, you stop following each other, and you leave their circle. */
 export async function block(me: string, them: string): Promise<void> {
   if (!db) throw new Error('offline')
   await setDoc(doc(db, 'users', me, 'blocked', them), { createdAt: new Date().toISOString() })
   await unfollowUser(me, them).catch(() => {})
   await deleteDoc(doc(db, 'users', me, 'followers', them)).catch(() => {})
+  await updateDoc(doc(db, 'users', them, 'circles', 'default'), { memberIds: arrayRemove(me) }).catch(() => {})
 }
 
 export async function unblock(me: string, them: string): Promise<void> {

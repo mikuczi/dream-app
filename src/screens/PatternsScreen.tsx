@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { useMemo, useState, type CSSProperties, type PointerEvent } from 'react'
 import './PatternsScreen.css'
 import type { Dream } from '../types/dream'
@@ -16,7 +17,8 @@ interface PatternsScreenProps {
   dreams: Dream[]
   /** Dreams from before the free 30 days, which these patterns leave out */
   older: number
-  onPlan: () => void
+  /** Left out while there is nothing to buy */
+  onPlan?: () => void
   /** null: twins aren't offered (someone under 18) */
   twin: { found: Twin | null; on: boolean; pictures: string[] } | null
   onTwin: () => void
@@ -26,14 +28,17 @@ interface PatternsScreenProps {
   onRecord: () => void
 }
 
-const MORE: { view: ActiveView | 'search'; label: string }[] = [
+// Not finished, so not offered. "Ask your dreams" answers with a few fixed sentences: hidden everywhere (Miki,
+// 28 Dec 2026) until it really answers. Nothing is ever saved to Drafts: hidden in the iPhone app (App Review 2.1).
+const UNFINISHED: string[] = Capacitor.isNativePlatform() ? ['ask', 'drafts'] : ['ask']
+const MORE = ([
   { view: 'ask', label: 'Ask your dreams' }, { view: 'search', label: 'Search' },
   { view: 'symbols', label: 'Symbols' }, { view: 'characters', label: 'People' },
   { view: 'places', label: 'Places' }, { view: 'insights', label: 'Dictionary' },
   { view: 'digest', label: 'Digest' }, { view: 'gallery', label: 'Gallery' },
   { view: 'collections', label: 'Collections' }, { view: 'bookmarks', label: 'Bookmarks' },
   { view: 'drafts', label: 'Drafts' }, { view: 'library', label: 'Library' },
-]
+] as { view: ActiveView | 'search'; label: string }[]).filter(l => !UNFINISHED.includes(l.view))
 
 const MOOD_WORD: Record<string, string> = { peaceful: 'Peaceful', joyful: 'Joyful', anxious: 'Uneasy', scary: 'Frightening', strange: 'Strange' }
 const wait = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
@@ -166,12 +171,12 @@ function Came({ r, open, onToggle, onOpenDream }: { r: Returning; open: boolean;
 }
 
 /** Only shown when the free plan leaves something out */
-function Older({ n, onPlan }: { n: number; onPlan: () => void }) {
+function Older({ n, onPlan }: { n: number; onPlan?: () => void }) {
   if (n <= 0) return null
   return (
     <p className="pt-older">
       Free patterns look at your last {FREE_PATTERN_DAYS} days. {n === 1 ? 'One older dream is' : `${n} older dreams are`} still in your journal.
-      <button onClick={onPlan}>See Premium</button>
+      {onPlan && <button onClick={onPlan}>See Premium</button>}
     </p>
   )
 }

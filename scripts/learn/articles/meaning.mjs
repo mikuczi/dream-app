@@ -1,10 +1,108 @@
-import { DOMHOFF } from './sources.mjs'
+import { AASM, DOMHOFF, NINDS, REVONSUO, SHARING } from './sources.mjs'
 
 const SYMBOLS = ['Domhoff, on symbols and dream theories, 2002', 'https://dreams.ucsc.edu/Library/domhoff_2002a.html']
 const TALMUD = ['Berakhot 55b, Sefaria', 'https://www.sefaria.org/Berakhot.55b']
 const AWL = ['The Library of Dreams, on Artemidorus, The Awl', 'https://www.theawl.com/?p=48382']
 
 export default [
+  {
+    slug: 'how-to-analyze-dreams', school: 'freud',
+    title: 'How to analyze your own dream in ten minutes',
+    seo: 'How to analyze your dreams: five steps, ten minutes',
+    desc: 'Tell it, name the feeling, pick the odd thing, ask what it reminds you of, do one small thing. Five steps, an example, and what research supports.',
+    line: 'Five steps, and no dictionary.',
+    at: '55%', alt: 'A small key, a toy horse, a leaf and a red glove in a row on an unmade bed',
+    answer: 'Write the dream down before you explain it. Name the feeling. Pick the oddest thing in it and ask what it reminds you of, not what it means in general. Look for something in your week that feels the same. Then do one small thing about it. You decide if it fits. Nobody else can.',
+    body: [
+      ['Five steps', `<ol><li><strong>Tell it as if it’s happening.</strong> “I’m in a school. The floor is water.” Don’t tidy it up and don’t explain. If it’s already fading, <a href="/learn/remember-your-dreams">start here</a>.</li><li><strong>Name the feeling.</strong> One word, and not the plot. Two people can dream of the same flood, and one of them is having a lovely swim.</li><li><strong>Pick the odd thing.</strong> The one that has no business being there. Leave the rest alone for now.</li><li><strong>Ask what it reminds you of.</strong> Say the first three things that come, including the silly one. This is Freud’s old method, and you don’t need the couch for it.</li><li><strong>Look for it in your week.</strong> What in the last few days felt like that? If something fits, decide on one small thing to do. If nothing fits, write it down and go and have breakfast.</li></ol>`],
+      ['An example', `<p>We made this one up, so nobody has to blush. You’re at a station with a suitcase full of gloves. They’re all for the left hand. The train is coming.</p><p>The feeling is hurry, with a bit of shame. The odd thing is the missing right hands. What do they remind you of? Losing gloves at school. Your aunt, who sewed them on a string. And the three things you’ve half finished this month and haven’t told anyone about.</p><p>There it is, maybe. You’ll know by the small “oh”. The thing to do is finish one of the three. You don’t need to find out what trains stand for.</p>`],
+      ['What the research supports', `<p>The best evidence is for doing this with a therapist, in three steps: explore the dream, understand something, decide what to do. In a review of eight studies with 514 people, that made sessions deeper and helped people understand themselves better.</p><p>In a very small study, 11 people learned more about themselves from talking about a recent dream than from talking about a recent event. But in a group like that, with help, dreamers could trace only about 14% of the dream back to their waking lives. So if most of yours stays a mystery, you’re doing it right.</p>`],
+      ['The trap', `<p>We like the dreams that agree with us. Over six studies, people gave more weight to a dream when it fitted what they already believed. A dream in which your friend is mean means more if you were cross with that friend anyway.</p><p>So be a bit suspicious when a dream says exactly what you were hoping for. And don’t quit, marry or accuse anybody because of one night.</p>`],
+      ['One dream is a poor witness', `<p>Researchers who count dreams say it takes 100 or more reports before you get close to the usual pattern of a group. You don’t need that many to learn something about yourself, but ten beat one. What keeps coming back is worth more than what came once. That’s also the dull part, and the part an app is good at. <a href="/blog/how-to-start-a-dream-journal">A journal</a> does it too.</p>`],
+      ['Or do it with somebody', `<p>Tell it to someone who can listen for five minutes. The one rule is that they start every sentence with “if it were my dream”. In a study of 27 pairs, listeners felt more empathy for the dreamer after they had talked about a dream together. There was no comparison group, but it costs you a cup of coffee to check.</p>`],
+      ['When to stop', `<p>If the dream replays something bad that really happened to you, or you feel worse the longer you look, put it down. That isn’t a puzzle to solve alone at the kitchen table. A doctor or a trauma therapist can help, and <a href="/learn/nightmares">nightmares can be treated</a>.</p>`],
+    ],
+    faq: [
+      ['How do I find out what my dream means?', 'Name the feeling, pick the oddest thing and ask what it reminds you of. Then look for something in your week that feels the same. If it fits, you’ll notice. If it doesn’t, it doesn’t have to.'],
+      ['Can I analyze my own dreams?', 'Yes. You’re the only one who knows what your grandmother’s kitchen smelled like. It’s easy to hear only what you want, though, so a second person or a few weeks of notes helps.'],
+      ['Do I need a dream dictionary?', 'No. There’s no good evidence that a symbol means the same for everyone. What it reminds you of is a better start.'],
+    ],
+    more: [
+      ['Spangler and Sim, a review of working with dreams in therapy, 2023', 'https://pubmed.ncbi.nlm.nih.gov/37104805/'], ['Edwards et al., Dreaming and insight, Frontiers in Psychology, 2013', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3872037/'],
+      ['Edwards et al., comparing a recent dream with a recent event, Frontiers in Psychology, 2015', 'https://www.frontiersin.org/articles/10.3389/fpsyg.2015.00831/full'], ['Morewedge and Norton, When dreaming is believing, 2009', 'https://doi.org/10.1037/a0013264'],
+      ['Domhoff on how many dream reports you need, 1998', 'https://dreams.ucsc.edu/Library/domhoff_1998a.html'], SHARING,
+    ],
+    read: ['schools-of-dream-interpretation', 'dream-dictionaries', 'recurring-dreams'],
+    words: 'analyze analyse analysis interpret interpretation meaning steps method guide decode jak analizować sny interpretacja znaczenie',
+    end: ['Try it on last night’s.', 'Say it out loud and three schools ask you the questions. You do the answering. It’s free.'],
+  },
+  {
+    slug: 'what-dreams-can-tell-you', school: 'counting',
+    title: 'What dreams can tell you, and what they can’t',
+    seo: 'What can dreams tell you? What studies support',
+    desc: 'Your worries, yes. The lottery numbers, no. What studies say dreams show about your life and health, what they can’t show, and why we dream at all.',
+    line: 'Your worries, yes. The lottery numbers, no.',
+    at: '50%', alt: 'A person in pale pyjamas seen from behind in a dark corridor, with a small lamp and a mirror at the far end',
+    answer: 'Dreams can show what’s on your mind: what fills your days, and how worried or calm you are. They don’t predict the future and they don’t come with fixed meanings. Nobody knows for certain why we dream. The main ideas are sorting memories, working through feelings and practising for danger.',
+    body: [
+      ['What they show quite well', `<p>Your days. People who spend more time on something dream about it more often. Work that needs a lot of focus, such as reading, turns up less than it should.</p><p>And your mood. In one study people kept a diary for three weeks. The more anxious ones had more bad feelings in their dreams, and the ones with more peace of mind had more good ones. Nobody needs a dream to find out that they’re worried. But it can show you that you’re more worried than you’ve been saying.</p>`],
+      ['The exam that went wrong', `<p>Researchers in Paris asked students about the night before the entrance exam for medical school. Of the 719 who answered, six in ten had dreamt about it. In almost eight out of ten of those dreams it went badly. Mostly they were late, or the answers were gone.</p><p>The ones who had dreamt about the exam did slightly better in it. That doesn’t prove the dream helped. Maybe they simply cared more. But it’s a good thing to know at 5 in the morning on the day.</p>`],
+      ['What they can’t do', `<ul><li><strong>Tell the future.</strong> In an experiment, people remembered the dreams that matched a later event better than the ones that didn’t. That’s how <a href="/blog/prophetic-dreams">a prophecy gets made</a>.</li><li><strong>Prove anything about somebody else.</strong> If <a href="/blog/partner-cheated-in-my-dream">your partner cheated in your dream</a>, it was your dream.</li><li><strong>Mean the same for everyone.</strong> We’ve found no good evidence for <a href="/blog/dream-dictionaries">dictionaries of symbols</a>.</li></ul>`],
+      ['When a dream is about your health', `<p>One sign is well studied, and it isn’t what you dream but what you do. Most people lie still in dream sleep. If somebody regularly punches, kicks, shouts or falls out of bed while dreaming, a doctor should know. When a sleep study confirms it, it can be an early sign of Parkinson’s or a related illness, years ahead. A bad dream on its own is not that sign.</p><p>You may have seen the headline that weekly nightmares triple the risk of dying early. It comes from a talk at a conference in 2025. When we looked in December 2026 we couldn’t find it published in a reviewed journal.</p>`],
+      ['If the nightmares keep coming', `<p>Nightmares every week are worth telling a doctor about. In large studies they go together with thoughts of suicide, and they can be treated. If you’re having thoughts like that, please don’t wait for an appointment. Tell someone you trust now, or call a crisis line or your local emergency number.</p>`],
+      ['So why do we dream?', `<p>The US National Institutes of Health says the exact purpose isn’t known. These are the ideas with something behind them.</p><dl><div><dt>Sorting memories</dt><dd>People who dreamt about a maze game they had just learned were better at it the next morning.</dd></div><div><dt>Working through feelings</dt><dd>In a small study, the parts of the day that got into dreams were the more emotional ones.</dd></div><div><dt>Practising for danger</dt><dd>Dreams are full of threats. Whether they make us better at escaping is still argued about.</dd></div><div><dt>Shaking things up</dt><dd>A newer idea: odd dreams stop the brain from learning the day too literally. It hasn’t been properly tested yet.</dd></div></dl><p>More than one can be true. <a href="/learn/why-do-we-dream">The longer version</a> has the older answers too.</p>`],
+      ['How to use this', `<p>Don’t ask what will happen. Ask what in your week feels like this dream. That’s the question they’re good at, and <a href="/blog/how-to-analyze-dreams">it takes ten minutes</a>.</p>`],
+    ],
+    faq: [
+      ['Do dreams actually mean anything?', 'They reflect your life more than chance would: your activities, your worries and your mood show up in them. That’s different from carrying a hidden message with one right meaning.'],
+      ['Can dreams warn you about illness?', 'Acting out dreams, again and again, can be an early sign of some brain diseases and is a reason to see a doctor. What you dream about isn’t a reliable warning.'],
+      ['Why do we dream?', 'Nobody knows for certain. The main ideas are that it helps with memory and feelings, that it’s practice for danger, or that it keeps the brain flexible.'],
+    ],
+    more: [
+      ['Schredl and Hofmann, on waking and dream activities, 2003', 'https://pubmed.ncbi.nlm.nih.gov/12763010/'], ['Sikka et al., on peace of mind, anxiety and dreams, 2018', 'https://pubmed.ncbi.nlm.nih.gov/30143673/'],
+      ['Arnulf et al., on dreaming of an exam the night before, 2014', 'https://pubmed.ncbi.nlm.nih.gov/25108280/'], ['Watt et al., on precognitive dream experiences, 2014', 'https://www.pure.ed.ac.uk/ws/portalfiles/portal/15020439/WattIJoDRAuthorVersion.pdf'],
+      ['Postuma et al., on acting out dreams and later illness, Brain, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30789229/'], ['Pigeon et al., on sleep problems and suicidal thoughts, 2012', 'https://pubmed.ncbi.nlm.nih.gov/23059158/'],
+      ['Frequent nightmares and early death, Imperial College London, 2025', 'https://www.imperial.ac.uk/news/265753/frequent-nightmares-triple-risk-early-death/'], NINDS,
+      ['Wamsley and Stickgold, on dreaming of a learning task, 2019', 'https://pubmed.ncbi.nlm.nih.gov/30091247/'], ['Eichenlaub et al., on what gets into dreams, 2018', 'https://pubmed.ncbi.nlm.nih.gov/29868897/'],
+      REVONSUO, ['Hoel, The overfitted brain, Patterns, 2021', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8134940/'], DOMHOFF,
+    ],
+    read: ['dreams-past-present-future', 'how-to-analyze-dreams', 'prophetic-dreams'],
+    words: 'why do we dream purpose meaning reflect health parkinson anxiety stress tell reveal dlaczego śnimy co mówią sny',
+    end: ['What’s in yours this week?', 'Say one dream out loud and three schools ask about it. It’s free.'],
+  },
+  {
+    slug: 'recurring-dreams', school: 'counting',
+    title: 'Recurring dreams: why the same one again?',
+    seo: 'Recurring dreams: why you keep having the same dream',
+    desc: 'The exam, the toilet you can’t find, a hole in the sky for 30 years. Why some dreams come back, what they have in common, and how to change the ending.',
+    line: 'Some people have been on the same stairs for thirty years.',
+    at: '50%', alt: 'A tiny figure on a spiral staircase that winds down and down to one small light',
+    answer: 'Nearly two in three people say they have recurring dreams. They tend to turn up in stressful times, and the usual ones are being chased, falling, being late and an exam you didn’t study for. They don’t predict anything. If yours is a nightmare, you can practise a new ending while you’re awake.',
+    body: [
+      ['The reruns', `<p>Somebody asked on Reddit what people keep dreaming. Here’s what came back.</p><ul><li>There’s an exam today. You remember that you never went to a single class.</li><li>You need a toilet. It’s a mall, or a school, and there isn’t one.</li><li>It’s an emergency. You try to dial 911 and hit the wrong numbers, over and over.</li><li>Your flat has a room you never noticed. Once there was a carousel horse in it. This one has been running for over thirty years.</li><li>Every night, for months, you build a monolith. Asleep, you know exactly what it’s for. In the morning you only remember the lifting. The next night it’s gone and you start again.</li><li>There’s a hole in the sky. You know what it is, and you tell your family not to look at it. Thirty years, same hole.</li></ul>`],
+      ['What they have in common', `<p>Trouble, mostly. In a study of 212 recurring dreams, two thirds had a threat in them. It was usually aimed at the dreamer, and the dreamer seldom got away. But it was hardly ever a danger you’d really meet. Under 15 in 100 were realistic life or death.</p><p>There are good ones too. Some people fly. Some people get the extra room.</p>`],
+      ['The monsters move out', `<p>In a study from 1992, 91 students compared the recurring dreams of their childhood with their recent ones. The old ones often had monsters or witches in them. The new ones had none. By then, presumably, there were exams.</p>`],
+      ['Why the same one?', `<p>Nobody has proved it. What’s known is that they go together with stress and with feeling less well. In one study of 200 students, the ones who felt less free, less capable or less close to others had more unpleasant recurring dreams. When the researchers followed people’s daily dreams, only part of that held up.</p><p>Sometimes it may be simpler. In 210 students, <a href="/learn/common-dreams#teeth">dreams of teeth falling out</a> went with a tense jaw or sore teeth on waking, and not with being unhappy. It’s only one study. But if it’s always the teeth, ask your dentist before you ask Freud.</p>`],
+      ['When it stops', `<p>Adults whose recurring dream had been gone for at least a year felt better than people who had never had one. It doesn’t tell us which came first. Still, if you notice one day that the stairs haven’t been back for a while, that may be good news.</p>`],
+      ['What to do with yours', `<ol><li>Write down the date each time. Next to it, one line about the week you’re having.</li><li>Look for the difference. Reruns are rarely exact. Which part changed, and what changed in your life?</li><li>Ask what in your day has the same feeling. Not the same plot.</li><li>If it’s a bad one, change it by daylight. Pick a new ending, any ending, and go through it in your head for a few minutes a day. For adults with nightmares that won’t stop, it’s what sleep doctors recommend. <a href="/learn/nightmares">Here’s how it goes.</a></li></ol><p>It doesn’t work for everyone, and in studies that compared it with other help the advantage got smaller. It’s still the best-tested thing you can start on your own.</p>`],
+      ['When to get help', `<p>If the dream replays something that really happened to you, comes every week, or makes you afraid of going to bed, talk to a doctor or a trauma therapist. You don’t have to wait until it has been thirty years.</p>`],
+    ],
+    talk: { h: 'What’s your rerun?', p: 'The one that keeps coming back, in three sentences. And since when.', button: 'Send my rerun', hint: 'It’s my wedding and I can’t find the other shoe. Since 2009.' },
+    faq: [
+      ['Is it bad to have the same dream over and over?', 'It’s common. Nearly two in three people say they have recurring dreams. It’s worth attention if it’s a nightmare, comes every week or replays something that happened to you.'],
+      ['What is the most common recurring dream?', 'Being chased, falling, being unprepared for an exam and arriving late are among the usual ones.'],
+      ['How do I stop a recurring nightmare?', 'Think up a new version while you’re awake and go through it in your head for a few minutes a day. It’s called imagery rehearsal. If the nightmares are frequent or come from something that happened, do it with a professional.'],
+    ],
+    more: [
+      ['What science says about recurring dreams, by Picard-Deland and Nielsen, Neuroscience News', 'https://neurosciencenews.com/being-chased-losing-your-teeth-or-falling-down-what-science-says-about-recurring-dreams/'], ['People share their strange recurring dreams from Reddit, Upworthy, 2022', 'https://www.upworthy.com/13-recurring-dreams-bizarre'],
+      ['Zadra et al., on threats in recurrent dreams, 2006', 'https://pubmed.ncbi.nlm.nih.gov/16720254/'], ['A comparison of childhood and recent recurrent dreams, 1992', 'https://doi.org/10.2190/wpdm-99ay-tl2u-jqng'],
+      ['Weinstein et al., on psychological needs and recurring dreams, 2018', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5775982/'], ['Rozen and Soffer-Dudek, Dreams of Teeth Falling Out, 2018', 'https://pubmed.ncbi.nlm.nih.gov/30319507/'],
+      ['Gauchat et al., on recurrent dreams and wellbeing, 2009', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4072653/'], AASM, ['Casement and Swanson, on how well imagery rehearsal works, 2012', 'https://pubmed.ncbi.nlm.nih.gov/22819998/'],
+    ],
+    read: ['how-to-analyze-dreams', 'most-boring-dreams', 'dreaming-about-your-ex'],
+    words: 'recurring recurrent repeating same dream again every night exam toilet bathroom chased late stairs powtarzające się sny ten sam sen',
+    end: ['Tell the one that keeps coming back.', 'Say it out loud and three schools read it. Keep it, and you’ll see when it returns. It’s free.'],
+  },
   {
     slug: 'schools-of-dream-interpretation', school: 'artemidorus',
     title: 'Eight schools of dream reading, compared',

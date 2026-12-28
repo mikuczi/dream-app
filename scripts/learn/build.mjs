@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { LESSONS, ACADEMY, COURSE, SAMPLE } from './content.mjs'
 import { ARTICLES, TOPICS } from './articles/index.mjs'
+import { PRIVACY, TERMS, SUPPORT, UPDATED } from './legal.mjs'
 
 const HOME = 'https://speakwithdreams.vercel.app', DAY = '2026-12-23', OUT = 'dist'
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -22,7 +23,7 @@ const MENU = `<!--menu--><details class="learn"><summary>Learn</summary><nav ari
     <div>${LESSONS.map(l => `<a href="/learn/${l.slug}">${l.nav}</a>`).join('')}</div>
     <div><a href="/academy">The Academy <small>Eight schools of dream reading</small></a><a href="/reading">Free reading <small>Three schools read one dream</small></a><a href="/blog">The blog <small>${ARTICLES.length} questions about dreams</small></a><a href="/course">The course <small>Not open yet</small></a><a href="/learn">Search everything</a></div>
   </nav></details><!--/menu-->`
-const FOOT = `<footer class="site-foot"><a href="/">Speak with Dreams</a><nav aria-label="Pages"><a href="/learn">Learn</a><a href="/blog">Blog</a><a href="/academy">Academy</a><a href="/reading">Free reading</a><a href="/course">Course</a><a href="/app">Open the app</a></nav></footer>`
+const FOOT = `<footer class="site-foot"><a href="/">Speak with Dreams</a><nav aria-label="Pages"><a href="/learn">Learn</a><a href="/blog">Blog</a><a href="/academy">Academy</a><a href="/reading">Free reading</a><a href="/course">Course</a><a href="/app">Open the app</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Help</a></nav></footer>`
 const LOGO = `<a class="logo" href="/" aria-label="Speak with Dreams, home"><svg viewBox="0 0 20 40" fill="currentColor" aria-hidden="true"><path d="M5 0h10v25H5z"/><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7"/></svg><span>Speak with Dreams</span></a>`
 
 const pages = []
@@ -254,13 +255,31 @@ ${part('While you wait', `<dl><div><dt><a href="/learn">The lessons</a></dt><dd>
 })
 
 /* ── What the search box looks through ── */
-const thing = (t, u, d, k, p, at, w) => ({ t, u, d, k, p, at, w: [...new Set(plainText(w).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2))].join(' ') })
+/* m: the words picked by hand for this page. They count as much as the title */
+const thing = (t, u, d, k, p, at, w, m = '') => ({ t, u, d, k, p, at, m, w: [...new Set(plainText(w).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 2))].join(' ') })
 writeFileSync(`${OUT}/site/search.json`, JSON.stringify([
   ...LESSONS.map(l => thing(l.title, `/learn/${l.slug}`, l.line, 'Lesson', pic(l.pic), l.at, `${l.nav} ${l.desc} ${l.body.map(b => b[0]).join(' ')}`)),
   ...LESSONS.find(l => l.slug === 'common-dreams').body.filter(b => b[2]).map(([h, html, id]) => thing(h, `/learn/common-dreams#${id}`, plainText(html).split(/(?<=[.?]) /)[0], 'Common dream', pic({ falling: 'city.jpg', chased: 'tall-grass.jpg', flying: 'above-clouds.jpg', water: 'lamp-room.jpg', house: 'lamp-room.jpg', animal: 'horses.jpg' }[id] ?? 'mist.jpg'), '50%', `${id} ${plainText(html)}`)),
-  ...ARTICLES.map(a => thing(a.title, `/blog/${a.slug}`, a.line, 'Blog', shot(a.slug, true), a.at, `${a.desc} ${a.words ?? ''} ${spoken(a)}`)),
+  ...ARTICLES.map(a => thing(a.title, `/blog/${a.slug}`, a.line, 'Blog', shot(a.slug, true), a.at, `${a.desc} ${spoken(a)}`, a.words)),
   ...SCHOOLS.map(s => thing(ACADEMY[s.id].title, `/academy/${s.id}`, s.question, 'Academy', pic(ACADEMY[s.id].pic), ACADEMY[s.id].at, `${s.name} ${ACADEMY[s.id].desc} ${ACADEMY[s.id].idea}`)),
 ]))
+
+/* ── Privacy, terms, help ── */
+const legal = (path, title, desc, h1, lede, parts, end = `<section class="end"><h2>Questions?</h2><p>Write to us. A person reads every message.</p><a class="get" href="/support">Help and contact</a></section>`) => page({
+  path, title, desc, data: [crumbs([h1, path])],
+  body: `<article class="legal">
+<header class="open-hub"><h1>${h1}</h1><p>${lede}</p></header>
+${parts.map(([h, html, id]) => part(h, html, id)).join('\n')}
+</article>`,
+  end,
+})
+legal('/privacy', 'Privacy policy | Speak with Dreams', 'What Speak with Dreams keeps, who handles it, and how to delete your account and dreams.',
+  'Privacy policy', `Your dreams are yours. Here is what we keep, who helps us run the app, and how to take it all back. Updated ${UPDATED}.`, PRIVACY)
+legal('/terms', 'Terms of use | Speak with Dreams', 'The terms for using Speak with Dreams: the paid plan, cancelling, refunds, AI readings and fair use.',
+  'Terms of use', `The rules for using Speak with Dreams, in plain words. Updated ${UPDATED}.`, TERMS)
+legal('/support', 'Help and contact | Speak with Dreams', 'Get help with Speak with Dreams: contact, deleting your account, cancelling, privacy.',
+  'Help and contact', 'Stuck, or something not right? Here’s how to reach us.', SUPPORT,
+  `<section class="end"><h2>Back to your dreams.</h2><p>Your journal is where you left it.</p><a class="get" href="/app">Open the app</a></section>`)
 
 /* ── The landing page gets the same menu; search engines get a list ── */
 const home = readFileSync(`${OUT}/index.html`, 'utf8')

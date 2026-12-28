@@ -15,6 +15,7 @@ interface JournalProps {
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
+  onAddSeveral: () => void
 }
 
 type Filter = 'all' | 'lucid' | 'recurring'
@@ -56,7 +57,7 @@ function DreamRow({ dream, stage, grid, onOpen }: { dream: Dream; stage: DreamSt
 }
 
 /** The journal, inside the You tab */
-export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch }: JournalProps) {
+export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch, onAddSeveral }: JournalProps) {
   const [filter, setFilter] = useState<Filter>('all')
   const [night,  setNight]  = useState<Date | null>(null)
   const [grid,   setGrid]   = useState(() => localStorage.getItem(VIEW_MODE_KEY) === 'grid')
@@ -74,6 +75,7 @@ export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch }:
         <h2>No dreams yet.</h2>
         <p>When you wake up, tap the microphone and say what you remember. It will be here.</p>
         <button className="btn-primary" onClick={onRecord}>Record a dream</button>
+        <button className="btn-quiet" onClick={onAddSeveral}>Add several from before</button>
       </div>
     )
   }
@@ -92,6 +94,9 @@ export function Journal({ dreams, readingIds, onOpenDream, onRecord, onSearch }:
             ? filters.map(f => <button key={f} className={`jn-chip ${filter === f ? 'is-on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>{FILTERS[f]}</button>)
             : <span className="jn-count">{dreams.length} {dreams.length === 1 ? 'dream' : 'dreams'}</span>}
         <span className="jn-space" />
+        <button className="jn-icon" onClick={onAddSeveral} aria-label="Add several dreams">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
         <button className="jn-icon" onClick={onSearch} aria-label="Search your dreams">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
         </button>
