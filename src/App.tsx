@@ -7,7 +7,7 @@ import {
   saveUserProfile, saveFindableEmail, saveFeedPost, removeFeedPost, checkWhitelisted, syncAudience,
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
   subscribeFollowing, subscribeFollowers, followUser, unfollowUser, createNotification, saveFcmToken,
-  saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername,
+  saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, findableKeys,
 } from './lib/firestore'
 import { getFcmToken } from './lib/firebase'
 import type { AppNotification } from './types/dream'
@@ -387,6 +387,7 @@ export function App() {
           username: signedIn.username,
           zodiacSign: mergedSettings.showSign ? signedIn.zodiacSign : null,
           photoURL: signedIn.photoURL ?? null,
+          findable: findableKeys(signedIn.name, signedIn.username),
         }).catch(err => console.error('[profile] saveUserProfile failed:', err))
         if (fbUser.emailVerified) saveFindableEmail(fbUser.uid, signedIn.email).catch(() => {})
         // Register FCM token for push notifications (non-blocking)
@@ -480,7 +481,7 @@ export function App() {
     setUser(updated)
     if (fbUser) {
       saveUserProfile(fbUser.uid, {
-        ...(patch.username ? { username: patch.username } : {}),
+        ...(patch.username ? { username: patch.username, findable: findableKeys(updated.name, patch.username) } : {}),
         zodiacSign: nextSettings.showSign ? zodiacSign : null,
       }).catch(() => {})
     }
@@ -1004,6 +1005,7 @@ export function App() {
           onViewProfile={uid => setProfileUid(uid)}
           blocked={blocked}
           onBlock={(uid, name) => void handleBlock(uid, name)}
+          onFindPeople={() => setPeopleTab('find')}
         />}
         {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
         {activeView === 'me'          && (
@@ -1155,6 +1157,8 @@ export function App() {
             tab={peopleTab}
             onTab={setPeopleTab}
             hasAccount={Boolean(fbUser)}
+            myUid={fbUser?.uid}
+            blocked={blocked}
             following={[...followingSet]}
             followers={followers.filter(uid => !blocked.has(uid))}
             onFollow={handleFollow}

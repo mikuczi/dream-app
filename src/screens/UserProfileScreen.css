@@ -252,3 +252,15 @@
   background: var(--bg-elevated);
   animation: upSkel 1.4s ease-in-out infinite 0.2s;
 }
+
+/* ── Modern pass (Dec 2026): bigger photo, solid pill follow, rounded dream cards ── */
+.userprofile-header { padding-top: calc(var(--top) - 8px); }
+.userprofile-header-title { font-size: 17px; font-weight: 500; }
+.userprofile-hero { padding: 28px 24px 24px; gap: 4px; }
+.userprofile-avatar { width: 92px; height: 92px; margin-bottom: 10px; }
+.userprofile-name { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
+.userprofile-follow-btn { margin-top: 14px; min-width: 160px; height: 40px; padding: 0 28px; border: 0; border-radius: 20px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out), transform 0.15s var(--ease-out); }
+.userprofile-follow-btn.following { border: 0; background: var(--bg-card); color: var(--text-primary); font-weight: 500; }
+.userprofile-follow-btn:active { opacity: 1; transform: scale(0.97); }
+.userprofile-dreams { max-width: var(--screen-max); margin: 0 auto; }
+.userprofile-dream-card { padding: 16px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); }

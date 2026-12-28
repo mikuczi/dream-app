@@ -15,7 +15,7 @@ interface MeScreenProps {
   readingIds?: Set<string>
   followingCount: number
   followerCount: number
-  onPeople: (tab: 'following' | 'followers') => void
+  onPeople: (tab: 'find' | 'following' | 'followers') => void
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
@@ -120,6 +120,12 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
           <button onClick={() => onPeople('following')}><b>{followingCount}</b>Following</button>
           <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? 'Follower' : 'Followers'}</button>
         </div>
+        {hasAccount && (
+          <button className="me-find" onClick={() => onPeople('find')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+            Find people
+          </button>
+        )}
 
         <div className="me-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'journal'} onClick={() => setTab('journal')}>Journal</button>
