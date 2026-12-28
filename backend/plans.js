@@ -17,8 +17,8 @@ const DAY = 864e5
 /** If Apple's message about a renewal is late, nobody should lose their plan over it. */
 export const STORE_SLACK_MS = 3 * DAY
 
-/** In euros, the same as src/lib/plan.ts. */
-export const PRICES = { month: 7.99, year: 49.99 }
+/** In euros, as decided on 28 December 2026. The app's own src/lib/plan.ts gets them with the paywall. */
+export const PRICES = { month: 2.99, year: 29.99 }
 
 export const storeRuns = (sub, now = Date.now()) => !sub.revoked && sub.until + STORE_SLACK_MS > now
 const grantRuns = (grant, now) => Boolean(grant) && (grant.until == null || grant.until > now)
