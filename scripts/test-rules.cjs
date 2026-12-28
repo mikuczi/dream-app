@@ -7,7 +7,7 @@ const acc = require(P + '/lib/auth').getGlobalDefaultAccount();
 const src = require('fs').readFileSync(process.argv[2], 'utf8');
 const D = '/databases/(default)/documents';
 const who = (uid, provider = 'google.com') => ({ uid, token: { firebase: { sign_in_provider: provider } } });
-const C = (name, expectation, auth, method, path, data) => ({ name, tc: { expectation, request: { auth, method, path: D + path, ...(data ? { resource: { data } } : {}), time: new Date().toISOString() } } });
+const C = (name, expectation, auth, method, path, data, existing) => ({ name, tc: { expectation, request: { auth, method, path: D + path, ...(data ? { resource: { data } } : {}), time: new Date().toISOString() }, ...(existing ? { resource: { data: existing } } : {}) } });
 const cases = [
   C('a follows b: a’s entry in b’s followers', 'ALLOW', who('a'), 'create', '/users/b/followers/a', { followerUid: 'a', followerName: 'A' }),
   C('a cannot add c to b’s followers', 'DENY', who('a'), 'create', '/users/b/followers/c', { followerUid: 'c', followerName: 'C' }),
@@ -26,6 +26,16 @@ const cases = [
   C('b removes a follower', 'ALLOW', who('b'), 'delete', '/users/b/followers/a'),
   C('a still writes her own dreams', 'ALLOW', who('a'), 'create', '/users/a/dreams/d1', { title: 'x' }),
   C('a unfollows: removes her own entry', 'ALLOW', who('a'), 'delete', '/users/b/followers/a'),
+  // Dream matches (28 Dec 2026): may I see whether b blocked me, and nothing more
+  C('a checks whether b blocked her', 'ALLOW', who('a'), 'get', '/users/b/blocked/a'),
+  C('a cannot check whom else b blocked', 'DENY', who('a'), 'get', '/users/b/blocked/c'),
+  C('a cannot list b’s blocks', 'DENY', who('a'), 'list', '/users/b/blocked/any'),
+  C('a cannot write into b’s blocks', 'DENY', who('a'), 'create', '/users/b/blocked/a', { createdAt: 'x' }),
+  C('anonymous cannot check blocks', 'DENY', who('a', 'anonymous'), 'get', '/users/b/blocked/a'),
+  C('b still reads and writes her own blocks', 'ALLOW', who('b'), 'create', '/users/b/blocked/c', { createdAt: 'x' }),
+  C('author marks her public post as not matchable', 'ALLOW', who('a'), 'update', '/feed/p1', { authorId: 'a', visibility: 'public', noMatch: true }, { authorId: 'a', visibility: 'public' }),
+  C('someone else cannot mark a post not matchable', 'DENY', who('c'), 'update', '/feed/p1', { authorId: 'a', visibility: 'public', noMatch: true }, { authorId: 'a', visibility: 'public' }),
+  C('a member reads the public wall (where matches come from)', 'ALLOW', who('c'), 'list', '/feed/any'),
 ];
 (async () => {
   await requireAuth({ user: acc.user, tokens: acc.tokens });

@@ -28,6 +28,10 @@ import { useGift } from './hooks/useGift'
 import type { Gift } from './lib/gift'
 import { useStorePlan } from './lib/store'
 import { requestReading, requestDreamImage, forgetDreamImage, readingToDreamPatch, readingMessage, ReadingError } from './lib/analyze'
+import { requestAstroReading } from './lib/astroReading'
+import { loadMatches, setMatchable, MATCH_PREVIEW } from './lib/matchFeed'
+import type { DreamMatch } from './lib/matches'
+import { findPlace } from './data/birthPlaces'
 import { analyzeConnections } from './utils/dreamConnections'
 import { applyReminders, markDreamLogged, lastLoggedAt, onReminderOpened, storeReminderPrefs } from './lib/reminders'
 import {
@@ -49,7 +53,7 @@ import {
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
   SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
   AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
-  DreamCircleScreen, PatternsScreen,
+  DreamCircleScreen, PatternsScreen, DreamMatchesScreen,
 } from './screens/lazyScreens'
 import { BottomBar }            from './components/BottomBar'
 import { DoorMark } from './components/DoorMark'
@@ -168,6 +172,12 @@ export function App() {
   // Dreams whose picture (Higgsfield) is being made, and why one didn't come
   const [imageIds, setImageIds] = useState<Set<string>>(() => new Set())
   const [imageErrors, setImageErrors] = useState<Record<string, string>>({})
+  // The reading against the sky (Co-Star style): in progress, and why the last one didn't come
+  const [skyIds, setSkyIds] = useState<Set<string>>(() => new Set())
+  const [skyErrors, setSkyErrors] = useState<Record<string, string>>({})
+  // Dream matches for the open dream: null while looking
+  const [matches, setMatches] = useState<{ dreamId: string; list: DreamMatch[] | null; problem?: string } | null>(null)
+  const [matchesOpen, setMatchesOpen] = useState(false)
 
   // A dream sent from WhatsApp shows up while it's still being processed. Say when one
   // starts arriving and when it's ready, so a half-finished card doesn't look broken.
@@ -640,6 +650,50 @@ export function App() {
   const twinUid = fbUser?.uid ?? (TWIN_PREVIEW ? 'preview' : null)
   const adult = oldEnough(user)
   const twin = foundTwin && !blocked.has(foundTwin.uid) ? foundTwin : null
+
+  // ── The reading against the sky ───────────────────────
+  const dob = user?.dob || settings.dob
+  const birth = useMemo(() => dob ? { date: dob, time: settings.birthTime, place: findPlace(settings.birthPlace) } : null,
+    [dob, settings.birthTime, settings.birthPlace])
+
+  async function runSky(dream: Dream) {
+    if (!birth) return
+    setSkyIds(s => new Set(s).add(dream.id))
+    setSkyErrors(({ [dream.id]: _, ...rest }) => rest)
+    try {
+      const astro = await requestAstroReading(dream, birth)
+      updateDream(dream.id, { astro })
+      setFocusDream(f => (f?.id === dream.id ? { ...f, astro } : f))
+    } catch (err) {
+      if (!(err instanceof ReadingError)) console.error('[astro] failed:', err)
+      setSkyErrors(e => ({ ...e, [dream.id]: err instanceof ReadingError ? err.message : readingMessage('server_error') }))
+    } finally {
+      setSkyIds(s => { const n = new Set(s); n.delete(dream.id); return n })
+    }
+  }
+
+  // ── Dream matches ─────────────────────────────────────
+  // Only for adults with an account who left matching on, and only against dreams shared with everyone.
+  const matchUid = fbUser?.uid ?? (MATCH_PREVIEW ? 'preview' : null)
+  const matchesOn = settings.matches !== false && adult && Boolean(matchUid)
+  const openDreamId = overlay === 'dreamdetail' ? focusDream?.id : undefined
+  const openDreamText = openDreamId ? dreams.find(d => d.id === openDreamId)?.transcript ?? focusDream?.transcript : undefined
+  const blockedKey = [...blocked].sort().join(',')
+  useEffect(() => { setMatchesOpen(false) }, [openDreamId])
+  useEffect(() => {
+    if (!openDreamId || !matchesOn || !matchUid) { setMatches(null); return }
+    const dream = dreams.find(d => d.id === openDreamId) ?? focusDream
+    if (!dream || dreamStage(dream) === 'transcribing') { setMatches(null); return }
+    let live = true
+    setMatches({ dreamId: dream.id, list: null })
+    loadMatches(dream, matchUid, blocked)
+      .then(list => { if (live) setMatches({ dreamId: dream.id, list }) })
+      .catch(err => {
+        console.warn('[matches] could not look:', err?.code ?? err)
+        if (live) setMatches({ dreamId: dream.id, list: [], problem: 'We couldn’t look through the wall just now. Try again in a moment.' })
+      })
+    return () => { live = false }
+  }, [openDreamId, openDreamText, matchesOn, matchUid, blockedKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const pictures = useMemo(() => twinPictures(patternDreams), [patternDreams])
   const hadDreams = useRef(false)
   if (dreams.length) hadDreams.current = true
@@ -843,6 +897,8 @@ export function App() {
       audience: circle?.memberIds ?? [],
       inStory: !!dream.inStory,
       createdAt: dream.createdAt,
+      // Turned dream matches off: nobody gets this dream as "close to yours"
+      noMatch: settings.matches === false ? true : undefined,
     }
   }
 
@@ -1218,6 +1274,14 @@ export function App() {
             onRequestImage={HAS_SERVER ? (async (d: Dream) => mayUseAI(true) ? runImage(d) : null) : undefined}
             onAnother={focusDream.id === justTold ? openRecording : undefined}
             openOn={dreamTab}
+            birth={birth}
+            skyReading={skyIds.has(focusDream.id)}
+            skyError={skyErrors[focusDream.id] ?? null}
+            onRequestSky={HAS_SERVER ? (d => void runSky(d)) : undefined}
+            onBirthday={value => { updateSettings({ ...settings, dob: value }); updateProfile({ dob: value }, { ...settings, dob: value }) }}
+            onOpenSettings={() => setOverlay('settings')}
+            matches={matches?.dreamId === focusDream.id ? matches.list : null}
+            onOpenMatches={() => setMatchesOpen(true)}
             onAddMore={() => { setDreamTab('dream'); setOverlay('log') }}
             onBack={() => { setOverlay(null); setFocusDream(null) }}
             onSetVisibility={handleSetVisibility}
@@ -1240,6 +1304,9 @@ export function App() {
             tester={isTester(tier)}
             onChangeSettings={next => {
               const signChanged = next.showSign !== settings.showSign
+              if ((next.matches !== false) !== (settings.matches !== false) && fbUser) {
+                setMatchable(fbUser.uid, next.matches !== false).catch(err => console.warn('[matches] could not update shared dreams:', err?.code ?? err))
+              }
               updateSettings(next)
               if (signChanged) updateProfile({}, next)
               if (next.reminders !== settings.reminders) void applyReminders(next.reminders)
@@ -1330,6 +1397,22 @@ export function App() {
             onOpen={openProfile}
             onSignIn={() => { setTwinOpen(false); setAppState('login') }}
             onBack={() => setTwinOpen(false)}
+          />
+        </div>
+      )}
+
+      {matchesOpen && overlay === 'dreamdetail' && focusDream && matches?.dreamId === focusDream.id && (
+        <div className="overlay-screen screen-enter">
+          <DreamMatchesScreen
+            title={(dreams.find(d => d.id === focusDream.id) ?? focusDream).title}
+            matches={matches.list}
+            problem={matches.problem}
+            following={followingSet}
+            canFollow={Boolean(fbUser) || MATCH_PREVIEW}
+            onFollow={(uid, name) => handleFollow(uid, name, '')}
+            onOpenProfile={openProfile}
+            onSettings={() => { setMatchesOpen(false); setOverlay('settings') }}
+            onBack={() => setMatchesOpen(false)}
           />
         </div>
       )}

@@ -16,6 +16,7 @@ import { HAS_STORE, managePlan, restorePlan } from '../lib/store'
 import { fetchPublicProfile } from '../lib/firestore'
 import type { DeleteResult } from '../lib/deleteAccount'
 import { SITE } from '../lib/site'
+import { BIRTH_PLACES } from '../data/birthPlaces'
 
 type ProfileResult = 'ok' | 'taken' | 'invalid' | 'offline'
 
@@ -271,6 +272,21 @@ export function SettingsScreen({
           <Row label="Show my star sign" sub={sign ? `${sign.sign[0].toUpperCase()}${sign.sign.slice(1)}, on your profile` : 'Add a birthday first'}>
             <Toggle label="Show my star sign" on={settings.showSign} onChange={v => onChangeSettings({ ...settings, showSign: v })} />
           </Row>
+          <Row label="Birth time" sub="For your moon and rising sign. Never shown.">
+            <input className="st-time" type="time" value={settings.birthTime ?? ''} onChange={e => onChangeSettings({ ...settings, birthTime: e.target.value || undefined })} aria-label="Birth time" />
+          </Row>
+          <Row label="Birth place" sub="The nearest city is close enough">
+            <select className="st-select st-place" value={settings.birthPlace ?? ''} aria-label="Birth place"
+              onChange={e => onChangeSettings({ ...settings, birthPlace: e.target.value || undefined })}>
+              <option value="">Not set</option>
+              {BIRTH_PLACES.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+            </select>
+          </Row>
+          {hasAccount && (
+            <Row label="Dream matches" sub={settings.matches !== false ? 'See dreams close to mine, and let mine be found' : 'Off. Nobody is matched with your dreams'}>
+              <Toggle label="Dream matches" on={settings.matches !== false} onChange={v => onChangeSettings({ ...settings, matches: v })} />
+            </Row>
+          )}
           {/* Turned on from Patterns, where it says what others see. Here it can only be turned off. */}
           {settings.twin && (
             <Row label="Dream twin" sub="Others looking for a twin can find you">

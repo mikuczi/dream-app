@@ -1,0 +1,50 @@
+/* The astro dream reading. Quiet and typographic: big light lines, thin rules, one lamp-coloured word at most. */
+.sky { display: flex; flex-direction: column; padding-bottom: 32px; }
+
+.sky-chart { font-size: 14px; color: var(--text-secondary); line-height: 1.4; }
+.sky-night { font-size: 14px; color: var(--text-secondary); line-height: 1.4; margin-top: 2px; }
+
+.sky-headline {
+  margin: 28px 0 0;
+  font-size: 34px; font-weight: 300; line-height: 1.08; letter-spacing: -0.03em;
+  color: var(--text-primary); text-wrap: balance;
+}
+
+.sky-copy { margin-top: 16px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+
+.sky-lines { list-style: none; margin: 24px 0 0; padding: 0; }
+.sky-lines li {
+  padding: 14px 0; border-top: 1px solid var(--border);
+  font-size: 19px; font-weight: 400; line-height: 1.35; letter-spacing: -0.01em; color: var(--text-primary);
+}
+.sky-lines li:last-child { border-bottom: 1px solid var(--border); }
+
+.sky-label { font-size: 14px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; }
+
+.sky-why { margin-top: 32px; }
+.sky-why-row { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.sky-about { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+.sky-about.is-lit { color: var(--lamp); font-weight: 400; font-size: 17px; }
+.sky-why-text { margin-top: 6px; font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
+
+.sky-dodont { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 32px; }
+.sky-dodont ul { list-style: none; margin: 0; padding: 0; }
+.sky-dodont li { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 16px; color: var(--text-primary); }
+
+.sky-do { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }
+.sky-btn { width: 100%; }
+.sky-error { font-size: 14px; color: var(--text-secondary); }
+
+.sky-ask { display: flex; gap: 10px; margin-top: 24px; }
+.sky-ask .sky-btn { width: auto; flex: 0 0 auto; padding-left: 24px; padding-right: 24px; }
+.sky-date {
+  flex: 1; min-height: 52px; padding: 0 16px; border-radius: var(--radius-md);
+  background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary);
+  font: inherit; font-size: 17px; color-scheme: dark;
+}
+
+.sky-more {
+  margin-top: 24px; text-align: left; padding: 14px 16px; border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong); font-size: 15px; line-height: 1.45; color: var(--text-secondary);
+}
+.sky-foot { margin-top: 24px; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }

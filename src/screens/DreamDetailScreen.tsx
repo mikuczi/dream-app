@@ -9,6 +9,10 @@ import { DREAM_SYMBOLS } from '../data/symbols'
 import { ShareDreamSheet } from './ShareDreamSheet'
 import { EightWays } from '../components/EightWays'
 import { useLiveReading } from '../lib/liveReading'
+import { DreamSky } from '../components/DreamSky'
+import type { Birth } from '../lib/sky'
+import { matchLine, type DreamMatch } from '../lib/matches'
+import './DreamMatchesScreen.css'
 
 interface DreamDetailScreenProps {
   dream: Dream
@@ -37,13 +41,24 @@ interface DreamDetailScreenProps {
   openOn?: DreamTab
   /** Just told: offer to tell another one */
   onAnother?: () => void
+  /** For the reading against the sky: null until a birthday is given */
+  birth?: Birth | null
+  /** A sky reading for this dream is in progress, and why the last one didn't come */
+  skyReading?: boolean
+  skyError?: string | null
+  onRequestSky?: (dream: Dream) => void
+  onBirthday?: (dob: string) => void
+  onOpenSettings?: () => void
+  /** People who shared a dream close to this one. Null while looking or when matches are off. */
+  matches?: DreamMatch[] | null
+  onOpenMatches?: () => void
 }
 
 /** The written readings come from our server. Until it is online only the eight questions are shown. */
 const CAN_READ = Boolean(import.meta.env.VITE_BACKEND_URL)
 
-export type DreamTab = 'dream' | 'interpretations' | 'tags'
-const TAB_LABELS: Record<DreamTab, string> = { dream: 'Dream', interpretations: 'Meanings', tags: 'Symbols' }
+export type DreamTab = 'dream' | 'interpretations' | 'sky' | 'tags'
+const TAB_LABELS: Record<DreamTab, string> = { dream: 'Dream', interpretations: 'Meanings', sky: 'Stars', tags: 'Symbols' }
 
 
 const FRAMEWORKS: DreamInterpretation['framework'][] = [
@@ -72,7 +87,7 @@ const longDate = (iso: string) =>
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches }: DreamDetailScreenProps) {
   const [tab,           setTab]           = useState<DreamTab>(openOn)
   const interpretations = dream.interpretations ?? []
   const live = useLiveReading(dream.id)
@@ -230,7 +245,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
         {/* ── Tab bar ─────────────────────────────────── */}
         <div className="dd-tabs">
-          {(['dream', 'interpretations', 'tags'] as DreamTab[]).map(t => (
+          {(['dream', 'interpretations', 'sky', 'tags'] as DreamTab[]).map(t => (
             <button
               key={t}
               className={`dd-tab ${tab === t ? 'active' : ''}`}
@@ -252,6 +267,22 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               </p>
             ) : (
               <p className="dd-transcript">{dream.transcript}</p>
+            )}
+
+            {/* Somebody dreamt something close to this */}
+            {matches && matches.length > 0 && onOpenMatches && (
+              <button className="dm-teaser" onClick={onOpenMatches}>
+                <span className="dm-faces" aria-hidden="true">
+                  {matches.slice(0, 3).map(m => (
+                    <span key={m.post.id} className="dm-avatar">{m.post.authorPhoto ? <img src={m.post.authorPhoto} alt="" /> : (m.post.authorName || 'D').charAt(0)}</span>
+                  ))}
+                </span>
+                <span className="dm-teaser-text">
+                  <span className="dm-teaser-title">{matches.length === 1 ? 'Somebody dreamt something close' : `${matches.length} people dreamt something close`}</span>
+                  <span className="dm-teaser-line">{matchLine(matches[0])}</span>
+                </span>
+                <span className="dm-chev" aria-hidden="true">›</span>
+              </button>
             )}
 
             {/* Notes */}
@@ -334,6 +365,22 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               </div>
             )}
             {dream.transcript && <EightWays said={dream.transcript} />}
+          </div>
+        )}
+
+        {/* ── STARS tab: the dream against the dreamer's sky ── */}
+        {tab === 'sky' && (
+          <div className="dd-tab-content">
+            <DreamSky
+              dream={dream}
+              birth={birth}
+              canRead={CAN_READ && Boolean(onRequestSky)}
+              reading={skyReading}
+              error={skyError}
+              onRequest={() => onRequestSky?.(dream)}
+              onBirthday={dob => onBirthday?.(dob)}
+              onOpenSettings={() => onOpenSettings?.()}
+            />
           </div>
         )}
 

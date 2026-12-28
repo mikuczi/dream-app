@@ -34,6 +34,8 @@ const MESSAGES: Record<string, string> = {
   image_refusal: 'This dream couldn’t be pictured.',
   image_timeout: 'The picture took too long. Try again.',
   image_busy: 'Lots of pictures being made right now. Try again in a minute.',
+  astro_daily_limit: 'That’s today’s sky readings. More tomorrow.',
+  no_chart: 'Add your birthday first.',
 }
 export const readingMessage = (code: string) =>
   MESSAGES[code] ?? (code.startsWith('image_') ? 'The picture didn’t come through. Try again.' : 'Something went wrong reading this dream.')
@@ -41,6 +43,8 @@ export const readingMessage = (code: string) =>
 // Signed-in users use their account. People using the app without one get an
 // anonymous Firebase account, which only identifies the device for daily limits.
 export async function idToken(): Promise<string> {
+  // Looking at the design locally against the mocked server (never part of a real build)
+  if (!auth && import.meta.env.VITE_LOCAL_MOCK_API === '1') return 'local-preview'
   if (!auth) throw new ReadingError('not_connected', readingMessage('not_connected'))
   const user = auth.currentUser ?? (await signInAnonymously(auth).catch(() => null))?.user
   if (!user) throw new ReadingError('sign_in_required', readingMessage('sign_in_required'))

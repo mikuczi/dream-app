@@ -30,6 +30,21 @@ export interface Dream {
   supportNote?: string          // gentle pointer to support, only when the dream mentions a crisis
   comments?: Comment[]
   bookmarked?: boolean
+  /** The second reading: this dream against the dreamer's sky (Co-Star style). Private, like the dream. */
+  astro?: AstroDreamReading
+}
+
+export interface AstroDreamReading {
+  headline: string
+  lines: string[]
+  why: { about: string; text: string }[]
+  do: string[]
+  dont: string[]
+  /** "sun in capricorn, moon in aries, capricorn rising": what it was read against */
+  chart: string
+  /** When the sky was read (the night of the dream) */
+  skyAt: string
+  createdAt: string
 }
 
 export interface DreamInterpretation {
@@ -106,6 +121,8 @@ export interface FeedPost {
   createdAt: string
   likeCount?: number
   commentCount?: number
+  /** The author turned dream matches off: this post is never offered as "close to yours" */
+  noMatch?: boolean
 }
 
 // ── AI & Analysis ─────────────────────────────────────────

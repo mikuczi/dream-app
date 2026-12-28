@@ -114,6 +114,14 @@ service cloud.firestore {
       allow read: if member();
     }
 
+    // ── Blocks ─────────────────────────────────────────────
+    // A person may look up one entry only: their own, in somebody else's blocked list, to know
+    // whether that person shut them out (dream matches never offer someone who blocked you).
+    // Nobody can list anyone's blocks. Writing stays with the owner (rule below).
+    match /users/{uid}/blocked/{bid} {
+      allow get: if member() && request.auth.uid == bid;
+    }
+
     // ── User subcollections (dreams, chatHistory, etc.) ────
     // Only the owner can access their own subcollections. Invitations are left out of writing:
     // somebody who could write their own could let themselves into any circle.
