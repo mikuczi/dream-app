@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:ios": "tsc && vite build --mode ios && cap sync ios",
+    "build:ios": "tsc && VITE_BACKEND_URL=${VITE_BACKEND_URL:-https://speakwithdreams-api.vercel.app} vite build --mode ios && cap sync ios",
     "build:web": "npm run build && node scripts/web.mjs",
     "preview": "vite preview",
     "postinstall": "patch-package"
