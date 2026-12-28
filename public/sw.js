@@ -24,7 +24,7 @@ try {
 } catch { /* FCM not available or config not injected */ }
 
 const CACHE_SHELL   = 'dreams-shell-v4'
-const CACHE_IMAGES  = 'dreams-images-v5'
+const CACHE_IMAGES  = 'dreams-images-v6'
 
 const SHELL_URLS = ['/app']
 

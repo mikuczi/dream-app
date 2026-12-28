@@ -3,13 +3,15 @@ import { Capacitor } from '@capacitor/core'
 import './SettingsScreen.css'
 import type { User } from '../types/dream'
 import type { UserSettings } from '../lib/userSettings'
-import { profileLink } from '../lib/userSettings'
 import { askNotificationPermission, notificationPermission, type NotifPermission } from '../lib/reminders'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
 import { getZodiacSign } from '../utils/astro'
 import { haptic } from '../lib/haptics'
 import { savedLanguage, saveLanguage, voiceLanguages, type VoiceLanguage } from '../lib/voice'
 import { canTranscribe } from '../lib/transcribe'
+import { whatsappReady } from '../lib/whatsappLink'
+import { StylePicker } from '../components/StylePicker'
+import { DEFAULT_STYLE, canChooseStyle } from '../data/pictureStyles'
 import { FREE_PATTERN_DAYS, FREE_READINGS } from '../lib/plan'
 import type { DeleteResult } from '../lib/deleteAccount'
 
@@ -21,10 +23,12 @@ interface SettingsScreenProps {
   /** Signed in with Google (not a device-only account) */
   hasAccount: boolean
   paid: boolean
+  tester: boolean
   onChangeSettings: (next: UserSettings) => void
   onChangeProfile: (patch: { username?: string; dob?: string }) => Promise<ProfileResult>
   onInvite: () => void
   onWhatsApp: () => void
+  onWrapped?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -78,7 +82,7 @@ function Row({ label, sub, children, onClick, danger }: { label: string; sub?: R
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onSignOut, onBack, onClearDreams, onDeleteAccount,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -184,7 +188,7 @@ export function SettingsScreen({
         )}
 
         <Group title="Your plan" delay={150}>
-          <Row label={paid ? 'Premium' : 'Free'} sub="As many dreams as you like" />
+          <Row label={tester ? 'Tester' : paid ? 'Premium' : 'Free'} sub={tester ? 'No limits' : 'As many dreams as you like'} />
           <Row label="AI readings" sub={paid ? 'For every dream' : `${FREE_READINGS}, then 1 a month`} />
           <Row label="Patterns" sub={paid ? 'From all your dreams' : `From the last ${FREE_PATTERN_DAYS} days`} />
           {hasAccount && (
@@ -239,12 +243,18 @@ export function SettingsScreen({
           </Row>
         </Group>
 
+        {canChooseStyle && (
+          <Group title="Dream pictures" delay={270} note="New pictures use this look. Pictures you already have stay as they are.">
+            <div className="st-styles"><StylePicker value={settings.imageStyle ?? DEFAULT_STYLE} onChange={imageStyle => onChangeSettings({ ...settings, imageStyle })} /></div>
+          </Group>
+        )}
+
         <Group title="Privacy" delay={300}
           note="Every dream is private until you share it. Only dreams you share appear on the wall, for your circle or for everyone.">
           <Row label="Birthday" sub="Only used for readings. Never shown.">
             <input className="st-date" type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={e => saveDob(e.target.value)} aria-label="Birthday" />
           </Row>
-          <Row label="Show my star sign" sub={sign ? `${sign.symbol} ${sign.sign} on your profile` : 'Add a birthday first'}>
+          <Row label="Show my star sign" sub={sign ? `${sign.sign[0].toUpperCase()}${sign.sign.slice(1)}, on your profile` : 'Add a birthday first'}>
             <Toggle label="Show my star sign" on={settings.showSign} onChange={v => onChangeSettings({ ...settings, showSign: v })} />
           </Row>
           {/* Turned on from Patterns, where it says what others see. Here it can only be turned off. */}
@@ -256,8 +266,9 @@ export function SettingsScreen({
         </Group>
 
         <Group title="Friends" delay={360}>
-          <Row label="Invite friends" sub={hasAccount && user?.username ? profileLink(user.username).replace(/^https?:\/\//, '') : 'Share the app with someone'} onClick={onInvite} />
-          <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />
+          <Row label="Invite a friend" sub="10 more readings and pictures for you both" onClick={onInvite} />
+          {whatsappReady && <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />}
+          {onWrapped && <Row label="Dreams wrapped" sub="Your year in dreams" onClick={onWrapped} />}
         </Group>
 
         <Group title="This phone" delay={420}>

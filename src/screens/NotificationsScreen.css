@@ -1,0 +1,28 @@
+.notices { height: 100%; overflow-y: auto; background: var(--bg); padding-bottom: 40px; }
+.notices-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; min-height: 48px; padding: var(--safe-area-top) 8px 0; background: var(--bg); }
+.notices-head h1 { flex: 1; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.notices-back { width: 44px; height: 48px; display: grid; place-items: center; }
+.notices-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.notices-clear { height: 44px; padding: 0 8px; font-size: 15px; color: var(--text-secondary); }
+
+.notices section h2 { padding: 18px 16px 6px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.notices ul { list-style: none; }
+.notices li { display: flex; align-items: center; gap: 12px; padding: 6px 16px; }
+
+.notice-face { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--lamp); }
+span.notice-face { background: var(--bg-card); }
+.notice-face .post-avatar { width: 48px; height: 48px; font-size: 15px; }
+
+.notice-text { flex: 1; min-width: 0; min-height: 48px; font-size: 15px; line-height: 1.4; text-align: left; color: var(--text-primary); overflow-wrap: anywhere; }
+.notice-text b { font-weight: 600; }
+.notice-text time { color: var(--text-secondary); }
+
+.notice-dream { flex: none; width: 44px; height: 55px; border-radius: 3px; background: var(--bg-card) center / cover; }
+.notice-follow { position: relative; flex: none; height: 36px; padding: 0 16px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600; }
+.notice-follow::after { content: ''; position: absolute; inset: -4px 0; }
+.notice-follow.is-on { background: var(--bg-card); color: var(--text-primary); }
+
+.notices-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 96px 36px; text-align: center; }
+.notices-empty > svg { color: var(--lamp); margin-bottom: 12px; }
+.notices-empty h2 { font-size: 24px; font-weight: 500; letter-spacing: -0.015em; }
+.notices-empty p { max-width: 290px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }

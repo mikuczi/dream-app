@@ -1,0 +1,171 @@
+/* Dreams wrapped: full-screen cards that grow out of each other. The words are here; the lit shapes
+   are drawn behind them (components/WrappedLights) in the places a card keeps for them: i[data-light] */
+
+.wrapped {
+  position: fixed;
+  inset: 0;
+  z-index: 850; /* above the tab bar, under the film grain (900) */
+  max-width: var(--screen-max);
+  margin: 0 auto;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: screenFadeIn 0.15s ease forwards;
+}
+
+.wrapped-bars {
+  position: absolute;
+  top: calc(var(--safe-area-top) + 12px);
+  left: 16px;
+  right: 16px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+.wrapped-bars span { flex: 1; height: 2px; border-radius: 2px; overflow: hidden; background: var(--border-strong); }
+.wrapped-bars span.is-done, .wrapped-bars i { background: var(--lamp); }
+.wrapped-bars i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; }
+
+.wrapped-lights { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.wrapped-close {
+  position: absolute;
+  top: calc(var(--safe-area-top) + 24px);
+  right: 10px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--text-primary);
+}
+
+.wrapped-card {
+  --after: 0s; /* how long the words wait for the lights to pass */
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: calc(var(--safe-area-top) + 76px) 24px calc(var(--safe-area-bottom) + 40px);
+}
+.wrapped-card.is-cast { --after: 0.75s; }
+.wrapped-card.is-moods { --after: 0.55s; }
+.wrapped-card.is-summary { --after: 0.6s; }
+.wrapped-card.is-leaving { opacity: 0; pointer-events: none; transition: opacity 0.4s var(--ease-out); }
+
+/* The words come one after another, once the lights are on their way */
+.wrapped-card > *:not(.wrapped-stage):not(h1), .wrapped-stage small, .wrapped-stage p, .wrapped-card h1 span,
+.wrapped-list li, .wrapped-cast li > span, .wrapped-cast li > b, .wrapped-moods li > span, .wrapped-moods li > b { animation: screenFadeIn 0.9s var(--ease-out) calc(var(--after) + 0.45s) both; }
+.wrapped-card > *:nth-child(2) { animation-delay: calc(var(--after) + 0.3s); }
+.wrapped-card > *:nth-child(4) { animation-delay: calc(var(--after) + 0.8s); }
+.wrapped-card > *:nth-child(5) { animation-delay: calc(var(--after) + 1.15s); }
+.wrapped-card > *:nth-child(n + 6) { animation-delay: calc(var(--after) + 1.5s); }
+.wrapped-stage small, .wrapped-stage p { animation-delay: calc(var(--after) + 1s); }
+li:nth-child(2) > :is(span, b), .wrapped-list li:nth-child(2) { animation-delay: calc(var(--after) + 0.75s); }
+li:nth-child(3) > :is(span, b), .wrapped-list li:nth-child(3) { animation-delay: calc(var(--after) + 0.95s); }
+li:nth-child(n + 4) > :is(span, b) { animation-delay: calc(var(--after) + 1.15s); }
+
+.wrapped-label { margin: 0 0 10px; font-size: 15px; color: var(--text-secondary); }
+.wrapped-card h1 { margin: 0; font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.035em; }
+.wrapped-card h2 { margin: 6px 0 0; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.wrapped-card h3 { margin: 26px 0 6px; font-size: 15px; font-weight: 500; color: var(--text-secondary); }
+.wrapped-big { margin: 0; font-size: 112px; font-weight: 300; line-height: 0.9; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; color: var(--lamp); }
+.wrapped-text { margin: 16px 0 0; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+.wrapped-text.is-small { margin-top: 10px; font-size: 15px; }
+.wrapped-card .btn-primary { flex: none; margin-top: 28px; }
+
+/* Where the lights go. Everything above the words, whatever size the phone is. */
+.wrapped-stage { flex: 1; min-height: 0; display: flex; margin-bottom: 32px; }
+.wrapped-stage i { flex: none; display: block; }
+.wrapped-stage.is-door { align-items: center; justify-content: center; container-type: size; }
+.wrapped-stage.is-door i { height: min(62cqh, 300px); aspect-ratio: 20 / 46; margin-bottom: min(32cqh, 154px); }
+
+.wrapped-stage.is-months { gap: 8px; }
+.wrapped-stage.is-months span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 10px; }
+.wrapped-stage.is-months i { width: 100%; max-width: 40px; max-height: calc(100% - 28px); }
+.wrapped-stage.is-months small { font-size: 13px; color: var(--text-secondary); }
+
+.wrapped-stage.is-lines { flex-direction: column; justify-content: flex-end; gap: min(3.2%, 20px); }
+.wrapped-stage.is-lines i { height: 6px; }
+
+/* Rows that always fill up: the last pictures share the width that is left */
+.wrapped-stage.is-pictures { flex-wrap: wrap; align-content: center; gap: 8px; }
+.wrapped-stage.is-pictures i { flex: 1 0 30%; height: calc((100% - 8px) / 2); }
+.wrapped-stage.is-pictures.has-one i { height: 72%; }
+.wrapped-stage.is-pictures.has-four i { flex-basis: 45%; }
+.wrapped-stage.is-pictures.has-three i { height: calc((100% - 16px) / 3); }
+
+.wrapped-stage.is-picture { align-items: flex-end; justify-content: center; container-type: size; }
+.wrapped-stage.is-picture i { height: min(80cqh, 420px); max-width: 100%; aspect-ratio: 2 / 3; margin-bottom: min(16cqh, 78px); }
+
+.wrapped-stage.is-again { position: relative; container-type: size; }
+.wrapped-stage.is-again i { position: absolute; left: 0; bottom: 0; margin-bottom: min(18cqh, 84px); height: min(80cqh, 400px); aspect-ratio: 4 / 7; }
+.wrapped-stage.is-again i:nth-child(2) { left: 22%; height: min(68cqh, 340px); }
+.wrapped-stage.is-again i:nth-child(3) { left: 41%; height: min(57cqh, 288px); }
+.wrapped-stage.is-again i:nth-child(4) { left: 57%; height: min(48cqh, 245px); }
+.wrapped-stage.is-again i:nth-child(5) { left: 70%; height: min(41cqh, 208px); }
+
+.wrapped-stage.is-nights { align-items: center; justify-content: center; gap: 9px; }
+.wrapped-stage.is-nights i { flex: 0 1 44px; aspect-ratio: 20 / 56; }
+
+.wrapped-stage.is-tall { align-items: flex-start; justify-content: flex-end; container-type: size; }
+.wrapped-stage.is-tall i { height: 78cqh; aspect-ratio: 20 / 50; margin: 0 8% 20cqh 0; }
+
+.wrapped-stage.is-summary { align-items: flex-end; gap: 22px; container-type: size; margin-bottom: 8px; }
+.wrapped-stage.is-summary i { height: min(78cqh, 290px); aspect-ratio: 2 / 3; margin-bottom: min(19cqh, 56px); }
+.wrapped-stage.is-summary p { margin: 0 0 min(19cqh, 56px); font-size: 26px; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; color: var(--lamp); }
+.wrapped-stage.is-summary small { display: block; margin-bottom: 6px; font-size: 14px; letter-spacing: 0; color: var(--text-secondary); }
+
+.wrapped-list { list-style: none; margin: 18px 0 0; padding: 0; }
+.wrapped-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; font-size: 17px; }
+.wrapped-list b, .wrapped-cast b { font-weight: 400; font-size: 15px; color: var(--text-secondary); white-space: nowrap; }
+
+.wrapped-cast { list-style: none; margin: 0; padding: 0; }
+.wrapped-cast li { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 18px; height: min(9.5vh, 92px); }
+.wrapped-cast em { display: flex; align-items: flex-end; height: calc(100% - 14px); }
+.wrapped-cast i { display: block; width: 100%; }
+.wrapped-cast span { font-size: 28px; font-weight: 300; letter-spacing: -0.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.wrapped-moods { list-style: none; margin: 34px 0 0; padding: 0; display: grid; gap: 20px; }
+.wrapped-moods li { display: grid; grid-template-columns: 1fr auto; row-gap: 10px; font-size: 17px; }
+.wrapped-moods b { font-weight: 400; color: var(--text-secondary); }
+.wrapped-moods i { grid-column: 1 / -1; display: block; height: min(4.4vh, 40px); }
+
+.wrapped-sums { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 12px; margin: 24px 0 0; }
+.wrapped-sums dt { font-size: 30px; font-weight: 300; line-height: 1.05; letter-spacing: -0.03em; }
+.wrapped-sums dd { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
+.wrapped-done { flex: none; align-self: center; min-width: 88px; min-height: 44px; margin: 6px 0 -16px; font-size: 17px; color: var(--text-secondary); }
+
+/* Small phones: the headline gives way, so the lights keep their room */
+@media (max-height: 720px) {
+  .wrapped-card h1 { font-size: 36px; }
+  .wrapped-big { font-size: 84px; }
+  .wrapped-cast li { height: 54px; }
+  .wrapped-stage { margin-bottom: 20px; }
+}
+
+/* The picture, when the phone can't open the share sheet itself */
+.wrapped-saved {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: calc(var(--safe-area-top) + 24px) 24px calc(var(--safe-area-bottom) + 24px);
+  background: var(--bg);
+  animation: screenFadeIn 0.15s ease forwards;
+}
+.wrapped-saved img { max-height: 68vh; max-width: 100%; border-radius: var(--radius-md); -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+.wrapped-saved p { margin: 0; font-size: 15px; color: var(--text-secondary); text-align: center; }
+.wrapped-saved .btn-quiet { display: grid; place-items: center; text-decoration: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped, .wrapped-saved, .wrapped *, .wrapped-card.is-leaving { animation: none !important; transition: none; }
+}

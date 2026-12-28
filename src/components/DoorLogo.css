@@ -1,0 +1,2 @@
+/* The brand logo. It never grows or shrinks with the text and never takes a glow. */
+.door-logo { display: block; flex: none; overflow: visible; }

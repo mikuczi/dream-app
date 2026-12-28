@@ -17,11 +17,12 @@
  * Only GET and POST are used, so the server's CORS setup (GET, POST, OPTIONS) covers it.
  * Every change is written to the admin_log collection: who, what, which target, when.
  */
+import { forgetInvites } from './invites.js'
 import express from 'express'
 import { dailyLimit } from './analyzeRoute.js'
 
 const DAY = 86_400_000
-const TIERS = new Set(['premium', 'ai'])
+const TIERS = new Set(['premium', 'ai', 'tester']) // tester: no limits, doesn't pay
 const ROLES = ['user', 'moderator', 'admin']
 const RANK = { user: 0, moderator: 1, admin: 2 }
 const WALL = ['public', 'circle']
@@ -272,6 +273,7 @@ export async function deleteAccount({ db, adminAuth, FieldValue }, uid, { hasAut
     await deleteRefs(db, inbox.docs.map(d => d.ref))
     inboxCount += inbox.size
   }
+  await forgetInvites(db, uid)
   await deleteRefs(db, [...links.docs, ...codes.docs, ...usage.docs, ...legacy.docs].map(d => d.ref))
 
   // Follow alerts have the day in their id, so look them up by who sent them.
@@ -326,7 +328,7 @@ const FILTERS = {
   all: () => true,
   signed_in: p => !p.anonymous,
   anonymous: p => p.anonymous,
-  paid: p => p.tier !== null,
+  paid: p => p.tier === 'premium' || p.tier === 'ai',
   staff: p => p.role !== 'user',
   disabled: p => p.disabled,
   whatsapp: p => p.whatsapp,

@@ -42,7 +42,7 @@ The logo is a lit door with its light falling on the floor.
 | `brand/logo/app-icon.svg`, `app-icon-1024.png` | App icon and browser tab |
 | `brand/logo/lockup-night.png`, `lockup-day.png` | Door and name together, transparent |
 
-In the app, use the `DoorMark` component instead of the files (`lit={false}` gives the ajar door).
+In the app, use the `DoorLogo` component for the brand logo and while something is being made (door over water; the door stands still and the water drifts in a slow 9 s loop, still with reduce motion or `animated={false}`). `DoorMark` stays for the small doors and `lit={false}` gives the ajar door.
 
 - The name sits to the right of the door in Albert Sans 400, letter spacing -0.01em. The door is about 1.5 times as tall as the text size.
 - Leave at least one door width empty on every side. Don't go below 22 px tall. Smaller than that, use the app icon.

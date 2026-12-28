@@ -50,7 +50,7 @@ const DEMO_STORIES: CommunityDream[] = [
     text: 'I was back in my old childhood home, but everything was brand new and much larger. My old dog was there, waiting by the porch. It felt incredibly peaceful.',
     tags: ['Nostalgic', 'Home', 'Peaceful'],
     mood: 'peaceful', likes: 432, comments: 12, saves: 58, timeAgo: '1d',
-    visual: 'url(/photos/Dream1.jpg) center/cover',
+    visual: 'url(/photos/night/ember/house.jpg) center/cover',
     liked: false, saved: false,
   },
   {
@@ -59,7 +59,7 @@ const DEMO_STORIES: CommunityDream[] = [
     text: 'I stood at the edge of an ocean made entirely of glass. When I stepped in, it shattered silently into thousands of mirrors, each reflecting a different version of me.',
     tags: ['Water', 'Mirror', 'Surreal'],
     mood: 'strange', likes: 287, comments: 31, saves: 44, timeAgo: '3h',
-    visual: 'url(/photos/Dream2.jpg) center/cover',
+    visual: 'url(/photos/night/blue-hour/water.jpg) center/cover',
     liked: false, saved: false,
   },
   {
@@ -68,7 +68,7 @@ const DEMO_STORIES: CommunityDream[] = [
     text: 'I was flying effortlessly above a city I didn\'t recognize. The streets below glowed amber and violet. I could feel the cold wind — it was the most alive I\'ve ever felt.',
     tags: ['Flight', 'Freedom', 'City'],
     mood: 'joyful', likes: 614, comments: 47, saves: 89, timeAgo: '6h',
-    visual: 'url(/photos/Dream3.jpg) center/cover',
+    visual: 'url(/photos/night/paper-cut/flying.jpg) center/cover',
     liked: false, saved: false,
   },
   {
@@ -77,7 +77,7 @@ const DEMO_STORIES: CommunityDream[] = [
     text: 'There was an entire civilization beneath the sea. They breathed water like air. They offered me gills carved from moonstone and asked if I wanted to stay.',
     tags: ['Ocean', 'Ancient', 'Choice'],
     mood: 'strange', likes: 509, comments: 63, saves: 77, timeAgo: '5h',
-    visual: 'url(/photos/Dream6.jpg) center/cover',
+    visual: 'url(/photos/night/grain/water.jpg) center/cover',
     liked: false, saved: false,
   },
 ]
@@ -92,7 +92,7 @@ export const FEED_DREAMS: CommunityDream[] = !DEMO ? [] : [
     text: 'I found the garden exactly as I remembered it from childhood — but blooming in winter. She was there, younger than I ever knew her, and she told me something I can\'t remember now.',
     tags: ['Family', 'Nostalgic', 'Garden'],
     mood: 'peaceful', likes: 883, comments: 71, saves: 134, timeAgo: '2d',
-    visual: 'url(/photos/dream9.jpg) center/cover',
+    visual: 'url(/photos/night/ember/grass.jpg) center/cover',
     liked: false, saved: false,
   },
   {
@@ -101,7 +101,7 @@ export const FEED_DREAMS: CommunityDream[] = !DEMO ? [] : [
     text: 'It stood at the edge of the water, luminous — a silhouette made of light. It reached out and I understood, without words, that it was showing me something about who I would become.',
     tags: ['Shadow', 'Light', 'Spiritual'],
     mood: 'strange', likes: 441, comments: 38, saves: 67, timeAgo: '4d',
-    visual: 'url(/photos/dream10.jpg) center/cover',
+    visual: 'url(/photos/night/blue-hour/mist.jpg) center/cover',
     liked: false, saved: false,
   },
   {
@@ -110,7 +110,7 @@ export const FEED_DREAMS: CommunityDream[] = !DEMO ? [] : [
     text: 'I watched myself fall through darkness, but I wasn\'t afraid. I was dissolving into particles, becoming the space between things. When I woke I still felt scattered.',
     tags: ['Falling', 'Transformation', 'Shadow'],
     mood: 'anxious', likes: 567, comments: 44, saves: 88, timeAgo: '3d',
-    visual: 'url(/photos/dream11.jpg) center/cover',
+    visual: 'url(/photos/night/grain/city.jpg) center/cover',
     liked: false, saved: false,
   },
   {
@@ -119,7 +119,7 @@ export const FEED_DREAMS: CommunityDream[] = !DEMO ? [] : [
     text: 'Every lightning bolt was a musical note. Thunder was the bass. I stood in the storm with my arms open and felt each bolt pass through me like a chord.',
     tags: ['Music', 'Storm', 'Transcendent'],
     mood: 'joyful', likes: 671, comments: 53, saves: 99, timeAgo: '5d',
-    visual: 'url(/photos/Dream2.jpg) center/cover',
+    visual: 'url(/photos/night/paper-cut/water.jpg) center/cover',
     liked: false, saved: false,
   },
 ]

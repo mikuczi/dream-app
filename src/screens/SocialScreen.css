@@ -9,60 +9,35 @@
   padding-bottom: 90px;
 }
 
-/* ── Main tabs: Community / Circle ──────────────────────── */
+/* Home starts right under the clock, so the first dream comes sooner */
+.app-shell:has(.social-screen) { --home-top: max(calc(var(--safe-area-top) - 6px), 8px); }
+
+/* ── Main tabs: Everyone / Circle. Words only: the bright one is where you are ── */
 .social-main-tabs {
-  display: flex;
-  padding: calc(var(--top) + 4px) 16px 0;
-  gap: 0;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
+  position: sticky; top: 0; z-index: 5; flex-shrink: 0;
+  display: flex; justify-content: center; gap: 8px;
+  padding: var(--home-top) 60px 0;
   background: var(--bg);
-  position: sticky;
-  top: 0;
-  z-index: 5;
 }
-
 .social-main-tab {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 0 10px;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-  -webkit-tap-highlight-color: transparent;
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px;
+  font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-tertiary);
+  transition: color 0.15s; -webkit-tap-highlight-color: transparent;
 }
+.social-main-tab.active { color: var(--text-primary); }
+.social-main-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lamp); }
 
-.social-main-tab.active {
-  color: var(--text-primary);
-  border-bottom-color: var(--text-primary);
-}
-
-.social-main-tab-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
+/* The bell is a plain icon next to the tabs, without its circle */
+.app-shell:has(.social-screen) .app-bell-btn.glass { top: var(--home-top); width: 44px; height: 44px; right: 8px; background: none; border: none; }
 
 /* ── Stories strip ───────────────────────────────────────── */
-.social-stories-wrap {
-  padding: 14px 0 14px;
-  flex-shrink: 0;
-}
+.social-stories-wrap { padding: 0 0 2px; flex-shrink: 0; }
 
 .social-stories-row {
   display: flex;
   gap: 16px;
   overflow-x: auto;
-  padding: 6px 16px 4px;
+  padding: 2px 16px 0;
   scrollbar-width: none;
 }
 .social-stories-row::-webkit-scrollbar { display: none; }
@@ -71,7 +46,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
   background: transparent;
   border: none;
@@ -94,19 +69,10 @@
   background: var(--lamp);
 }
 
-.story-ring.viewed {
-  background: var(--border);
-}
+.story-ring.viewed { background: var(--border-strong); }
 
-.story-ring-mine {
-  background: rgba(255,255,255,0.12);
-}
 
-.story-avatar-mine {
-  position: relative;
-  background: rgba(255,255,255,0.06);
-  border: 1.5px dashed rgba(255,255,255,0.25);
-}
+.story-avatar-mine { position: relative; }
 
 .story-add-badge {
   position: absolute;
@@ -161,218 +127,8 @@
   white-space: nowrap;
 }
 
-/* ── Divider ─────────────────────────────────────────────── */
-.social-divider {
-  height: 1px;
-  background: var(--border);
-  margin: 0;
-  flex-shrink: 0;
-}
-
-/* ── Feed header ─────────────────────────────────────────── */
-.social-feed-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px 10px;
-  flex-shrink: 0;
-}
-
-.social-feed-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  font-family: var(--font-ui);
-}
-
-.social-sort-tabs {
-  display: flex;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.social-sort-btn {
-  font-size: 12px;
-  font-weight: 500;
-  font-family: var(--font-ui);
-  color: var(--text-tertiary);
-  background: transparent;
-  border: none;
-  border-radius: 16px;
-  padding: 4px 12px;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-
-.social-sort-btn.active {
-  background: var(--bg);
-  color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
-}
-
-/* ── Feed ────────────────────────────────────────────────── */
-.social-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 0 12px;
-  gap: 12px;
-}
-
-/* ── Feed card ───────────────────────────────────────────── */
-.feed-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.feed-card-visual {
-  height: 120px;
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  padding: 10px 12px;
-}
-
-.feed-card-mood {
-  font-size: 20px;
-  line-height: 1;
-  filter: drop-shadow(0 0 6px rgba(0,0,0,0.5));
-}
-
-.feed-card-body {
-  padding: 12px 14px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.feed-card-user-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.feed-card-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--bg-elevated, #f0ede8);
-  border: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-  font-family: var(--font-ui);
-  flex-shrink: 0;
-}
-
-.feed-card-avatar-img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.feed-card-user-info {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-}
-
-.feed-card-username {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  font-family: var(--font-ui);
-}
-
-.feed-card-time {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  font-family: var(--font-ui);
-}
-
-.feed-card-zodiac {
-  font-size: 14px;
-  opacity: 0.7;
-}
-
-.feed-card-title {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 400;
-  color: var(--text-primary);
-  margin: 0;
-  line-height: 1.25;
-}
-
-.feed-card-text {
-  font-size: 13px;
-  font-family: var(--font-ui);
-  color: var(--text-secondary);
-  line-height: 1.55;
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.feed-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.feed-card-tag {
-  font-size: 12px;
-  font-family: var(--font-ui);
-  color: var(--text-tertiary);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 2px 8px;
-}
-
-/* ── Feed actions ────────────────────────────────────────── */
-.feed-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
-}
-
-.feed-action-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  background: transparent;
-  border: none;
-  color: var(--text-tertiary);
-  font-size: 12px;
-  font-family: var(--font-ui);
-  cursor: pointer;
-  padding: 4px 0;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 0.15s;
-}
-
-.feed-action-btn:active,
-.feed-action-btn.active {
-  color: var(--text-primary);
-}
-
-.feed-action-share {
-  margin-left: auto;
-}
+/* ── The posts, newest first (components/DreamPost) ── */
+.social-feed { display: flex; flex-direction: column; gap: 28px; }
 
 /* ── Shared Dreams section ───────────────────────────────── */
 .shared-dreams-section {
@@ -408,8 +164,7 @@
 .shared-dream-card {
   flex-shrink: 0;
   width: 140px;
-  background: rgba(241, 227, 204, 0.07);
-  border: 1px solid rgba(241, 227, 204, 0.18);
+  background: var(--bg-elevated);
   border-radius: 14px;
   padding: 16px 14px 14px;
   display: flex;
@@ -418,7 +173,7 @@
   cursor: pointer;
   transition: background 0.15s;
 }
-.shared-dream-card:active { background: rgba(241, 227, 204, 0.13); }
+.shared-dream-card:active { background: var(--bg-card); }
 
 .shared-dream-count {
   font-family: var(--font-display);
@@ -473,7 +228,6 @@
 .circle-feed-icon {
   width: 44px; height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(241, 227, 204,0.3);
   background: rgba(241, 227, 204,0.1);
   display: flex;
   align-items: center;
@@ -483,7 +237,7 @@
 
 .circle-feed-name {
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0 0 2px;
@@ -491,23 +245,20 @@
 
 .circle-feed-sub {
   font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
+  font-size: 14px;
+  color: var(--text-secondary);
   margin: 0;
 }
 
-.circle-feed-manage {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 6px 14px;
-  cursor: pointer;
+/* Quiet pills. They look 36px tall and can be tapped on 44. */
+.circle-feed-manage, .feed-detail-follow-btn {
+  position: relative; flex-shrink: 0;
+  height: 36px; padding: 0 16px; border-radius: 999px;
+  background: var(--bg-card); color: var(--text-primary);
+  font-size: 15px; font-weight: 500;
   -webkit-tap-highlight-color: transparent;
 }
+.circle-feed-manage::after, .feed-detail-follow-btn::after { content: ''; position: absolute; inset: -4px 0; }
 .circle-feed-manage:active { opacity: 0.7; }
 
 /* ── Circle members strip ────────────────────────────────── */
@@ -522,10 +273,9 @@
 .circle-members-strip::-webkit-scrollbar { display: none; }
 
 .circle-strip-img {
-  width: 32px; height: 32px;
+  flex: none; width: 44px; height: 44px;
   border-radius: 50%;
-  background: rgba(241, 227, 204,0.12);
-  border: 1.5px solid rgba(241, 227, 204,0.35);
+  background: var(--bg-card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -585,6 +335,9 @@
   animation: screenFadeIn 0.15s ease;
 }
 
+/* The bell floats above every screen, right where this one has its Follow button */
+.app-shell:has(.feed-detail-overlay) .app-bell-btn { display: none; }
+
 .feed-detail-header {
   display: flex;
   align-items: center;
@@ -597,6 +350,7 @@
   z-index: 2;
   background: linear-gradient(to bottom, rgba(8,8,8,0.85) 0%, transparent 100%);
 }
+.feed-detail-header.is-solid { background: var(--bg); }
 
 .feed-detail-back {
   width: 36px;
@@ -609,123 +363,41 @@
   flex-shrink: 0;
 }
 
-.feed-detail-user {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.feed-detail-user { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-primary); }
 
-.feed-detail-follow-btn {
-  margin-left: auto;
-  padding: 6px 14px;
-  border-radius: 100px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: transparent;
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background 0.15s;
-  -webkit-tap-highlight-color: transparent;
-  flex-shrink: 0;
-}
-.feed-detail-follow-btn.following {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-  border-color: transparent;
-}
-.feed-detail-follow-btn:active { background: rgba(255, 255, 255, 0.14); }
+.feed-detail-follow-btn { margin-left: auto; }
+.feed-detail-follow-btn.following { color: var(--text-secondary); }
+.feed-detail-follow-btn:active { opacity: 0.7; }
 
-.feed-detail-username {
-  font-family: var(--font-ui);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
 
-.feed-detail-zodiac {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-left: 4px;
-}
 
-.feed-detail-image {
-  width: 100%;
-  height: 46vh;
-  flex-shrink: 0;
-  background-size: cover;
-  background-position: center;
-}
+/* Scrolls with the text, so a tall picture never squeezes the words and comments on a small phone */
+/* Without a picture this is only the room under the top bar */
+.feed-detail-image { height: calc(var(--safe-area-top) + 72px); margin: 0 -20px; }
+.feed-detail-image.has-picture { height: auto; aspect-ratio: 4 / 5; }
 
-.feed-detail-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px 20px 0;
-}
+.feed-detail-scroll { flex: 1; overflow-y: auto; padding: 0 20px; }
 
+.feed-detail-scroll .post-actions { margin: 0 -20px; }
 .feed-detail-scroll::-webkit-scrollbar { display: none; }
 
-.feed-detail-title {
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 400;
-  color: var(--text-primary);
-  margin-bottom: 12px;
-}
+.feed-detail-title { margin: 6px 0 10px; font-size: 30px; font-weight: 300; line-height: 1.1; letter-spacing: -0.03em; color: var(--text-primary); overflow-wrap: anywhere; }
 
-.feed-detail-text {
-  font-family: var(--font-ui);
-  font-size: 15px;
-  color: var(--text-secondary);
-  line-height: 1.7;
-}
+.feed-detail-text { font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
 
-.feed-detail-actions {
-  display: flex;
-  gap: 20px;
-  margin: 20px 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
+.feed-detail-tags { margin-top: 12px; font-size: 15px; color: var(--text-secondary); }
 
-.feed-detail-comments { margin-top: 8px; }
+.feed-detail-comments { margin-top: 28px; }
 
-.feed-detail-comments-label {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  margin-bottom: 14px;
-}
+.feed-detail-comments-label { margin-bottom: 4px; font-size: 15px; font-weight: 500; color: var(--text-secondary); }
 
-.feed-detail-comment-row {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-}
+.feed-detail-comment-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; }
 
-.feed-detail-comment-name {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
+.feed-detail-comment-name { font-size: 14px; font-weight: 600; color: var(--text-primary); }
 
-.feed-detail-comment-text {
-  font-family: var(--font-ui);
-  font-size: 14px;
-  color: var(--text-primary);
-}
+.feed-detail-comment-text { font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 
-.feed-detail-comment-time {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
+.feed-detail-comment-time { font-size: 14px; color: var(--text-secondary); }
 
 .feed-detail-comment-input-row {
   display: flex;
@@ -734,48 +406,8 @@
   padding: 14px 0;
 }
 
-.feed-detail-comment-input {
-  flex: 1;
-  height: 40px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 100px;
-  padding: 0 16px;
-  font-family: var(--font-ui);
-  font-size: 14px;
-  color: var(--text-primary);
-}
 
-.feed-detail-comment-input::placeholder { color: var(--text-tertiary); }
 
-.feed-detail-comment-send {
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--accent);
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* ── Circle badge on feed cards ──────────────────────────── */
-.feed-card-circle {
-  position: relative;
-  border-color: rgba(241, 227, 204,0.25);
-}
-
-.feed-card-circle-badge {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  background: rgba(241, 227, 204,0.25);
-  border: 1px solid rgba(241, 227, 204,0.45);
-  border-radius: 100px;
-  padding: 3px 8px;
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--lamp);
-  z-index: 2;
-}
 
 /* ── Feed loading skeleton ───────────────────────────────── */
 .feed-loading {
@@ -791,10 +423,4 @@
   100% { opacity: 0.4; }
 }
 
-.feed-skeleton {
-  height: 180px;
-  background: var(--bg-elevated);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  animation: shimmer 1.4s ease-in-out infinite;
-}
+.feed-skeleton { aspect-ratio: 4 / 5; background: var(--bg-elevated); animation: shimmer 1.4s ease-in-out infinite; }

@@ -62,16 +62,24 @@ service cloud.firestore {
     // ── Followers ──────────────────────────────────────────
     // Following someone adds you, and only you, to their followers list. You can take
     // yourself off it; the person followed can also remove a follower (rule below).
+    // Members can read who follows whom (counts and lists on a profile), like any social app.
     match /users/{uid}/followers/{fid} {
+      allow read: if member();
       allow create, update: if member() && request.auth.uid == fid && uid != fid
         && request.resource.data.followerUid == fid;
       allow delete: if member() && request.auth.uid == fid;
     }
+    match /users/{uid}/following/{tid} {
+      allow read: if member();
+    }
 
     // ── User subcollections (dreams, chatHistory, etc.) ────
     // Only the owner can access their own subcollections.
+    // Nobody follows themselves: no own uid in your own followers or following list.
     match /users/{uid}/{sub}/{docId} {
-      allow read, write: if request.auth.uid == uid;
+      allow read, delete: if request.auth.uid == uid;
+      allow create, update: if request.auth.uid == uid
+        && !(sub in ['followers', 'following'] && docId == uid);
     }
 
     // ── Public / circle feed ───────────────────────────────

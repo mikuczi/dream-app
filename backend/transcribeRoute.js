@@ -8,6 +8,7 @@
  * The recording is passed on to be written down and is never stored or logged here.
  */
 import express from 'express'
+import { isTester } from './analyzeRoute.js'
 
 export const MAX_BYTES = 24 * 1024 * 1024 // OpenAI accepts 25 MB
 const PER_DAY = Number(process.env.TRANSCRIPTIONS_PER_DAY ?? 5)
@@ -17,11 +18,12 @@ export const audioBody = express.raw({ type: ['audio/*', 'video/mp4', 'video/web
 /**
  * @param {object} deps
  * @param {(token: string) => Promise<{uid: string}>} deps.verifyToken
+ * @param {(uid: string) => Promise<string|null>} [deps.getTier]
  * @param {(uid: string, day: string) => Promise<number>} deps.getUsage
  * @param {(uid: string, day: string) => Promise<void>} deps.addUsage
  * @param {(buffer: Buffer, mimeType: string, languages: string[]) => Promise<string>} deps.transcribe
  */
-export function transcribeHandler({ verifyToken, getUsage, addUsage, transcribe }) {
+export function transcribeHandler({ verifyToken, getTier = async () => null, getUsage, addUsage, transcribe }) {
   return async (req, res) => {
     const header = req.headers?.authorization ?? ''
     const token = header.startsWith('Bearer ') ? header.slice(7) : ''
@@ -35,7 +37,7 @@ export function transcribeHandler({ verifyToken, getUsage, addUsage, transcribe 
 
     const day = new Date().toISOString().slice(0, 10)
     try {
-      if (await getUsage(account.uid, day) >= PER_DAY) return res.status(429).json({ error: 'daily_limit', limit: PER_DAY })
+      if (await getUsage(account.uid, day) >= PER_DAY && !isTester(await getTier(account.uid).catch(() => null))) return res.status(429).json({ error: 'daily_limit', limit: PER_DAY })
       // Counted before the work, so many requests at once can't slip past the limit.
       await addUsage(account.uid, day)
       const text = await transcribe(req.body, String(req.headers['content-type']).split(';')[0], languages)

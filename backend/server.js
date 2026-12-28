@@ -27,6 +27,7 @@ import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js
 import { getAllDreams } from './db.js'
 import { sendMessage } from './whatsapp.js'
 import { registerAdminRoutes } from './adminRoutes.js'
+import { createInvites } from './invites.js'
 
 const {
   WHATSAPP_VERIFY_TOKEN,
@@ -97,6 +98,22 @@ const usageDoc = (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day
 /** Every day this person had a reading: [{ day, count }] */
 const readingDays = async uid => (await db.collection('analysis_usage').where('uid', '==', uid).select('day', 'count').get()).docs.map(d => d.data())
 
+const tierOf = async uid => (await db.collection('users').doc(uid).get()).data()?.tier ?? null
+
+// ── Invite a friend (backend/invites.js) ───────────────────
+const invites = db && createInvites({
+  db,
+  verifyToken: async token => {
+    if (!adminAuth) throw new Error('Firebase Admin not configured')
+    return adminAuth.verifyIdToken(token)
+  },
+  joinedAt: async uid => Date.parse((await adminAuth.getUser(uid)).metadata.creationTime),
+  getUsage: readingDays,
+})
+for (const [method, path, work] of [['get', '/invites', 'show'], ['post', '/invites', 'say'], ['post', '/invites/forget', 'forget']]) {
+  app[method](path, (req, res) => invites ? invites[work](req, res) : res.status(503).json({ error: 'try_again' }))
+}
+
 const whatsapp = createPipeline({
   send: sendMessage,
   download: downloadMedia,
@@ -134,8 +151,7 @@ const whatsapp = createPipeline({
     return dreams
   },
   canRead: async uid => {
-    const tier = (await db.collection('users').doc(uid).get()).data()?.tier ?? null
-    return readingsLeft(tier, await readingDays(uid), today()) > 0
+    return readingsLeft(await tierOf(uid), await readingDays(uid), today(), await invites.extra(uid)) > 0
   },
   countRead: uid => usageDoc(uid, today()).set({ uid, day: today(), count: FieldValue.increment(1) }, { merge: true }),
 })
@@ -210,8 +226,9 @@ app.post('/analyze', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY
     if (!adminAuth) throw new Error('Firebase Admin not configured')
     return adminAuth.verifyIdToken(token)
   },
-  getTier: async uid => (await db.collection('users').doc(uid).get()).data()?.tier ?? null,
+  getTier: tierOf,
   getUsage: readingDays,
+  getExtra: uid => invites.extra(uid),
   addUsage: (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day}`)
     .set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   interpret: dream => interpretDream(dream),
@@ -224,6 +241,7 @@ app.post('/transcribe', needs(accounts, () => Boolean(process.env.OPENAI_API_KEY
     if (!adminAuth) throw new Error('Firebase Admin not configured')
     return adminAuth.verifyIdToken(token)
   },
+  getTier: tierOf,
   getUsage: async (uid, day) => (await spokenDoc(uid, day).get()).data()?.count ?? 0,
   addUsage: (uid, day) => spokenDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   transcribe: transcribeAudio,
@@ -234,6 +252,9 @@ const imageDoc = (uid, day) => db.collection('image_usage').doc(`${uid}_${day}`)
 app.post('/dream-image', imageHandler({
   configured: () => imageConfigured() && Boolean(adminAuth),
   verifyToken: token => adminAuth.verifyIdToken(token),
+  getTier: tierOf,
+  takeExtra: uid => invites.takePicture(uid),
+  returnExtra: uid => invites.returnPicture(uid),
   getUsage: async (uid, day) => (await imageDoc(uid, day).get()).data()?.count ?? 0,
   addUsage: (uid, day) => imageDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   generate: dream => generateDreamImage(dream),
