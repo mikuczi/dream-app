@@ -45,12 +45,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {toasts.map(t => (
             <motion.div
               key={t.id}
-              layout
-              className={`toast toast--${t.tone} glass glass--strong`}
-              initial={{ opacity: 0, y: 18, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.96, transition: { duration: 0.18 } }}
-              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className={`toast toast--${t.tone} panel`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
               onPointerEnter={() => hold(t.id)}
               onPointerLeave={() => schedule(t.id, 2600)}
               onFocus={() => hold(t.id)}
@@ -78,7 +77,6 @@ export interface ConfirmOptions {
   body?: ReactNode
   confirmLabel: string
   tone?: 'danger' | 'accent' | 'neutral'
-  icon?: ReactNode
   /** The exact text (any case) to type before the button works. */
   typed?: string
   typedPrompt?: ReactNode
@@ -113,11 +111,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   )
 }
 
-const TONE_ICON = { danger: 'tone-danger', accent: 'tone-neutral', neutral: 'tone-neutral' } as const
 const TONE_BUTTON = { danger: 'btn--danger-solid', accent: 'btn--primary', neutral: 'btn--primary' } as const
 
 function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose: (r: ConfirmResult) => void }) {
-  const { title, body, confirmLabel, tone = 'danger', icon, typed, typedPrompt, reason } = options
+  const { title, body, confirmLabel, tone = 'danger', typed, typedPrompt, reason } = options
   const [typedValue, setTypedValue] = useState('')
   const [reasonValue, setReasonValue] = useState('')
   const panel = useRef<HTMLFormElement>(null)
@@ -166,20 +163,15 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
       transition={{ duration: 0.2 }}
       onMouseDown={e => { if (e.target === e.currentTarget) onClose(null) }}
     >
-      <motion.form
+      <form
         ref={panel}
         onSubmit={submit}
-        className="dialog glass glass--strong"
+        className="dialog panel"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={body ? bodyId : undefined}
-        initial={{ opacity: 0, scale: 0.94, y: 14 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: 6, transition: { duration: 0.16 } }}
-        transition={{ type: 'spring', stiffness: 440, damping: 32 }}
       >
-        {icon && <div className={`dialog__icon ${TONE_ICON[tone]}`}>{icon}</div>}
         <h2 id={titleId}>{title}</h2>
         {body && <div id={bodyId}>{typeof body === 'string' ? <p>{body}</p> : body}</div>}
 
@@ -213,7 +205,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
             </label>
             <input
               id={`${titleId}-typed`}
-              className="field mono"
+              className="field"
               value={typedValue}
               autoComplete="off"
               spellCheck={false}
@@ -228,7 +220,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
           <button type="button" className="btn" data-cancel onClick={() => onClose(null)}>Cancel</button>
           <button type="submit" className={`btn ${TONE_BUTTON[tone]}`} disabled={!ok}>{confirmLabel}</button>
         </div>
-      </motion.form>
+      </form>
     </motion.div>
   )
 }

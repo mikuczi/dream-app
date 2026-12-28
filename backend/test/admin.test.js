@@ -14,7 +14,7 @@ import { makeStaff } from '../scripts/make-admin.js'
 import { FakeFirestore, FakeAuth, FakeFieldValue } from '../admin/fakes.js'
 
 const PROJECT_INDEXES = JSON.parse(await readFile(new URL('../../firestore.indexes.json', import.meta.url), 'utf8'))
-// The project's indexes without any collection-group ones (what it declares today).
+// The project's indexes without any collection-group ones: before `firebase deploy --only firestore:indexes`.
 const NO_GROUP_INDEXES = {
   indexes: (PROJECT_INDEXES.indexes ?? []).filter(ix => ix.queryScope !== 'COLLECTION_GROUP'),
   fieldOverrides: [],
@@ -120,8 +120,8 @@ async function world({ indexes = PROJECT_INDEXES, firebase = true } = {}) {
   }
 }
 
-const ADMIN_GETS = ['/overview', '/users', '/users/u_ada', '/access', '/log']
-const ADMIN_POSTS = ['/users/u_bo/tier', '/users/u_bo/role', '/users/u_bo/disable', '/users/u_bo/enable', '/users/u_bo/revoke-sessions', '/users/u_bo/delete', '/access']
+const ADMIN_GETS = ['/overview', '/users', '/users/u_ada', '/access', '/log', '/subscriptions', '/analytics', '/readings']
+const ADMIN_POSTS = ['/users/u_bo/tier', '/users/u_bo/role', '/users/u_bo/disable', '/users/u_bo/enable', '/users/u_bo/revoke-sessions', '/users/u_bo/delete', '/access', '/readings/try', '/readings/publish']
 
 // ── Who may call ────────────────────────────────────────────
 
@@ -227,7 +227,7 @@ describe('overview', () => {
       assert.equal(body.readings.today, 3)
       assert.equal(body.readings.last7.at(-2).count, 3)
       assert.equal(body.whatsapp.linkedAccounts, 1)
-      assert.deepEqual(body.plans, { free: 5, premium: 1, ai: 0 })
+      assert.deepEqual(body.plans, { free: 5, premium: 1, ai: 0, tester: 0 })
       assert.deepEqual(body.wall, { public: 2, circle: 1, hidden: 0 })
       assert.deepEqual(body.access, { mode: 'open', listSize: 0 })
       assert.equal(body.dreams.total, 7) // includes the old top-level dreams collection
@@ -270,7 +270,7 @@ describe('people', () => {
     assert.equal(body.people.find(p => p.uid === 'mod1').role, 'moderator')
     assert.equal(body.people.find(p => p.uid === 'u_dis').disabled, true)
     assert.ok(!JSON.stringify(body).includes('1990-01-01'), 'birth dates stay out')
-    assert.deepEqual(body.counts, { all: 6, signed_in: 5, anonymous: 1, paid: 1, staff: 2, disabled: 1, whatsapp: 1 })
+    assert.deepEqual(body.counts, { all: 6, signed_in: 5, anonymous: 1, paid: 1, tester: 0, staff: 2, disabled: 1, whatsapp: 1, web: 0, iphone: 0 })
   })
 
   test('searches by email, name, @username, uid and WhatsApp number', async () => {
@@ -689,6 +689,7 @@ describe('private dream text', () => {
       const reads = [
         '/me', '/overview', '/users', '/users?q=ada', '/users/u_ada', '/users/u_bo', '/users/u_anon',
         '/access', '/wall', '/wall?status=all', '/wall?status=hidden', '/log',
+        '/subscriptions', '/analytics', '/analytics?days=90', '/readings',
       ]
       for (const path of reads) {
         const r = await w.get(path)

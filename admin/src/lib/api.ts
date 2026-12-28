@@ -85,6 +85,20 @@ const MESSAGES: Record<string, string> = {
   not_on_wall: "That post isn't on the wall.",
   needs_index: 'Firestore needs an index for this. See the admin README.',
   bad_id: "That id doesn't look right.",
+  bad_until: "That end date doesn't work. Pick one in the next ten years.",
+  store_plan_running: "They pay for this plan themselves, so only they can end it, in the App Store or on the web.",
+  bad_guide: 'Something in the instructions is empty or too long.',
+  no_change: 'Nothing has changed, so there is nothing to publish.',
+  changed_meanwhile: 'Somebody else published a new version in the meantime. Reload the page and look at it first.',
+  empty_dream: 'Write or pick a dream first.',
+  dream_too_long: 'That dream is too long to try. Keep it under 6,000 characters.',
+  try_limit: "That's 40 tries today, the most in one day. Tomorrow there are 40 more.",
+  readings_not_connected: "This server isn't connected to Claude, so there is nothing to try.",
+  reading_busy: 'Claude is busy right now. Try again in a minute.',
+  reading_config: "The server's key for Claude doesn't work.",
+  reading_upstream: "Claude didn't answer. Try again in a moment.",
+  reading_refusal: "Claude didn't want to read this dream. Try another one.",
+  reading_bad_output: 'The answer came back incomplete. That can happen with a new instruction: try again, or change it back.',
   server_error: 'Something went wrong on the server. Try again.',
 }
 
@@ -93,6 +107,7 @@ export function errorText(err: unknown): string {
     if (err.code === 'invalid_emails' && Array.isArray(err.body?.invalid)) {
       return `${MESSAGES.invalid_emails} ${(err.body.invalid as string[]).slice(0, 3).join(', ')}`
     }
+    if (err.code === 'bad_guide' && typeof err.body?.field === 'string') return `The part “${err.body.field}” is empty or too long.`
     return MESSAGES[err.code] ?? `Something went wrong (${err.code}).`
   }
   return 'Something went wrong. Try again.'

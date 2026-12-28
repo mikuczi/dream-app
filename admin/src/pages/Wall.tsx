@@ -89,7 +89,6 @@ export function Wall({ me }: { me: Me }) {
       body: `“${post.title ?? 'Untitled dream'}” comes off the wall and stories for everyone. ${post.authorName ?? 'The author'} keeps the dream, and you can put it back.`,
       confirmLabel: 'Hide post',
       tone: 'danger',
-      icon: <EyeOff />,
       reason: { label: 'Reason, for the activity log', placeholder: 'Why is it coming down?', suggestions: REASONS },
     })
     if (!r) return
@@ -156,7 +155,6 @@ export function Wall({ me }: { me: Me }) {
       ),
       confirmLabel: 'Remove post',
       tone: 'danger',
-      icon: <Trash />,
     })
     if (!ok) return
     setBusy(post.id)
@@ -181,16 +179,15 @@ export function Wall({ me }: { me: Me }) {
   return (
     <>
       <header className="page-head">
-        <div className="page-head__text">
-          <div className="label">Wall</div>
-          <h1 className="h1">Moderation</h1>
+        <div>
+          <h1 className="h1">The wall</h1>
           <p>
             Dreams people chose to share. Hiding takes a post off the wall and stories and can be undone. Removing deletes it,
             and the dream goes back to private in its author's journal.
           </p>
         </div>
         <button type="button" className="btn" onClick={() => setNonce(n => n + 1)} disabled={loading}>
-          <RefreshCw className={loading && posts ? 'spin' : undefined} />Refresh
+          <RefreshCw />Refresh
         </button>
       </header>
 
@@ -212,7 +209,7 @@ export function Wall({ me }: { me: Me }) {
       </div>
 
       {error && (
-        <div className="notice notice--danger" style={{ marginBottom: 16 }}>
+        <div className="notice notice--danger">
           <Ban /><span style={{ flex: 1 }}>{errorText(error)}</span>
           <button type="button" className="btn btn--sm" onClick={() => setNonce(n => n + 1)}>Try again</button>
         </div>
@@ -221,7 +218,7 @@ export function Wall({ me }: { me: Me }) {
       {!posts && loading && (
         <div className="wall" aria-busy="true">
           {[150, 210, 180, 240].map((h, i) => (
-            <div key={i} className="post glass" style={{ minHeight: h }}>
+            <div key={i} className="post panel" style={{ minHeight: h }}>
               <div className="post__head"><Skeleton w={30} h={30} r={15} /><Skeleton w={120} h={12} /></div>
               <Skeleton w="70%" h={20} />
               <Skeleton h={12} /><Skeleton w="85%" h={12} />
@@ -231,7 +228,7 @@ export function Wall({ me }: { me: Me }) {
       )}
 
       {status === 'reported' && people.map(p => (
-        <div key={p.uid} className="notice" style={{ marginBottom: 12 }}>
+        <div key={p.uid} className="notice">
           <Flag />
           <span style={{ flex: 1 }}>
             <b>{me.role === 'admin' ? <a className="event__link" href={`#/people/${encodeURIComponent(p.uid)}`}>{p.name ?? 'Someone'}</a> : p.name ?? 'Someone'}</b>
@@ -242,17 +239,16 @@ export function Wall({ me }: { me: Me }) {
       ))}
 
       {posts && posts.length === 0 && !(status === 'reported' && people.length > 0) && !loading && (
-        <div className="glass"><Empty icon={<MessagesSquare />} title={empty[0]}>{empty[1]}</Empty></div>
+        <div className="panel"><Empty icon={<MessagesSquare />} title={empty[0]}>{empty[1]}</Empty></div>
       )}
 
       {posts && posts.length > 0 && (
         <div className="wall" style={{ opacity: loading ? 0.55 : 1, transition: 'opacity 0.2s ease' }}>
           <AnimatePresence initial={false}>
-            {posts.map((post, i) => (
+            {posts.map(post => (
               <PostCard
                 key={post.id}
                 post={post}
-                index={i}
                 busy={busy === post.id}
                 canOpenPeople={me.role === 'admin'}
                 onKeep={() => keep(post)}
@@ -274,9 +270,8 @@ export function Wall({ me }: { me: Me }) {
   )
 }
 
-function PostCard({ post, index, busy, canOpenPeople, onKeep, onHide, onRestore, onRemove }: {
+function PostCard({ post, busy, canOpenPeople, onKeep, onHide, onRestore, onRemove }: {
   post: WallPost
-  index: number
   busy: boolean
   canOpenPeople: boolean
   onKeep: () => void
@@ -289,21 +284,21 @@ function PostCard({ post, index, busy, canOpenPeople, onKeep, onHide, onRestore,
   const author = post.authorName ?? 'Someone'
   return (
     <motion.article
-      className={`post glass${post.hidden ? ' post--hidden' : ''}`}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.22 } }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1], delay: Math.min(index % PAGE, 10) * 0.045 }}
+      className={`post panel${post.hidden ? ' post--hidden' : ''}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
     >
       <div className="post__head">
         <Avatar id={post.authorId ?? post.id} name={author} photo={post.authorPhoto} size={30} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="ellipsis" style={{ fontWeight: 500, fontSize: 13.5 }}>
+          <div className="ellipsis" style={{ fontWeight: 500 }}>
             {canOpenPeople && post.authorId
               ? <a className="event__link" href={`#/people/${encodeURIComponent(post.authorId)}`}>{author}</a>
               : author}
           </div>
-          <div className="faint" style={{ fontSize: 12 }} title={fullDate(post.createdAt)}>{ago(post.createdAt)}</div>
+          <div className="faint" title={fullDate(post.createdAt)}>{ago(post.createdAt)}</div>
         </div>
         <span className={`badge badge--${post.visibility}`}>
           {post.visibility === 'public' ? <Globe /> : <UsersRound />}{post.visibility === 'public' ? 'Public' : 'Circle'}
@@ -323,7 +318,7 @@ function PostCard({ post, index, busy, canOpenPeople, onKeep, onHide, onRestore,
         <div className="post__meta">
           {post.mood && <span style={{ textTransform: 'capitalize' }}>{post.mood}</span>}
           {post.inStory && <span><Clock />In stories</span>}
-          {post.tags.slice(0, 5).map(t => <span key={t} className="tag">#{t}</span>)}
+          {post.tags.slice(0, 5).map(t => <span key={t}>#{t}</span>)}
         </div>
       )}
 

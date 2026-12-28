@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { Activity, KeyRound, LayoutGrid, LogOut, MessagesSquare, MoonStar, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BookOpen, ChartNoAxesColumn, KeyRound, LayoutGrid, LogOut, MessagesSquare, Users, WalletCards, type LucideIcon } from 'lucide-react'
 import { ApiError, apiGet, DEMO, errorText, setLostAccessHandler, setTokenProvider } from './lib/api'
 import { auth, firebaseConfigured, signInWithGoogle, signOut, watchUser, type User } from './lib/firebase'
 import type { Me } from './lib/types'
 import { ROLE_LABEL } from './lib/format'
+import { DoorMark } from './components/DoorMark'
 import { Avatar } from './components/ui'
 import { ConfirmProvider, ToastProvider } from './components/feedback'
 import { Gate, type Session } from './pages/Gate'
 import { Overview } from './pages/Overview'
 import { People } from './pages/People'
+import { Subscriptions } from './pages/Subscriptions'
+import { Analytics } from './pages/Analytics'
+import { Readings } from './pages/Readings'
 import { Access } from './pages/Access'
 import { Wall } from './pages/Wall'
 import { ActivityLog } from './pages/Activity'
@@ -176,13 +180,16 @@ function Root() {
   )
 }
 
-// ── Routes: #/overview, #/people, #/people/<uid>, #/access, #/wall, #/activity ──
+// ── Routes: #/overview, #/people, #/people/<uid>, #/subscriptions … ──
 
-type Page = 'overview' | 'people' | 'access' | 'wall' | 'activity'
+type Page = 'overview' | 'people' | 'subscriptions' | 'analytics' | 'readings' | 'access' | 'wall' | 'activity'
 
 const NAV: { page: Page; label: string; Icon: LucideIcon; adminOnly: boolean }[] = [
   { page: 'overview', label: 'Overview', Icon: LayoutGrid, adminOnly: true },
   { page: 'people', label: 'People', Icon: Users, adminOnly: true },
+  { page: 'subscriptions', label: 'Subscriptions', Icon: WalletCards, adminOnly: true },
+  { page: 'analytics', label: 'Analytics', Icon: ChartNoAxesColumn, adminOnly: true },
+  { page: 'readings', label: 'Dream readings', Icon: BookOpen, adminOnly: true },
   { page: 'access', label: 'Access', Icon: KeyRound, adminOnly: true },
   { page: 'wall', label: 'Wall', Icon: MessagesSquare, adminOnly: false },
   { page: 'activity', label: 'Activity', Icon: Activity, adminOnly: true },
@@ -222,37 +229,32 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="sidebar__panel glass">
-          <a className="brand" href={`#/${allowed[0].page}`} style={{ textDecoration: 'none' }}>
-            <span className="brand__mark"><MoonStar /></span>
-            <span className="brand__text">
-              <span className="brand__name">Speak with Dreams</span>
-              <span className="label brand__label" style={{ display: 'block' }}>Admin</span>
-            </span>
-          </a>
-          <nav className="nav" aria-label="Sections">
-            {allowed.map(n => (
-              <a key={n.page} href={`#/${n.page}`} className="nav__item" aria-current={n.page === page ? 'page' : undefined} title={n.label}>
-                {n.page === page && (
-                  <motion.span layoutId="nav-highlight" className="nav__highlight" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />
-                )}
-                <n.Icon />
-                <span className="nav__label">{n.label}</span>
-              </a>
-            ))}
-          </nav>
-          <div className="sidebar__foot">
-            {DEMO && <span className="demo-pill" title="Invented people and dreams. Nothing here is real."><Sparkles size={12} /><span>Demo data</span></span>}
-            <div className="me">
-              <Avatar id={me.uid} name={name} photo={me.photoURL} size={32} />
-              <div className="me__text">
-                <div className="ellipsis me__email" title={me.email ?? undefined}>{name}</div>
-                <div className="label" style={{ marginTop: 3 }}>{ROLE_LABEL[me.role]}</div>
-              </div>
-              <button type="button" className="btn btn--ghost btn--icon" onClick={onSignOut} title="Sign out" aria-label="Sign out">
-                <LogOut />
-              </button>
+        <a className="brand" href={`#/${allowed[0].page}`}>
+          <DoorMark />
+          <span className="brand__text">
+            <span className="brand__name">Speak with Dreams</span>
+            <span className="label">Admin</span>
+          </span>
+        </a>
+        <nav className="nav" aria-label="Sections">
+          {allowed.map(n => (
+            <a key={n.page} href={`#/${n.page}`} className="nav__item" aria-current={n.page === page ? 'page' : undefined} title={n.label}>
+              <n.Icon />
+              <span className="nav__label">{n.label}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar__foot">
+          {DEMO && <span className="badge demo-pill" title="Invented people and dreams. Nothing here is real.">Made-up people</span>}
+          <div className="me">
+            <Avatar id={me.uid} name={name} photo={me.photoURL} size={34} />
+            <div className="me__text">
+              <div className="ellipsis" title={me.email ?? undefined}>{name}</div>
+              <div className="label">{ROLE_LABEL[me.role]}</div>
             </div>
+            <button type="button" className="btn btn--ghost btn--icon" onClick={onSignOut} title="Sign out" aria-label="Sign out">
+              <LogOut />
+            </button>
           </div>
         </div>
       </aside>
@@ -261,13 +263,16 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         <motion.main
           key={page}
           className="main"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
         >
           {page === 'overview' && <Overview me={me} />}
           {page === 'people' && <People me={me} uid={route.page === 'people' ? route.uid : null} />}
+          {page === 'subscriptions' && <Subscriptions />}
+          {page === 'analytics' && <Analytics />}
+          {page === 'readings' && <Readings />}
           {page === 'access' && <Access me={me} />}
           {page === 'wall' && <Wall me={me} />}
           {page === 'activity' && <ActivityLog me={me} />}

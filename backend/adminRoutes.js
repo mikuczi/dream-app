@@ -1,6 +1,6 @@
 /**
  * Admin API for Speak with Dreams: people, plans, roles, access, wall moderation and the
- * activity log.
+ * activity log. The numbers and the reading instructions are in adminStats.js.
  *
  *   registerAdminRoutes(app, { db, adminAuth, FieldValue })
  *
@@ -20,13 +20,19 @@
 import { forgetInvites } from './invites.js'
 import express from 'express'
 import { dailyLimit } from './analyzeRoute.js'
+import { createApple } from './apple.js'
+import { createCosts } from './costs.js'
+import { createGuide } from './readingGuide.js'
+import { createPlans, describePlan, storeRuns } from './plans.js'
+import { addStatsRoutes, costDays, monthDays } from './adminStats.js'
 
 const DAY = 86_400_000
-const TIERS = new Set(['premium', 'ai', 'tester']) // tester: no limits, doesn't pay
+const TIERS = new Set(['premium', 'ai', 'tester']) // a tester has no limits and doesn't pay
 const ROLES = ['user', 'moderator', 'admin']
 const RANK = { user: 0, moderator: 1, admin: 2 }
 const WALL = ['public', 'circle']
 const REPORT_REASONS = new Set(['hate', 'sexual', 'harassment', 'self-harm', 'spam', 'other']) // as in src/lib/safety.ts
+const MAX_PLAN_MS = 10 * 366 * DAY // the furthest end date a plan given by hand can have
 const SCAN_PAGES = 10 // Auth lists 1000 accounts per call, so the admin reads up to 10,000
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PROVIDERS = { 'google.com': 'google', 'apple.com': 'apple', password: 'email', phone: 'phone', 'github.com': 'github' }
@@ -135,7 +141,10 @@ const byAsc = key => (a, b) => {
 
 // ── Shapes sent to the admin app ────────────────────────────
 
-function personRow(uid, record, profile = {}, phones = []) {
+/** Where somebody opens the app, as counted by activity.js. Empty until they've opened a version that says so. */
+const appsOf = seen => ['web', 'ios'].filter(p => seen?.[p]).map(p => ({ platform: p, last: seen[p], version: text(seen[`${p}Version`], 40) }))
+
+function personRow(uid, record, profile = {}, phones = [], seen = null) {
   const providers = (record?.providerData ?? []).map(p => PROVIDERS[p.providerId] ?? p.providerId)
   const anonymous = Boolean(record) && providers.length === 0
   return {
@@ -153,6 +162,7 @@ function personRow(uid, record, profile = {}, phones = []) {
     tier: TIERS.has(profile.tier) ? profile.tier : null,
     role: roleFromClaims(record?.customClaims),
     whatsapp: phones.length > 0,
+    apps: appsOf(seen),
     authMissing: !record, // data left behind without an account
   }
 }
@@ -239,7 +249,8 @@ async function deleteRefs(db, refs) {
 /**
  * Deletes an account and its data: the Auth user, users/{uid} with every subcollection, their
  * wall posts (with comments and likes), their WhatsApp links, inbox and link codes, reading
- * counters, their entries in other people's follow lists, and old top-level WhatsApp dreams.
+ * counters, the days they opened the app, a plan given by hand, their entries in other people's
+ * follow lists, and old top-level WhatsApp dreams.
  * Comments on other people's posts and places in other people's circles need collection-group
  * indexes; without them those counts come back as 'needs_index'.
  * The account is disabled first and deleted last, so a run that fails part-way can be repeated.
@@ -278,9 +289,10 @@ export async function deleteAccount({ db, adminAuth, FieldValue, forgetPictures 
 
   await forgetInvites(db, uid)
   const pictures = await forgetPictures(uid)
-  for (const counter of ['image_usage', 'transcribe_usage']) {
+  for (const counter of ['image_usage', 'transcribe_usage', 'app_activity']) {
     await deleteRefs(db, (await db.collection(counter).where('uid', '==', uid).select().get()).docs.map(d => d.ref))
   }
+  await deleteRefs(db, [db.collection('app_seen').doc(uid), db.collection('plan_grants').doc(uid)])
   const emails = await db.collection('emails').where('uid', '==', uid).get() // finds people by address for circle invites
   await deleteRefs(db, emails.docs.map(d => d.ref))
 
@@ -347,9 +359,12 @@ const FILTERS = {
   signed_in: p => !p.anonymous,
   anonymous: p => p.anonymous,
   paid: p => p.tier === 'premium' || p.tier === 'ai',
+  tester: p => p.tier === 'tester',
   staff: p => p.role !== 'user',
   disabled: p => p.disabled,
   whatsapp: p => p.whatsapp,
+  web: p => p.apps.some(a => a.platform === 'web'),
+  iphone: p => p.apps.some(a => a.platform === 'ios'),
 }
 const SORTS = {
   newest: byDesc('createdAt'),
@@ -358,7 +373,18 @@ const SORTS = {
   name: (a, b) => (a.name ?? a.email ?? '\uffff').localeCompare(b.name ?? b.email ?? '\uffff'),
 }
 
-export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPictures }) {
+/**
+ * @param {object} deps
+ * @param {(dream: object, guide: object, onSpent: Function) => Promise<object>} [deps.tryReading]
+ *        reads one example dream with a draft of the instructions; left out when readings aren't connected
+ * `plans`, `guide` and `costs` are the server's own, so a change here is live there at once.
+ */
+export function registerAdminRoutes(app, {
+  db, adminAuth, FieldValue, forgetPictures, tryReading,
+  plans = db && createPlans({ db, FieldValue, syncStore: createApple({ db }).sync }),
+  guide = db && createGuide({ db }),
+  costs = db && createCosts({ db, FieldValue }),
+}) {
   const router = express.Router()
   const deps = { db, adminAuth, FieldValue, forgetPictures }
 
@@ -462,6 +488,8 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
     return { byUid, numbers: snap.size }
   }
 
+  const loadSeen = async () => new Map((await db.collection('app_seen').get()).docs.map(d => [d.id, d.data()]))
+
   async function getRecord(uid) {
     try {
       return await adminAuth.getUser(uid)
@@ -487,8 +515,8 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
   }
 
   async function personFor(uid) {
-    const [{ record, profile }, phones] = await Promise.all([findAccount(uid), phonesOf(uid)])
-    return personRow(uid, record, profile, phones.map(d => d.id))
+    const [{ record, profile }, phones, seen] = await Promise.all([findAccount(uid), phonesOf(uid), db.collection('app_seen').doc(uid).get()])
+    return personRow(uid, record, profile, phones.map(d => d.id), seen.data())
   }
 
   async function requireRecord(uid) {
@@ -517,7 +545,11 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
     const weekAgo = now - 7 * DAY
     const days = lastDays(30, now)
     const week = days.slice(-7)
-    const [{ accounts, truncated }, links, usage, premium, ai, dreamsTotal, dreamsWeek, wall, whitelist, recent] = await Promise.all([
+    await plans.settleDue()
+    const [seen, month, tester, { accounts, truncated }, links, usage, premium, ai, dreamsTotal, dreamsWeek, wall, whitelist, recent] = await Promise.all([
+      loadSeen(),
+      costDays(db, monthDays(now)),
+      count(db.collection('users').where('tier', '==', 'tester')),
       scanAccounts(),
       loadLinks(),
       db.collection('analysis_usage').where('day', '>=', week[0]).select('day', 'count').get(),
@@ -558,7 +590,12 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
       generatedAt: new Date(now).toISOString(),
       truncated,
       people: { ...people, signups: [...signups.values()] },
-      plans: { free: Math.max(0, accounts.length - premium - ai), premium, ai },
+      plans: { free: Math.max(0, accounts.length - premium - ai - tester), premium, ai, tester },
+      apps: {
+        web: [...seen.values()].filter(s => s.web).length,
+        ios: [...seen.values()].filter(s => s.ios).length,
+      },
+      aiCost: { month: month.usd, today: month.days.at(-1).usd, perReading: month.perReading.usd },
       dreams: { total: dreamsTotal, thisWeek: dreamsWeek },
       readings: { today: readings.get(week.at(-1)), last7: [...readings].map(([day, n]) => ({ day, count: n })) },
       whatsapp: { linkedAccounts: links.byUid.size, linkedNumbers: links.numbers },
@@ -576,8 +613,8 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
     const limit = clampInt(req.query.limit, 1, 200, 50)
     const offset = clampInt(req.query.offset, 0, 1_000_000, 0)
 
-    const [{ accounts, truncated }, profiles, links] = await Promise.all([scanAccounts(), loadProfiles(), loadLinks()])
-    let rows = accounts.map(a => personRow(a.uid, a, profiles.get(a.uid), links.byUid.get(a.uid)))
+    const [{ accounts, truncated }, profiles, links, seen] = await Promise.all([scanAccounts(), loadProfiles(), loadLinks(), loadSeen()])
+    let rows = accounts.map(a => personRow(a.uid, a, profiles.get(a.uid), links.byUid.get(a.uid), seen.get(a.uid)))
     if (q) {
       const digits = q.replace(/\D/g, '')
       const handle = q.replace(/^@/, '')
@@ -594,10 +631,16 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
 
   router.get('/users/:uid', adminOnly, async (req, res) => {
     const { uid } = req.params
+    await findAccount(uid) // 404 before anything is written
+    await plans.settle(uid)
     const { record, profile } = await findAccount(uid)
     const dreams = db.collection('users').doc(uid).collection('dreams')
     const days = lastDays(7)
-    const [phones, total, shared, circle, whatsappDreams, latest, usage, posts, history] = await Promise.all([
+    const [seen, activity, grant, subs, phones, total, shared, circle, whatsappDreams, latest, usage, posts, history] = await Promise.all([
+      db.collection('app_seen').doc(uid).get(),
+      db.getAll(...lastDays(14).map(day => db.collection('app_activity').doc(`${uid}_${day}`))),
+      plans.grant(uid),
+      plans.bought(uid),
       phonesOf(uid),
       count(dreams),
       count(dreams.where('visibility', '==', 'public')),
@@ -613,10 +656,15 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
 
     res.json({
       person: {
-        ...personRow(uid, record, profile, phones.map(d => d.id)),
+        ...personRow(uid, record, profile, phones.map(d => d.id), seen.data()),
         emailVerified: Boolean(record?.emailVerified),
         zodiacSign: text(profile.zodiacSign, 20),
         sessionsValidSince: toIso(record?.tokensValidAfterTime),
+      },
+      plan: describePlan({ tier, grant, subs }),
+      opened: {
+        since: seen.data()?.first ?? null,
+        last14: lastDays(14).map((day, i) => ({ day, web: Boolean(activity[i].get('web')), ios: Boolean(activity[i].get('ios')) })),
       },
       dreams: {
         total,
@@ -637,12 +685,19 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
     if (!req.body || !Object.hasOwn(req.body, 'tier')) throw new HttpError(400, 'bad_tier')
     const tier = req.body.tier
     if (tier !== null && !TIERS.has(tier)) throw new HttpError(400, 'bad_tier')
+    // `until` (ISO) makes a plan end by itself; without it, it has no end
+    const until = tier && req.body.until ? Date.parse(req.body.until) : null
+    if (until !== null && !(until > Date.now() && until < Date.now() + MAX_PLAN_MS)) throw new HttpError(400, 'bad_until')
     const { uid } = req.params
     const { record, profile } = await findAccount(uid)
     const from = TIERS.has(profile.tier) ? profile.tier : null
-    if (from !== tier) {
-      await db.collection('users').doc(uid).set({ tier, _updatedAt: FieldValue.serverTimestamp() }, { merge: true })
-      await audit(req, 'user.tier', userTarget(uid, record, profile), { from, to: tier })
+    const [grant, subs] = await Promise.all([plans.grant(uid), plans.bought(uid)])
+    // Only the person (or the shop) can end a plan they pay for
+    if (tier === null && !grant && subs.some(s => storeRuns(s))) throw new HttpError(409, 'store_plan_running')
+    if (from !== tier || (grant?.until ?? null) !== until) {
+      const target = userTarget(uid, record, profile)
+      await plans.give(uid, { tier, until }, { by: { uid: req.staff.uid, email: req.staff.email }, label: target.label })
+      await audit(req, 'user.tier', target, { from, to: tier, ...(until ? { until: new Date(until).toISOString() } : {}) })
     }
     res.json({ ok: true, person: await personFor(uid) })
   })
@@ -923,6 +978,8 @@ export function registerAdminRoutes(app, { db, adminAuth, FieldValue, forgetPict
     const page = snap.docs.slice(0, limit)
     res.json({ entries: page.map(logEntry), nextBefore: snap.size > limit ? page.at(-1).id : null })
   })
+
+  addStatsRoutes(router, { db, adminOnly, audit, HttpError, scanAccounts, loadProfiles, loadSeen, personRow, orNull, guide, costs, plans, tryReading, tiers: TIERS })
 
   router.use((_req, res) => res.status(404).json({ error: 'not_found' }))
 

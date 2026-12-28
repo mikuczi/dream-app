@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Crown, Info, Lock, MoonStar, RefreshCw, Shield, UserRound } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { DEMO } from '../lib/api'
 import type { Me } from '../lib/types'
+import { DoorMark } from '../components/DoorMark'
 import { GoogleGlyph, Spinner } from '../components/ui'
 import type { DemoRole } from '../App'
 
@@ -22,35 +23,22 @@ export function Gate({ session, onGoogle, onDemo, onSignOut, onRetry }: {
 }) {
   return (
     <div className="gate">
-      <motion.div
-        className="gate__card glass"
-        initial={{ opacity: 0, y: 22, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <motion.div
-          className="gate__mark brand__mark"
-          initial={{ rotate: -18, scale: 0.8, opacity: 0 }}
-          animate={{ rotate: 0, scale: 1, opacity: 1 }}
-          transition={{ duration: 1, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
-        >
-          <MoonStar />
-        </motion.div>
-        <h1>Speak with Dreams</h1>
-        <div className="label">Admin</div>
+      <div className="gate__card">
+        <div className="gate__mark"><DoorMark size={84} /></div>
+        <h1>Behind the door</h1>
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={session.state}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.25 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
           >
             <GateBody session={session} onGoogle={onGoogle} onDemo={onDemo} onSignOut={onSignOut} onRetry={onRetry} />
           </motion.div>
         </AnimatePresence>
-      </motion.div>
+      </div>
     </div>
   )
 }
@@ -83,20 +71,20 @@ function GateBody({ session, onGoogle, onDemo, onSignOut, onRetry }: Parameters<
     case 'signed-out':
       return DEMO ? (
         <>
-          <p>A demo with invented people and dreams, served by this dev server. Nothing here touches Firebase.</p>
+          <p>The admin side of Speak with Dreams, with made-up people. Nothing here is real.</p>
           {session.notice && (
             <div className="notice" style={{ textAlign: 'left', marginBottom: 16 }}><Info /><span>{session.notice}</span></div>
           )}
           <div className="gate__actions">
-            <button type="button" className="btn btn--primary btn--lg" onClick={() => onDemo('admin')}><Crown />Enter as admin</button>
-            <button type="button" className="btn btn--lg" onClick={() => onDemo('moderator')}><Shield />Enter as moderator</button>
-            <button type="button" className="btn btn--ghost" onClick={() => onDemo('member')}><UserRound />Try a member account</button>
+            <button type="button" className="btn btn--primary btn--lg" onClick={() => onDemo('admin')}>Enter as admin</button>
+            <button type="button" className="btn btn--lg" onClick={() => onDemo('moderator')}>Enter as moderator</button>
+            <button type="button" className="btn btn--ghost" onClick={() => onDemo('member')}>Try a member account</button>
           </div>
-          <div className="gate__foot">Changes last until the dev server restarts.</div>
+          <div className="gate__foot">What you change here is gone when the demo restarts.</div>
         </>
       ) : (
         <>
-          <p>Sign in with the Google account that has admin or moderator access.</p>
+          <p>The admin side of Speak with Dreams. Sign in with the Google account that has a staff role.</p>
           {session.notice && (
             <div className="notice" style={{ textAlign: 'left', marginBottom: 16 }}><Info /><span>{session.notice}</span></div>
           )}
@@ -111,10 +99,10 @@ function GateBody({ session, onGoogle, onDemo, onSignOut, onRetry }: Parameters<
       return (
         <>
           <p style={{ marginBottom: 16 }}>{session.message}</p>
-          {session.email && <div className="faint" style={{ fontSize: 13, marginBottom: 22 }}>Signed in as {session.email}</div>}
+          {session.email && <div className="faint" style={{ marginBottom: 22 }}>Signed in as {session.email}</div>}
           <div className="gate__actions">
-            {session.canRetry && <button type="button" className="btn btn--primary btn--lg" onClick={onRetry}><RefreshCw />Check again</button>}
-            <button type="button" className="btn btn--lg" onClick={onSignOut}><Lock />{DEMO ? 'Back' : 'Use another account'}</button>
+            {session.canRetry && <button type="button" className="btn btn--primary btn--lg" onClick={onRetry}>Check again</button>}
+            <button type="button" className="btn btn--lg" onClick={onSignOut}>{DEMO ? 'Back' : 'Use another account'}</button>
           </div>
         </>
       )

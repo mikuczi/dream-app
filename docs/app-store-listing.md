@@ -101,7 +101,7 @@ One group, called **Premium**, with two subscriptions at the same level:
 
 ## App Privacy answers
 
-Tracking: **No**. Everything below is **linked to the person** and used for **App Functionality** only. It matches the privacy file inside the app.
+Tracking: **No**. Everything below is **linked to the person** and used for **App Functionality** only, except Product Interaction, which is for **Analytics**. It has to match the privacy file inside the app (`ios/App/App/PrivacyInfo.xcprivacy`).
 
 | Apple's name | Why |
 |---|---|
@@ -113,6 +113,7 @@ Tracking: **No**. Everything below is **linked to the person** and used for **Ap
 | Audio Data | Only with "More accurate transcripts" switched on. It isn't kept |
 | Other User Content | Dreams, the pictures made from them, comments, and the words other members see with Dream twin |
 | Purchase History | Which plan was bought |
+| Product Interaction | The days the app was opened and which version, counted on our own server. Purpose: **Analytics** |
 | Other Data Types | Birthday, if given |
 
 ## Age rating

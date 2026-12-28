@@ -11,6 +11,9 @@
 import { readFileSync } from 'node:fs'
 import express from 'express'
 import { registerAdminRoutes } from '../adminRoutes.js'
+import { createCosts } from '../costs.js'
+import { createGuide, ORIGINAL } from '../readingGuide.js'
+import { createPlans } from '../plans.js'
 import { FakeFirestore, FakeAuth, FakeFieldValue } from './fakes.js'
 
 export const DEMO_TOKENS = { admin: 'demo-admin', moderator: 'demo-moderator', member: 'demo-member' }
@@ -177,9 +180,125 @@ export async function seedDemo(db, auth, { now = Date.now() } = {}) {
     await db.collection('admin_log').add({ at: iso(now - daysAgo * DAY), action, actor: who, target, targetUid, details })
   }
 
+  await seedUse(db, people, { now, iso, day, put })
+
   auth.tokenFor('demo_admin', DEMO_TOKENS.admin)
   auth.tokenFor('demo_mod', DEMO_TOKENS.moderator)
   auth.tokenFor(people[0].uid, DEMO_TOKENS.member)
+}
+
+/** Plans, visits and costs. It has its own random numbers, so the people and dreams above stay the same. */
+async function seedUse(db, people, { now, iso, day, put }) {
+  const rnd = random(77)
+  const at = i => people[i].uid
+
+  // Plans: bought in the App Store, on the web, with a test account, and given by hand
+  const store = (i, { shop = 'apple', year = false, since, until, ...more }) => put(`${shop}_subscriptions/demo_${i}`, {
+    uid: at(i), since: now - since * DAY, until: now + until * DAY, renews: true, ...more,
+    ...(shop === 'apple' ? { productId: `com.speakwithdreams.premium.${year ? 'year' : 'month'}`, environment: more.environment ?? 'Production' } : { period: year ? 'year' : 'month' }),
+  })
+  await store(4, { since: 41, until: 19 })
+  await store(9, { since: 25, until: 6, renews: false })
+  await store(13, { since: 12, until: 353, year: true })
+  await store(16, { shop: 'stripe', since: 8, until: 357, year: true })
+  await store(23, { since: 3, until: 27, environment: 'Sandbox' })
+  await store(5, { since: 48, until: -17 })
+  await store(8, { since: 20, until: -14, revoked: true })
+  const byHand = { by: { uid: 'demo_admin', email: 'you@example.com' } }
+  await put(`plan_grants/${at(2)}`, { uid: at(2), tier: 'premium', at: iso(now - 6 * DAY), until: now + 24 * DAY, label: `${people[2].username}@example.com`, ...byHand })
+  await put(`plan_grants/${at(7)}`, { uid: at(7), tier: 'tester', at: iso(now - 15 * DAY), until: null, label: `${people[7].username}@example.com`, ...byHand })
+  await put(`users/${at(7)}`, { ...(await db.doc(`users/${at(7)}`).get()).data(), tier: 'tester' })
+
+  // Who opened the app, where, and with which version
+  const COUNTING = 45
+  for (const [i, p] of people.entries()) {
+    if (i === 21 || i === 26) continue // still on a version that doesn't say so
+    const where = p.anonymous || i % 5 === 3 ? ['ios'] : i % 6 === 0 ? ['web', 'ios'] : ['web']
+    const joined = Math.floor((now - p.createdAt) / DAY)
+    const stops = p.active ? 0 : Math.floor(joined * rnd())
+    const habit = 0.25 + rnd() * 0.6
+    const seen = {}
+    for (let back = Math.min(joined, COUNTING); back >= stops; back--) {
+      if (rnd() > habit && back !== stops) continue
+      const on = where.filter(() => where.length === 1 || rnd() < 0.7)
+      if (!on.length) continue
+      const d = day(now - back * DAY)
+      const record = { uid: p.uid, day: d }
+      for (const w of on) {
+        record[w] = true
+        record[`${w}Version`] = w === 'ios' ? (back > 9 || i % 4 === 1 ? '1.0 (1)' : '1.0 (2)') : back > 5 ? '2026-12-10' : '2026-12-28'
+        seen[w] = d; seen[`${w}Version`] = record[`${w}Version`]
+        seen.last = seen[w]
+        seen.first ??= seen[w]
+      }
+      await put(`app_activity/${p.uid}_${d}`, record)
+    }
+    if (seen.last) await put(`app_seen/${p.uid}`, { uid: p.uid, ...seen })
+  }
+
+  for (const [i, by, done] of [[11, 0, true], [18, 0, true], [24, 3, true], [27, 12, false]]) {
+    await put(`invites/${at(i)}`, { by: at(by), byName: people[by].name, status: done ? 'done' : 'waiting', at: iso(now - (3 + i) * DAY) })
+  }
+
+  // The instructions, changed twice
+  const guides = [
+    { ...ORIGINAL, voice: ORIGINAL.voice.replace('50 to 90 words.', '40 to 70 words.') },
+    { ...ORIGINAL, voice: ORIGINAL.voice.replace('50 to 90 words.', '40 to 70 words.'), question: 'one open question the dreamer could carry through today, in at most 15 words.' },
+  ]
+  for (const [i, guide] of guides.entries()) {
+    const record = { version: i + 1, guide, note: ['Shorter readings', 'A shorter question at the end'][i], at: iso(now - [18, 5][i] * DAY), by: byHand.by }
+    await put(`reading_guide/v${i + 1}`, record)
+    if (i === guides.length - 1) await put('reading_guide/live', record)
+  }
+
+  // Readings, pictures and recordings, and what they cost. Measuring began 24 days ago.
+  const dreamers = people.filter(p => !p.anonymous)
+  for (let back = 45; back >= 0; back--) {
+    const d = day(now - back * DAY)
+    let readings = 0
+    for (const [i, p] of dreamers.entries()) {
+      if (p.createdAt > now - back * DAY) continue
+      const doc = await db.doc(`analysis_usage/${p.uid}_${d}`).get()
+      if (doc.exists) readings += doc.data().count
+      else if (back > 6 && rnd() < 0.55) {
+        const n = 1 + Math.floor(rnd() * (p.tier ? 4 : 2.6))
+        await put(`analysis_usage/${p.uid}_${d}`, { uid: p.uid, day: d, count: n })
+        readings += n
+      }
+      if (rnd() < (p.tier ? 0.3 : 0.07)) await put(`image_usage/${p.uid}_${d}`, { uid: p.uid, day: d, count: 1 + Math.floor(rnd() * 2) })
+      if (i % 3 === 0 && rnd() < 0.2) await put(`transcribe_usage/${p.uid}_${d}`, { uid: p.uid, day: d, count: 1 })
+    }
+    if (back > 24) continue
+    const version = back > 18 ? 0 : back > 5 ? 1 : 2
+    const out = [2050, 1800, 1700][version] * (0.94 + rnd() * 0.12)
+    const each = (940 * 4 + out * 20) / 1e6 // the price of Opus 5.5
+    const failed = rnd() < 0.15 ? 1 : 0
+    const tries = back === 18 ? 8 : back === 5 ? 5 : 0
+    await put(`ai_costs/${d}`, {
+      day: d, readings, readingUsd: readings * each, failed, failedUsd: failed * each, tries, tryUsd: tries * each, notes: Math.floor(rnd() * 3),
+      tokensIn: (readings + failed + tries) * 940, tokensOut: (readings + failed + tries) * out, versions: { [`v${version}`]: { n: readings, usd: readings * each } },
+    })
+  }
+}
+
+/** Stands in for Claude: always the same invented reading, marked as made up. */
+async function madeUpReading(_dream, guide, onSpent) {
+  await new Promise(done => setTimeout(done, 1200))
+  await onSpent({ model: guide.model, usage: { input_tokens: 940, output_tokens: { low: 1100, medium: 1700, high: 2900 }[guide.effort] }, ok: true, madeUp: true })
+  return {
+    title: 'Small white birds',
+    mood: 'strange',
+    tags: ['teeth', 'birds', 'school', 'mother'],
+    interpretations: [
+      { framework: 'jungian', text: 'Something you thought you were losing leaves the room alive. The birds may point to a part of you that no longer wants to be held in place, and the old school to where you first learned to keep it quiet.' },
+      { framework: 'freudian', text: 'One way to read this is an old worry about being seen while something falls apart. Your mother counts instead of helping, which may be how that worry sounded when you were small.' },
+      { framework: 'symbolic', text: 'Teeth have long stood for strength and for family, and birds for messages and for leaving. Here the first turns into the second. What goes may be going somewhere.' },
+      { framework: 'neuroscience', text: 'Research suggests that dreams often replay a feeling and not an event. Embarrassment without pain could be the day’s small worries, sorted while you slept.' },
+      { framework: 'narrative', text: 'The story starts with a loss and ends with an open window. Nobody closes it. You may be telling yourself that not everything that slips away has to be caught.' },
+    ],
+    reflection: 'What would you let fly today if nobody was counting?',
+    supportNote: '',
+  }
 }
 
 /** The demo as an Express app that serves /admin/api. */
@@ -204,6 +323,12 @@ export async function createDemoApp({ latency = [120, 320] } = {}) {
   const app = express()
   // A little network delay, so loading states look as they will for real.
   app.use('/admin/api', (_req, _res, next) => setTimeout(next, latency[0] + Math.random() * (latency[1] - latency[0])))
-  registerAdminRoutes(app, { db, adminAuth: auth, FieldValue: FakeFieldValue })
+  registerAdminRoutes(app, {
+    db, adminAuth: auth, FieldValue: FakeFieldValue,
+    plans: createPlans({ db, FieldValue: FakeFieldValue }),
+    guide: createGuide({ db }),
+    costs: createCosts({ db, FieldValue: FakeFieldValue }),
+    tryReading: madeUpReading,
+  })
   return app
 }

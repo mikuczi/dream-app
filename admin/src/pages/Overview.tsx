@@ -1,24 +1,12 @@
 import type { ReactNode } from 'react'
-import { motion } from 'motion/react'
-import {
-  Activity, ArrowRight, Ban, Crown, Eye, EyeOff, Globe, Lock, LockOpen, MoonStar, Phone, RefreshCw, Shield,
-  Sparkles, Users, UsersRound, type LucideIcon,
-} from 'lucide-react'
-import { errorText, useApi } from '../lib/api'
+import { ArrowRight, Users } from 'lucide-react'
+import { useApi } from '../lib/api'
 import type { Me, Overview as OverviewData } from '../lib/types'
-import { ago, plural, shortDay } from '../lib/format'
-import { Counter, rise, Skeleton } from '../components/ui'
-import { Bars, Legend, Split, type Part } from '../components/charts'
+import { ago, percent, plural, shortDay, usd } from '../lib/format'
+import { Skeleton } from '../components/ui'
+import { Columns, Legend, Split, type Part } from '../components/charts'
 import { ActivityRow } from '../components/events'
-
-// Grayscale, kept below the white of the numbers: the lighter the part, the more it matters.
-const COLOR = {
-  signedIn: '#a3a3a3',
-  anonymous: '#474747',
-  free: '#3a3a3a',
-  premium: '#8a8a8a',
-  ai: '#cfcfcf',
-}
+import { LoadError, PageHead } from '../components/Page'
 
 function greeting(date = new Date()) {
   const h = date.getHours()
@@ -34,210 +22,119 @@ function firstName(me: Me) {
   return /^[\p{L}'’-]{2,}$/u.test(first) && !(me.name ?? '').includes('(') ? first : null
 }
 
-const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '0%')
-
 export function Overview({ me }: { me: Me }) {
   const { data, error, loading, reload } = useApi<OverviewData>('/overview')
   const name = firstName(me)
-
   return (
     <>
-      <header className="page-head">
-        <div className="page-head__text">
-          <div className="label">Overview</div>
-          <h1 className="h1">{greeting()}{name ? `, ${name}` : ''}.</h1>
-          <p>
-            {data
-              ? <>{plural(data.people.newThisWeek, 'new dreamer')} this week and {plural(data.readings.today, 'reading')} so far today. Updated {ago(data.generatedAt)}.</>
-              : 'How Speak with Dreams is doing.'}
-          </p>
-        </div>
-        <button type="button" className="btn" onClick={reload} disabled={loading}>
-          <RefreshCw className={loading && data ? 'spin' : undefined} />Refresh
-        </button>
-      </header>
-
-      {error && !data && (
-        <div className="notice notice--danger" style={{ marginBottom: 16 }}>
-          <Ban /><span style={{ flex: 1 }}>{errorText(error)}</span>
-          <button type="button" className="btn btn--sm" onClick={reload}>Try again</button>
-        </div>
-      )}
-      {data?.truncated && (
-        <div className="notice notice--info" style={{ marginBottom: 16 }}>
-          <Users /><span>There are more than 10,000 accounts, so the numbers about people cover the first 10,000.</span>
-        </div>
-      )}
-
-      {!data ? (error ? null : <OverviewSkeleton />) : <OverviewTiles data={data} me={me} />}
+      <PageHead title={`${greeting()}${name ? `, ${name}` : ''}.`} onReload={reload} loading={loading}>
+        {data
+          ? <>{plural(data.people.newThisWeek, 'new dreamer')} this week and {plural(data.readings.today, 'reading')} so far today. Updated {ago(data.generatedAt)}.</>
+          : 'How Speak with Dreams is doing.'}
+      </PageHead>
+      {error && !data && <LoadError error={error} onRetry={reload} />}
+      {data?.truncated && <div className="notice"><Users /><span>There are more than 10,000 accounts, so the numbers about people cover the first 10,000.</span></div>}
+      {data ? <Tiles data={data} me={me} /> : !error && <TilesSkeleton />}
     </>
   )
 }
 
-function Tile({ i, span, children, className = '' }: { i: number; span?: 4 | 5 | 6 | 7 | 8 | 12; children: ReactNode; className?: string }) {
+function Tile({ span, label, href, link, children }: { span?: 4 | 6 | 8 | 12; label: ReactNode; href?: string; link?: ReactNode; children: ReactNode }) {
   return (
-    <motion.section {...rise(i)} className={`tile glass${span ? ` tile--${span}` : ''} ${className}`}>
+    <section className={`tile panel ${span ? `tile--${span}` : 'tile--small'}`}>
+      <div className="tile__head">
+        <span className="label">{label}</span>
+        {href ? <a className="link" href={href}>{link}<ArrowRight /></a> : link}
+      </div>
       {children}
-    </motion.section>
+    </section>
   )
 }
+const Value = ({ children, small }: { children: ReactNode; small?: ReactNode }) => <div className="value">{children}{small && <small>{small}</small>}</div>
 
-function TileHead({ label, Icon, href, link }: { label: string; Icon?: LucideIcon; href?: string; link?: string }) {
-  return (
-    <div className="tile__head">
-      <span className="label">{label}</span>
-      {href ? <a className="tile__link" href={href}>{link ?? 'Open'}<ArrowRight /></a> : Icon ? <Icon /> : null}
-    </div>
-  )
-}
-
-function Stat({ value, small }: { value: number | null; small?: ReactNode }) {
-  return (
-    <div className="tile__value">
-      {value === null ? <span className="faint">—</span> : <Counter value={value} />}
-      {small && <small>{small}</small>}
-    </div>
-  )
-}
-
-function OverviewTiles({ data, me }: { data: OverviewData; me: Me }) {
-  const { people, plans, dreams, readings, whatsapp, wall, access } = data
-  const week = readings.last7.reduce((a, d) => a + d.count, 0)
+function Tiles({ data, me }: { data: OverviewData; me: Me }) {
+  const { people, plans, dreams, readings, whatsapp, wall, access, apps, aiCost } = data
+  const premium = plans.premium + plans.ai
   const accounts: Part[] = [
-    { label: 'Signed in', value: people.signedIn, color: COLOR.signedIn },
-    { label: 'No login', value: people.anonymous, color: COLOR.anonymous },
+    { label: 'Signed in', value: people.signedIn, color: 'var(--c1)' },
+    { label: 'No login', value: people.anonymous, color: 'var(--c2)' },
   ]
   const planParts: Part[] = [
-    { label: 'Free', value: plans.free, color: COLOR.free },
-    { label: 'Premium', value: plans.premium + plans.ai, color: COLOR.premium },
+    { label: 'Premium', value: premium, color: 'var(--c1)' },
+    ...(plans.tester ? [{ label: 'Testers', value: plans.tester, color: 'var(--c2)' }] : []),
+    { label: 'Free', value: plans.free, color: 'var(--off)' },
   ]
   const days = people.signups
-  const signupsTotal = days.reduce((a, d) => a + d.signedIn + d.anonymous, 0)
+  const joined = (key: 'signedIn' | 'anonymous') => days.reduce((n, d) => n + d[key], 0)
 
   return (
     <div className="bento">
-      <Tile i={0}>
-        <TileHead label="People" Icon={Users} />
-        <Stat value={people.total} />
-        <div className="tile__foot">
-          <span className={people.newThisWeek ? 'delta' : 'delta delta--flat'}>+{people.newThisWeek}</span> new this week
-        </div>
+      <Tile label="People"><Value>{people.total.toLocaleString('en')}</Value><div className="tile__foot">{people.newThisWeek} new this week</div></Tile>
+      <Tile label="Active this week"><Value>{people.activeThisWeek.toLocaleString('en')}</Value><div className="tile__foot">{percent(people.activeThisWeek, people.total)} of everyone</div></Tile>
+      <Tile label="Dreams">
+        <Value>{dreams.total?.toLocaleString('en') ?? '–'}</Value>
+        <div className="tile__foot">{dreams.thisWeek === null ? 'This week needs a Firestore index' : `${dreams.thisWeek} this week`}</div>
       </Tile>
-      <Tile i={1}>
-        <TileHead label="Active this week" Icon={Activity} />
-        <Stat value={people.activeThisWeek} />
-        <div className="tile__foot">{pct(people.activeThisWeek, people.total)} of everyone</div>
-      </Tile>
-      <Tile i={2}>
-        <TileHead label="Dreams" Icon={MoonStar} />
-        <Stat value={dreams.total} />
-        <div className="tile__foot">
-          {dreams.thisWeek === null
-            ? <span title="Needs a collection-group index on dreams.createdAt. See the admin README.">This week needs a Firestore index</span>
-            : <><span className={dreams.thisWeek ? 'delta' : 'delta delta--flat'}>+{dreams.thisWeek}</span> this week</>}
-        </div>
-      </Tile>
-      <Tile i={3}>
-        <TileHead label="Readings today" Icon={Sparkles} />
-        <Stat value={readings.today} />
-        <div className="tile__foot">{plural(week, 'reading')} in 7 days</div>
-      </Tile>
+      <Tile label="Readings today"><Value>{readings.today}</Value><div className="tile__foot">{plural(readings.last7.reduce((n, d) => n + d.count, 0), 'reading')} in 7 days</div></Tile>
 
-      <Tile i={4} span={8}>
-        <div className="tile__head">
-          <span className="label">Sign-ups · 30 days</span>
-          <Legend parts={[
-            { label: 'Signed in', value: days.reduce((a, d) => a + d.signedIn, 0), color: COLOR.signedIn },
-            { label: 'No login', value: days.reduce((a, d) => a + d.anonymous, 0), color: COLOR.anonymous },
-          ]} />
-        </div>
-        <div className="chart">
-          <Bars
-            label={`${signupsTotal} sign-ups in the last 30 days`}
-            colors={[COLOR.signedIn, COLOR.anonymous]}
-            data={days.map(d => ({
-              key: d.day,
-              values: [d.signedIn, d.anonymous],
-              tip: <><b>{shortDay(d.day)}</b> · {d.signedIn} signed in · {d.anonymous} no login</>,
-            }))}
-          />
-          <div className="chart__axis">
-            <span>{days[0] ? shortDay(days[0].day) : ''}</span>
-            <span>{days[15] ? shortDay(days[15].day) : ''}</span>
-            <span>Today</span>
-          </div>
-        </div>
+      <Tile span={8} label="New accounts, last 30 days" link={<Legend parts={[
+        { label: 'Signed in', value: joined('signedIn'), color: 'var(--c1)' }, { label: 'No login', value: joined('anonymous'), color: 'var(--c2)' },
+      ]} />}>
+        <Columns
+          label="New accounts in the last 30 days" height={206}
+          series={accounts}
+          data={days.map(d => ({ key: d.day, name: shortDay(d.day), values: [d.signedIn, d.anonymous] }))}
+          axis={[shortDay(days[0].day), shortDay(days[15].day), 'Today']}
+        />
       </Tile>
-
-      <Tile i={5} span={4}>
-        <TileHead label="Accounts" href="#/people" link="People" />
+      <Tile span={4} label="Accounts" href="#/people" link="People">
         <Split label="Accounts" parts={accounts} />
         <Legend parts={accounts} />
-        <div className="mini-stats">
-          <div><Phone /><span>WhatsApp linked</span><b className="num">{whatsapp.linkedAccounts}</b></div>
-          <div><Crown /><span>Admins</span><b className="num">{people.admins}</b></div>
-          <div><Shield /><span>Moderators</span><b className="num">{people.moderators}</b></div>
-          <div><Ban /><span>Disabled</span><b className="num">{people.disabled}</b></div>
-        </div>
+        <dl className="mini-list">
+          <div><dt>Used the web app</dt><dd>{apps.web || (apps.ios ? 0 : 'Not counted yet')}</dd></div>
+          <div><dt>Used the iPhone app</dt><dd>{apps.ios || (apps.web ? 0 : 'Not counted yet')}</dd></div>
+          <div><dt>WhatsApp linked</dt><dd>{whatsapp.linkedAccounts}</dd></div>
+          <div><dt>Staff</dt><dd>{people.admins + people.moderators}</dd></div>
+          <div><dt>Disabled</dt><dd>{people.disabled}</dd></div>
+        </dl>
       </Tile>
 
-      <Tile i={6} span={4}>
-        <TileHead label="Plans" />
-        <Stat value={plans.premium + plans.ai} small="paying" />
+      <Tile span={4} label="Plans" href="#/subscriptions" link="Subscriptions">
+        <Value small="on Premium">{premium}</Value>
         <Split label="Plans" parts={planParts} />
         <Legend parts={planParts} />
       </Tile>
-
-      <Tile i={7} span={4}>
-        <TileHead label="The wall" href="#/wall" link="Moderate" />
-        <div className="trio">
-          <div><Globe /><b className="num"><Counter value={wall.public} /></b><span>Public</span></div>
-          <div><UsersRound /><b className="num"><Counter value={wall.circle} /></b><span>Circles</span></div>
-          <div className={wall.hidden ? 'trio--warn' : undefined}>{wall.hidden ? <EyeOff /> : <Eye />}<b className="num"><Counter value={wall.hidden} /></b><span>Hidden</span></div>
+      <Tile span={4} label="AI this month" href="#/analytics" link="Analytics">
+        <Value small="so far">{usd(aiCost.month)}</Value>
+        <div className="tile__foot">{usd(aiCost.today)} today. A reading costs about {usd(aiCost.perReading)}.</div>
+      </Tile>
+      <Tile span={4} label="Sign-up" href="#/access" link="Access">
+        <Value>{access.mode === 'invite' ? 'By invite' : 'Open'}</Value>
+        <div className="tile__foot">
+          {access.mode === 'invite' ? `${plural(access.listSize, 'email')} on the list` : access.listSize ? `Anyone can join. ${plural(access.listSize, 'email')} kept aside.` : 'Anyone with Google can join.'}
         </div>
       </Tile>
 
-      <Tile i={8} span={4}>
-        <TileHead label="Sign-up" href="#/access" link="Access" />
-        <div className="access-state">
-          <span className="event-icon">
-            {access.mode === 'invite' ? <Lock /> : <LockOpen />}
-          </span>
-          <div>
-            <div className="h3">{access.mode === 'invite' ? 'Invite-only' : 'Open to everyone'}</div>
-            <div className="faint" style={{ fontSize: 12.5, marginTop: 3 }}>
-              {access.mode === 'invite'
-                ? `${plural(access.listSize, 'email')} on the list`
-                : access.listSize ? `${plural(access.listSize, 'email')} kept aside` : 'Anyone with Google can join'}
-            </div>
-          </div>
-        </div>
+      <Tile span={4} label="The wall" href="#/wall" link="Wall">
+        <dl className="mini-list" style={{ marginTop: 0 }}>
+          <div><dt>For everyone</dt><dd>{wall.public}</dd></div>
+          <div><dt>For circles</dt><dd>{wall.circle}</dd></div>
+          <div><dt>Hidden by staff</dt><dd>{wall.hidden}</dd></div>
+        </dl>
       </Tile>
-
-      <Tile i={9} span={12}>
-        <TileHead label="Recent activity" href="#/activity" link="All activity" />
+      <Tile span={8} label="Last changes" href="#/activity" link="Activity">
         {data.recentActivity.length === 0
-          ? <div className="faint" style={{ fontSize: 13.5 }}>Nothing yet. Every change made here shows up in the log.</div>
-          : <div className="activity-list">{data.recentActivity.map(e => <ActivityRow key={e.id} entry={e} meUid={me.uid} />)}</div>}
+          ? <div className="faint">Nothing yet. Every change made here shows up in the log.</div>
+          : <div>{data.recentActivity.slice(0, 5).map(e => <ActivityRow key={e.id} entry={e} meUid={me.uid} />)}</div>}
       </Tile>
-
     </div>
   )
 }
 
-function OverviewSkeleton() {
-  const tile = (span: string, i: number, tall = false) => (
-    <div key={i} className={`tile glass ${span}`} style={{ minHeight: tall ? 250 : 156 }}>
-      <Skeleton w={90} h={11} />
-      <Skeleton w={tall ? '100%' : 110} h={tall ? 150 : 40} r={10} />
-      <Skeleton w={130} h={11} />
-    </div>
-  )
-  return (
-    <div className="bento" aria-busy="true">
-      {['', '', '', ''].map((s, i) => tile(s, i))}
-      {tile('tile--8', 4, true)}
-      {tile('tile--4', 5, true)}
-    </div>
-  )
-}
+const TilesSkeleton = () => (
+  <div className="bento" aria-busy="true">
+    {['tile--small', 'tile--small', 'tile--small', 'tile--small', 'tile--8', 'tile--4'].map((c, i) => (
+      <div key={i} className={`tile panel ${c}`} style={{ minHeight: i > 3 ? 280 : 140 }}><Skeleton w={90} /><Skeleton w={i > 3 ? '100%' : 80} h={i > 3 ? 180 : 36} /></div>
+    ))}
+  </div>
+)
