@@ -34,6 +34,7 @@ import { createActivity } from './activity.js'
 import { createCosts } from './costs.js'
 import { createGuide } from './readingGuide.js'
 import { createPlans } from './plans.js'
+import { createErrors, watchAnswers } from './errors.js'
 
 const {
   WHATSAPP_VERIFY_TOKEN,
@@ -75,6 +76,16 @@ app.use((req, res, next) => {
 app.use(express.json({
   verify: (req, _res, buf) => { req.rawBody = buf }
 }))
+
+// ── Errors (backend/errors.js): kept in Firestore, shown in the admin dashboard ──
+// On Vercel a function stops once it has answered; waitUntil lets the write finish.
+const keep = promise => {
+  try { waitUntil(promise) } catch { /* outside a request: the promise still runs */ }
+  return promise
+}
+const errors = db && createErrors({ db, verifyToken: async token => adminAuth.verifyIdToken(token) })
+if (errors) app.use(watchAnswers(errors, keep))
+app.post('/errors', (req, res) => errors ? errors.report(req, res) : res.status(503).json({ error: 'try_again' }))
 
 // ── Health check (Railway uses this) ─────────────────────
 // Says which parts have their keys (never the keys), so a deploy can be checked from outside.
@@ -362,8 +373,25 @@ app.post('/create-checkout-session', async (req, res) => {
 // ── Admin dashboard API (/admin/api/*): staff only, checked on every request ──
 registerAdminRoutes(app, {
   db, adminAuth, FieldValue, forgetPictures,
-  ...(db && { plans, guide, costs }),
+  ...(db && { plans, guide, costs, errors }),
+  keep,
   tryReading: process.env.ANTHROPIC_API_KEY ? (dream, how, onSpent) => interpretDream(dream, undefined, { guide: how, onSpent }) : undefined,
+})
+
+// Anything thrown that no route caught: kept with its stack, and a plain answer.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, _next) => {
+  console.error(`[server] ${req.method} ${req.originalUrl} failed:`, err)
+  const status = Number.isInteger(err?.status) && err.status >= 400 ? err.status : 500
+  if (errors && status >= 500) {
+    res.locals.errorKept = true
+    keep(errors.server(err, { route: req.route?.path ?? req.path, method: req.method, status, ua: req.headers['user-agent'] }))
+  }
+  if (!res.headersSent) res.status(status).json({ error: status >= 500 ? 'server_error' : 'bad_request' })
+})
+process.on('unhandledRejection', err => {
+  console.error('[server] unhandled rejection:', err)
+  if (errors) keep(errors.server(err, { route: '(background)', method: null, status: 500 }))
 })
 
 // On Vercel the app is exported and Vercel runs it; anywhere else (Railway, locally) it listens.

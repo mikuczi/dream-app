@@ -25,6 +25,7 @@ import { createCosts } from './costs.js'
 import { createGuide } from './readingGuide.js'
 import { createPlans, describePlan, storeRuns } from './plans.js'
 import { addStatsRoutes, costDays, monthDays } from './adminStats.js'
+import { createErrors, summarize } from './errors.js'
 
 const DAY = 86_400_000
 const TIERS = new Set(['premium', 'ai', 'tester']) // a tester has no limits and doesn't pay
@@ -289,7 +290,7 @@ export async function deleteAccount({ db, adminAuth, FieldValue, forgetPictures 
 
   await forgetInvites(db, uid)
   const pictures = await forgetPictures(uid)
-  for (const counter of ['image_usage', 'transcribe_usage', 'app_activity']) {
+  for (const counter of ['image_usage', 'transcribe_usage', 'app_activity', 'app_errors']) {
     await deleteRefs(db, (await db.collection(counter).where('uid', '==', uid).select().get()).docs.map(d => d.ref))
   }
   await deleteRefs(db, [db.collection('app_seen').doc(uid), db.collection('plan_grants').doc(uid)])
@@ -384,6 +385,8 @@ export function registerAdminRoutes(app, {
   plans = db && createPlans({ db, FieldValue, syncStore: createApple({ db }).sync }),
   guide = db && createGuide({ db }),
   costs = db && createCosts({ db, FieldValue }),
+  errors = db && createErrors({ db }),
+  keep = p => p, // on Vercel: waitUntil, so a write after the answer still happens
 }) {
   const router = express.Router()
   const deps = { db, adminAuth, FieldValue, forgetPictures }
@@ -979,6 +982,14 @@ export function registerAdminRoutes(app, {
     res.json({ entries: page.map(logEntry), nextBefore: snap.size > limit ? page.at(-1).id : null })
   })
 
+  // ── Errors (backend/errors.js) ──
+  router.get('/errors', adminOnly, async (req, res) => {
+    const days = [1, 7, 14, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 7
+    const rows = await errors.recent(Math.max(days, 14))
+    keep(errors.forgetOld().catch(err => console.error('[errors] old ones not cleared:', err?.message)))
+    res.json(summarize(rows, { days }))
+  })
+
   addStatsRoutes(router, { db, adminOnly, audit, HttpError, scanAccounts, loadProfiles, loadSeen, personRow, orNull, guide, costs, plans, tryReading, tiers: TIERS })
 
   router.use((_req, res) => res.status(404).json({ error: 'not_found' }))
@@ -990,6 +1001,10 @@ export function registerAdminRoutes(app, {
     if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'too_large' })
     if (isNotFound(err)) return res.status(404).json({ error: 'not_found' })
     console.error(`[admin] ${req.method} ${req.originalUrl} failed:`, err)
+    if (errors) {
+      res.locals.errorKept = true
+      keep(errors.server(err, { route: `/admin/api${req.route?.path ?? req.path}`, method: req.method, status: 500, uid: req.staff?.uid, ua: req.get('user-agent') }))
+    }
     res.status(500).json({ error: needsIndex(err) ? 'needs_index' : 'server_error' })
   })
 

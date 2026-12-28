@@ -519,3 +519,30 @@ button.link { padding: 0; border: 0; background: none; }
   .spinner { animation: none !important; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }
+
+/* Errors */
+.errors-table td { vertical-align: top; }
+.errors-table td:first-child { min-width: 280px; max-width: 460px; }
+.err-msg { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper); font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13px; }
+.errors-table .err-msg { margin-bottom: 6px; }
+.names { display: grid; gap: 2px; max-width: 200px; }
+.badge.src { padding: 1px 8px; font-size: 12px; }
+.src--app { background: rgba(241, 227, 204, 0.16); color: var(--lamp); }
+.src--server { background: rgba(128, 151, 196, 0.18); color: #a9bde3; }
+.src--admin { background: rgba(184, 97, 106, 0.2); color: #e0959c; }
+.err-list { gap: 0; padding-top: 8px; padding-bottom: 8px; }
+.err-row + .err-row { border-top: 1px solid var(--line); }
+.err-row__head { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 18px; align-items: center; gap: 12px; width: 100%; padding: 12px 0; cursor: pointer; }
+.err-row__head:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; border-radius: 8px; }
+.err-row__text { display: grid; gap: 3px; min-width: 0; }
+.err-row__text .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.err-row__time { white-space: nowrap; }
+.err-row__chev { width: 18px; height: 18px; color: var(--soft); transition: transform 0.15s ease; }
+.err-row__head[aria-expanded="true"] .err-row__chev { transform: rotate(180deg); }
+.err-row__body { display: grid; gap: 12px; padding: 0 0 16px; }
+.stack { margin: 0; padding: 14px 16px; background: var(--night); border-radius: var(--r-field); color: var(--soft); font: 12.5px/1.55 ui-monospace, 'SF Mono', Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+@media (max-width: 720px) {
+  .err-row__head { grid-template-columns: auto minmax(0, 1fr) 18px; }
+  .err-row__time { display: none; }
+  .errors-table td:first-child { min-width: 220px; }
+}

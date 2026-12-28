@@ -14,6 +14,7 @@ import { registerAdminRoutes } from '../adminRoutes.js'
 import { createCosts } from '../costs.js'
 import { createGuide, ORIGINAL } from '../readingGuide.js'
 import { createPlans } from '../plans.js'
+import { createErrors, fingerprint } from '../errors.js'
 import { FakeFirestore, FakeAuth, FakeFieldValue } from './fakes.js'
 
 export const DEMO_TOKENS = { admin: 'demo-admin', moderator: 'demo-moderator', member: 'demo-member' }
@@ -319,16 +320,55 @@ export async function createDemoApp({ latency = [120, 320] } = {}) {
   })
   const auth = new FakeAuth()
   await seedDemo(db, auth)
+  await seedErrors(db)
 
   const app = express()
   // A little network delay, so loading states look as they will for real.
   app.use('/admin/api', (_req, _res, next) => setTimeout(next, latency[0] + Math.random() * (latency[1] - latency[0])))
+  const errors = createErrors({ db })
+  // The demo's own errors land in the dashboard too, so a test error can be seen there.
+  app.post('/errors', express.json(), (req, res) => errors.report(req, res))
   registerAdminRoutes(app, {
-    db, adminAuth: auth, FieldValue: FakeFieldValue,
+    db, adminAuth: auth, FieldValue: FakeFieldValue, errors,
     plans: createPlans({ db, FieldValue: FakeFieldValue }),
     guide: createGuide({ db }),
     costs: createCosts({ db, FieldValue: FakeFieldValue }),
     tryReading: madeUpReading,
   })
   return app
+}
+
+/** Invented errors from the last two weeks, so the Errors page has something to show. */
+export async function seedErrors(db, { now = Date.now() } = {}) {
+  const rnd = random(20261229)
+  const KINDS = [
+    { w: 9, source: 'app', kind: 'promise', message: "Failed to fetch", stack: 'TypeError: Failed to fetch\n    at analyzeDream (https://speakwithdreams.com/assets/analyze-Bx81kq2a.js:1:2207)\n    at async onRead (https://speakwithdreams.com/assets/DreamDetailScreen-Dk2LqP0a.js:1:9120)', page: '/app' },
+    { w: 5, source: 'app', kind: 'error', message: "TypeError: Cannot read properties of undefined (reading 'tags')", stack: "TypeError: Cannot read properties of undefined (reading 'tags')\n    at SymbolsScreen (https://speakwithdreams.com/assets/SymbolsScreen-C2mQ9s1d.js:1:4410)\n    at renderWithHooks (https://speakwithdreams.com/assets/react-B2dwjR_T.js:1:51230)", page: '/app' },
+    { w: 3, source: 'app', kind: 'react', message: 'Minified React error #310', stack: 'Error: Minified React error #310\n    at WrappedScreen (https://speakwithdreams.com/assets/WrappedScreen-DuaPO4AZ.js:1:9921)', page: '/app' },
+    { w: 2, source: 'app', kind: 'promise', message: 'NotAllowedError: Permission denied', stack: 'NotAllowedError: Permission denied\n    at startRecording (https://speakwithdreams.com/assets/index-peSMKfj-.js:1:88211)', page: '/app' },
+    { w: 4, source: 'server', kind: 'http', message: 'reading_upstream', route: '/analyze', method: 'POST', status: 502 },
+    { w: 2, source: 'server', kind: 'server', message: "Cannot read properties of null (reading 'uid')", stack: "TypeError: Cannot read properties of null (reading 'uid')\n    at /var/task/backend/imageRoute.js:88:31\n    at Layer.handle (/var/task/backend/node_modules/express/lib/router/layer.js:95:5)", route: '/dream-image', method: 'POST', status: 500 },
+    { w: 1, source: 'server', kind: 'http', message: 'not_connected', route: '/transcribe', method: 'POST', status: 503 },
+    { w: 1, source: 'admin', kind: 'error', message: "TypeError: Cannot read properties of undefined (reading 'length')", stack: "TypeError: Cannot read properties of undefined (reading 'length')\n    at Weeks (https://speakwithdreams-admin.vercel.app/assets/index-a1B2c3D4.js:1:30211)", page: '/' },
+  ]
+  const total = KINDS.reduce((n, k) => n + k.w, 0)
+  const pick = () => { let r = rnd() * total; return KINDS.find(k => (r -= k.w) < 0) ?? KINDS[0] }
+  const UAS = [
+    ['Safari 18', 'iOS'], ['iOS app', 'iOS'], ['Chrome 131', 'Android'], ['Chrome 131', 'macOS'], ['Safari 18', 'macOS'], ['Firefox 133', 'Windows'],
+  ]
+  const uids = ['demo_ada', 'demo_bruno', 'demo_chiara', 'demo_elif', 'demo_hana', 'demo_kofi', 'demo_lena', null, null]
+  for (let i = 0; i < 140; i++) {
+    const k = pick()
+    // More errors lately, with a bump three days ago.
+    const ago = Math.floor(rnd() ** 1.6 * 14 * DAY) + (rnd() < 0.15 ? 3 * DAY - Math.floor(rnd() * DAY) : 0)
+    const at = new Date(now - Math.min(ago, 14 * DAY - 60_000))
+    const [browser, os] = k.source === 'server' ? ['Server', null] : UAS[Math.floor(rnd() * UAS.length)]
+    const row = {
+      source: k.source, kind: k.kind, message: k.message, stack: k.stack ?? null, page: k.page ?? k.route,
+      route: k.route ?? null, method: k.method ?? null, status: k.status ?? null, browser, os,
+      platform: k.source === 'app' ? (browser === 'iOS app' ? 'ios' : 'web') : null, version: k.source === 'app' ? '0.9.4' : null,
+      uid: k.source === 'admin' ? 'demo_admin' : uids[Math.floor(rnd() * uids.length)],
+    }
+    await db.collection('app_errors').add({ ...row, at: at.toISOString(), day: at.toISOString().slice(0, 10), fingerprint: fingerprint(row) })
+  }
 }
