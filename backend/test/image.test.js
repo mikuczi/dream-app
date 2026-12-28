@@ -1,6 +1,7 @@
 /** A picture per dream: who may ask, what is counted, and how Higgsfield is called. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { imageHandler } from '../imageRoute.js'
 import { generateDreamImage, dreamImagePrompt, ImageError } from '../higgsfield.js'
 import { FALLBACK, LOOKS, lookFor } from '../pictureStyles.js'
@@ -97,6 +98,23 @@ test('Higgsfield: submits with the key, polls the status URL, returns the pictur
   assert.equal(calls[1].url, 'https://api.higgsfield.ai/requests/r1/status')
 })
 
+test('Higgsfield: a retry in the same look is the same request, another look is a new one', async () => {
+  process.env.HF_API_KEY_ID = 'id'; process.env.HF_API_KEY_SECRET = 'secret'
+  const keyFor = async style => {
+    let key
+    await generateDreamImage({ transcript: 'A lamp by the sea', dreamId: 'u1:1', style }, { pollMs: 1, fetchImpl: async (_url, init = {}) => {
+      if (init.method === 'POST') key = init.headers['Idempotency-Key']
+      return new Response(JSON.stringify(init.method === 'POST' ? { request_id: 'r1' } : { status: 'completed', images: [{ url: 'https://cdn/x.jpg' }] }))
+    } })
+    return key
+  }
+  assert.equal(await keyFor('ember'), await keyFor('ember'))
+  assert.notEqual(await keyFor('ember'), await keyFor('blue-hour'))
+  // The key follows the words of the look, so a rewritten look never brings back a picture in the old one
+  const old = createHash('sha256').update('dream-image:u1:1:blue-hour').digest('hex').slice(0, 40)
+  assert.notEqual(await keyFor('blue-hour'), old)
+})
+
 test('Higgsfield: a refused or failed picture is an error with a code', async () => {
   process.env.HF_API_KEY_ID = 'id'; process.env.HF_API_KEY_SECRET = 'secret'
   const answer = status => async (_url, init = {}) => init.method === 'POST'
@@ -121,13 +139,12 @@ test('a chosen style is used; without one, or with an unknown one, the picture i
   assert.ok(dreamImagePrompt({ transcript: 'A lamp by the sea' }).includes(LOOKS.grain))
 })
 
-test('pictures are abstract, never a photograph; only Blue hour talks about a camera', () => {
+test('pictures are abstract, never a photograph', () => {
   const ask = style => dreamImagePrompt({ transcript: 'A lamp by the sea', style })
-  for (const style of ['ember', 'paper-cut', 'grain', undefined, 'nope']) {
+  for (const style of [...Object.keys(LOOKS), undefined, 'nope']) {
     assert.match(ask(style), /One abstract picture.*Do not illustrate the scene.*Never a photograph/)
     assert.doesNotMatch(ask(style), /camera|lens|still frame|35mm|colour film/)
   }
-  assert.match(ask('blue-hour'), /still frame.*camera.*lens/)
 })
 
 test('every style in the app also exists on the server', async () => {

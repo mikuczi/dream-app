@@ -10,14 +10,12 @@ export const FALLBACK = 'grain'
 /** @type {Record<string, string>} id → look */
 export const LOOKS = {
   'blue-hour': [
-    'Surreal staged photograph on medium-format colour slide film with visible grain: graphic, frontal and still, like a stage set built in the open at night.',
-    'One clear subject near the centre, about half the height of the frame, alone in a wide setting stripped to a few simple shapes; the strange part of the dream is shown plainly, as if it were ordinary.',
-    'Behind it a smooth deep ultramarine that falls to black at the top, sometimes with one soft cloud, drifting smoke or a band of vermilion dusk along the horizon.',
-    'The subject is the brightest thing in the picture, almost all in one pure colour, chalk white, vermilion or soft pink, lit hard from the front by a single flash, with a crisp shadow.',
-    'The ground is one rich texture you could touch, in moss green, deep blue or sand.',
-    'A slow shutter smears whatever moves, so cloth, hair, grass and water draw long soft lines.',
-    'Faces stay hidden: turned away, in shadow or blurred. Calm and a little uncanny.',
-    'Not a 3D render, not an illustration, no neon, no lens flare, no clutter.',
+    'Abstract picture drawn in fine coloured grain, like soft pastel and pigment dust rubbed onto black paper.',
+    'One smooth empty field of deep ultramarine falls to black at the top; along the bottom there may be one low band of vermilion, like the last light of dusk. Nothing else is behind the shapes.',
+    'On it stand one or two large simple shapes in one pure colour, chalk white, vermilion or soft pink, glowing quietly from inside, their edges soft and grainy.',
+    'The strange part of the dream shows in how the shapes meet: one floats, leans, is far too big, or opens onto the blue.',
+    'If the dream names people, at most one of them appears, as one plain upright shape in a long garment with soft edges and no face.',
+    'Flat and quiet. No real materials, no room, no landscape, no cast shadows, no neon, no outlines.',
   ].join(' '),
   ember: [
     'Abstract poster painted in gouache and dry brush on old paper: only three or four big flat shapes with clean curved edges and no depth, seen very close and cropped by the edges of the picture.',
@@ -50,10 +48,6 @@ export const LOOKS = {
     'Most of the picture is empty black. No clean outlines, no smooth grey, no colour, no frame.',
   ].join(' '),
 }
-
-/** The one look made as a staged photograph: the prompt around it talks about a camera. */
-const STAGED = new Set(['blue-hour'])
-export const isStaged = id => STAGED.has(id)
 
 export const isStyle = (id, looks = LOOKS) => typeof id === 'string' && Object.hasOwn(looks, id)
 export const lookFor = (id, looks = LOOKS) => looks[isStyle(id, looks) ? id : FALLBACK]
