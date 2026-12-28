@@ -9,23 +9,29 @@ const SMALL = new Set('a an and are about all am at be can did do does dream dre
 
 let list
 const load = () => list ??= fetch('/site/search.json').then(r => { if (!r.ok) throw r; return r.json() })
-  .then(all => all.map(x => ({ ...x, title: words(x.t), more: words(x.w + ' ' + x.d) })))
+  .then(all => all.map(x => ({ ...x, title: words(x.t), main: words(x.m), more: words(x.w + ' ' + x.d) })))
   .catch(() => { list = undefined; return null })
 
 function search(all, text) {
   let ask = words(text).filter(w => !SMALL.has(w))
   if (!ask.length) ask = words(text)
-  return all.map(x => {
-    let hits = 0, score = 0
+  const ranked = all.map(x => {
+    let hits = 0, score = 0, strong = false
     for (const w of ask) {
       // "nightmares" should find "nightmare", so long words also match without their ending
       const stem = w.length > 5 ? w.replace(/(ing|es|s|ed)$/, '') : w
-      const s = x.title.includes(w) ? 14 : x.title.some(t => t.startsWith(stem)) ? 10 : x.more.includes(w) ? 6 : x.more.some(t => t.startsWith(stem)) ? 4 : 0
+      // Short ones only match whole: "ex" is not "exam"
+      const part = list => w.length > 2 && list.some(t => t.startsWith(stem))
+      const s = x.title.includes(w) || x.main.includes(w) ? 15 : part(x.title) || part(x.main) ? 10 : x.more.includes(w) ? 5 : w.length > 3 && part(x.more) ? 3 : 0
       if (s) hits++
+      if (s > 9) strong = true
       score += s
     }
-    return { x, rank: hits * 20 + score, hits }
-  }).filter(r => r.hits >= Math.max(1, Math.ceil(ask.length / 2))).sort((a, b) => b.rank - a.rank).map(r => r.x)
+    return { x, rank: hits * 20 + score, hits, strong }
+  }).filter(r => r.hits >= Math.max(1, Math.ceil(ask.length / 2))).sort((a, b) => b.rank - a.rank)
+  // A word that only turns up somewhere in the text is worth showing when there is little else
+  const about = ranked.filter(r => r.strong)
+  return (about.length >= 3 ? about : ranked).map(r => r.x)
 }
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -50,14 +56,15 @@ const row = x => {
 let turn = 0
 async function look(everything = false) {
   const text = q.value.trim(), mine = ++turn
-  history.replaceState(null, '', text ? `?q=${encodeURIComponent(text)}` : location.pathname)
-  if (text.length < 2) { found.hidden = true; found.replaceChildren(); return }
+  if (text.length < 2) { history.replaceState(null, '', location.pathname); found.hidden = true; found.replaceChildren(); return }
   const all = await load()
   if (mine !== turn) return
   if (!all) { found.replaceChildren(el('p', { textContent: 'The search didn’t load. Everything is still in the lists below.' })); found.hidden = false; return }
 
   const hits = search(all, text), asks = /\?\s*$|^(why|what|how|do|does|did|can|could|is|are|who|should|when|where|which)\b/i.test(text)
   const n = words(text).length, pictures = picturesIn(text).length, dream = !asks && (n > 5 || (pictures > 0 && /\b(i|my|me)\b/i.test(text)))
+  // A short search can be shared as a link. A dream never goes into the address, where it would end up in history and server logs
+  history.replaceState(null, '', dream || n > 5 ? location.pathname : `?q=${encodeURIComponent(text)}`)
   const shown = everything ? hits : hits.slice(0, dream ? 3 : 6), out = []
   if (dream) out.push(reader(text, true))
   if (hits.length) {
@@ -69,7 +76,7 @@ async function look(everything = false) {
   if (!dream && pictures) out.push(reader(text, false))
   if (!dream && hits.length < 3) out.push(el('button', { type: 'button', className: 'under', textContent: 'Ask us to write about it', onclick: () => {
     const box = document.querySelector('form[data-note=topic] textarea')
-    if (!box) { location.href = `/learn?ask=${encodeURIComponent(text)}#ask-for`; return }
+    if (!box) { location.href = '/learn#ask-for'; return }
     box.value = text; box.scrollIntoView({ block: 'center' }); box.focus({ preventScroll: true })
   } }))
   found.replaceChildren(...out); found.hidden = false
@@ -83,4 +90,3 @@ form.querySelectorAll('.hints button').forEach(b => b.addEventListener('click', 
 
 const from = new URLSearchParams(location.search)
 if (from.get('q')) { q.value = from.get('q').slice(0, 600); look() }
-if (from.get('ask')) { const box = document.querySelector('form[data-note=topic] textarea'); if (box) box.value = from.get('ask').slice(0, 600) }

@@ -1,0 +1,14 @@
+.safety-dots {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  -webkit-tap-highlight-color: transparent;
+}
+.safety-dots:active { color: var(--text-primary); }
+
+/* Above a dream or a profile that covers the whole screen */
+.safety-scrim { z-index: 210; }
+.safety-cancel { color: var(--text-secondary); }

@@ -8,6 +8,8 @@ import { DEFAULT_REMINDERS, type ReminderPrefs } from '../utils/reminderSchedule
  */
 export interface UserSettings {
   reminders: ReminderPrefs
+  /** May dreams go to Claude (Anthropic) to be read? Asked once, before the first reading. */
+  aiReading?: 'on' | 'off'
   /** Get a reading automatically after recording. Off = dreams are only read when asked. */
   autoRead: boolean
   /** Show my star sign on my public profile */

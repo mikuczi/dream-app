@@ -22,7 +22,10 @@ import { transcribeHandler, audioBody } from './transcribeRoute.js'
 import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js'
 import { getAllDreams } from './db.js'
 import { sendMessage } from './whatsapp.js'
-import { registerAdminRoutes } from './adminRoutes.js'
+import { registerAdminRoutes, deleteAccount } from './adminRoutes.js'
+import { createInvites } from './invites.js'
+import { closeOwnAccount } from './ownAccount.js'
+import { appleVerifiers, createApple } from './apple.js'
 
 const {
   WHATSAPP_VERIFY_TOKEN,
@@ -83,6 +86,27 @@ const usageDoc = (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day
 /** Every day this person had a reading: [{ day, count }] */
 const readingDays = async uid => (await db.collection('analysis_usage').where('uid', '==', uid).select('day', 'count').get()).docs.map(d => d.data())
 
+const verifyToken = token => {
+  if (!adminAuth) throw new Error('Firebase Admin not configured')
+  return adminAuth.verifyIdToken(token)
+}
+
+// ── Bring a friend (backend/invites.js) ────────────────────
+const invites = db && createInvites({
+  db,
+  verifyToken: async token => verifyToken(token),
+  joinedAt: async uid => Date.parse((await adminAuth.getUser(uid)).metadata.creationTime),
+  getUsage: readingDays,
+})
+app.get('/invites', (req, res) => invites ? invites.show(req, res) : res.status(503).json({ error: 'try_again' }))
+app.post('/invites', (req, res) => invites ? invites.say(req, res) : res.status(503).json({ error: 'try_again' }))
+
+// ── Deleting your own account, everywhere (backend/ownAccount.js) ──
+app.post('/account/delete', closeOwnAccount({
+  verifyToken: async token => adminAuth.verifyIdToken(token, true),
+  remove: uid => deleteAccount({ db, adminAuth, FieldValue }, uid),
+}))
+
 const whatsapp = createPipeline({
   send: sendMessage,
   download: downloadMedia,
@@ -121,7 +145,7 @@ const whatsapp = createPipeline({
   },
   canRead: async uid => {
     const tier = (await db.collection('users').doc(uid).get()).data()?.tier ?? null
-    return readingsLeft(tier, await readingDays(uid), today()) > 0
+    return readingsLeft(tier, await readingDays(uid), today(), await invites.extra(uid)) > 0
   },
   countRead: uid => usageDoc(uid, today()).set({ uid, day: today(), count: FieldValue.increment(1) }, { merge: true }),
 })
@@ -179,9 +203,23 @@ app.post('/register', (_req, res) => res.status(410).json({ error: 'use_link_cod
 // ── Debug: list WhatsApp dreams (old collection). Only with ADMIN_TOKEN. ──
 app.get('/dreams', async (req, res) => {
   const admin = process.env.ADMIN_TOKEN
-  if (!admin || req.headers.authorization !== `Bearer ${admin}`) return res.sendStatus(404)
+  const said = crypto.createHash('sha256').update(String(req.headers.authorization ?? '')).digest()
+  const right = crypto.createHash('sha256').update(`Bearer ${admin}`).digest()
+  if (!admin || !crypto.timingSafeEqual(said, right)) return res.sendStatus(404)
   res.json(await getAllDreams())
 })
+
+// ── Premium through the App Store (backend/apple.js) ──────
+const apple = db && createApple({
+  db,
+  verifiers: appleVerifiers({ appAppleId: process.env.APPLE_APP_ID }),
+  verifyToken: token => {
+    if (!adminAuth) throw new Error('Firebase Admin not configured')
+    return adminAuth.verifyIdToken(token)
+  },
+})
+app.post('/apple/purchase', (req, res) => apple ? apple.purchase(req, res) : res.status(503).json({ error: 'try_again' }))
+app.post('/apple/notifications', (req, res) => apple ? apple.notifications(req, res) : res.status(503).json({ error: 'try_again' }))
 
 // ── Dream reading for the app (Claude) ────────────────────
 app.post('/analyze', analyzeHandler({
@@ -189,8 +227,14 @@ app.post('/analyze', analyzeHandler({
     if (!adminAuth) throw new Error('Firebase Admin not configured')
     return adminAuth.verifyIdToken(token)
   },
-  getTier: async uid => (await db.collection('users').doc(uid).get()).data()?.tier ?? null,
+  getTier: async uid => {
+    const tier = async () => (await db.collection('users').doc(uid).get()).data()?.tier ?? null
+    // Apple says when a plan ends, but a message can get lost
+    if (await tier()) await apple?.sync(uid)
+    return tier()
+  },
   getUsage: readingDays,
+  getExtra: uid => invites.extra(uid),
   addUsage: (uid, day) => db.collection('analysis_usage').doc(`${uid}_${day}`)
     .set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   interpret: dream => interpretDream(dream),

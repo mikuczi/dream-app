@@ -39,7 +39,7 @@ export default [
     slug: 'prophetic-dreams', school: 'islamic-tradition',
     title: 'Prophetic dreams: why some dreams come true',
     seo: 'Prophetic dreams: why do some dreams come true?',
-    desc: 'More than a third of Americans say a dream of theirs came true. What the tests show, what faith traditions say, and what to do if a dream feels like a warning.',
+    desc: 'More than a third of Americans say a dream of theirs came true. What the tests show, what faiths say, and what to do if a dream feels like a warning.',
     line: 'You dreamt it, and then it happened. Now what?',
     at: '62%', alt: 'An old telephone with the receiver off the hook under a lamp in a dark hallway',
     answer: 'Many people have had a dream that came true: 38 in 100 Americans say so. Tests haven’t found a reliable way to see the future in dreams. We remember the hits and forget the misses, and a dream often shows something we had already noticed. Several religions leave the door open, and add a warning.',

@@ -142,7 +142,8 @@ input, textarea {
 }
 
 /* Full-width on real phones and when installed as PWA */
-@media (max-width: 430px) {
+@media (max-width: 440px) { /* the widest iPhone */
+  :root { --screen-max: 100%; }
   .app-shell { max-width: 100%; }
   #root { align-items: stretch; }
 }

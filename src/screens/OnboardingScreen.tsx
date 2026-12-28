@@ -27,6 +27,8 @@ interface OnboardingScreenProps {
   /** Signed in with an account: ask for a username others can find */
   hasAccount?: boolean
   suggestedUsername?: string
+  /** Ask about connecting WhatsApp */
+  offerWhatsApp?: boolean
   /** Reserves the username; returns 'ok', 'taken', 'invalid' or 'offline' */
   claimUsername?: (name: string) => Promise<'ok' | 'taken' | 'invalid' | 'offline'>
 }
@@ -148,10 +150,10 @@ function Option({ on, onClick, label, sub, delay, multi }: { on: boolean; onClic
   )
 }
 
-export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, claimUsername }: OnboardingScreenProps) {
+export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, offerWhatsApp = true, claimUsername }: OnboardingScreenProps) {
   const steps = useMemo<StepId[]>(
-    () => ['welcome', ...(hasAccount ? ['name' as const] : []), 'recall', 'goals', 'reminders', 'birthday', 'whatsapp', 'ready'],
-    [hasAccount],
+    () => ['welcome', ...(hasAccount ? ['name' as const] : []), 'recall', 'goals', 'reminders', 'birthday', ...(offerWhatsApp ? ['whatsapp' as const] : []), 'ready'],
+    [hasAccount, offerWhatsApp],
   )
   const [index, setIndex] = useState(0)
   const [leaving, setLeaving] = useState<{ step: StepId; key: number } | null>(null)

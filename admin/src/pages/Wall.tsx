@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Ban, Clock, Eye, EyeOff, Globe, Heart, MessageCircle, MessagesSquare, RefreshCw, Trash, UsersRound } from 'lucide-react'
+import { Ban, Check, Clock, Eye, EyeOff, Flag, Globe, Heart, MessageCircle, MessagesSquare, RefreshCw, Trash, UsersRound } from 'lucide-react'
 import { ApiError, apiGet, apiPost, errorText } from '../lib/api'
-import type { Audience, Me, WallPost } from '../lib/types'
+import type { Audience, Me, ReportedPerson, Reports, WallPost } from '../lib/types'
 import { ago, fullDate, plural } from '../lib/format'
 import { Avatar, Empty, Segmented, Skeleton } from '../components/ui'
 import { useConfirm, useToast } from '../components/feedback'
 
-type Status = 'live' | 'hidden' | 'all'
+type Status = 'live' | 'reported' | 'hidden' | 'all'
 type AudienceFilter = 'all' | Audience
-interface WallPage { posts: WallPost[]; nextBefore: string | null }
+interface WallPage { posts: WallPost[]; nextBefore: string | null; people?: ReportedPerson[] }
+
+const REPORT_WORDS: Record<string, string> = {
+  hate: 'hateful or threatening', sexual: 'sexual', harassment: 'about a real person, or harassing',
+  'self-harm': 'someone may be in danger', spam: 'spam or fake', other: 'something else',
+}
+const reportText = (r: Reports) => `Reported ${r.count === 1 ? 'once' : `${r.count} times`}, last ${ago(r.lastAt)}${r.reasons.length ? `: ${r.reasons.map(x => REPORT_WORDS[x] ?? x).join(', ')}` : ''}`
 
 const REASONS = ['Names a real person', 'Harassment or hate', 'Sexual content', 'Spam', 'Shared by mistake']
 const PAGE = 24
@@ -20,6 +26,7 @@ export function Wall({ me }: { me: Me }) {
   const [status, setStatus] = useState<Status>('live')
   const [audience, setAudience] = useState<AudienceFilter>('all')
   const [posts, setPosts] = useState<WallPost[] | null>(null)
+  const [people, setPeople] = useState<ReportedPerson[]>([])
   const [next, setNext] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -41,6 +48,7 @@ export function Wall({ me }: { me: Me }) {
       page => {
         if (ctrl.signal.aborted) return
         setPosts(page.posts)
+        setPeople(page.people ?? [])
         setNext(page.nextBefore)
         setError(null)
         setLoading(false)
@@ -70,6 +78,7 @@ export function Wall({ me }: { me: Me }) {
 
   /** Puts a changed post in place, or takes it out when it no longer fits the view. */
   function place(post: WallPost) {
+    if (status === 'reported') return setPosts(list => list && list.filter(p => p.id !== post.id)) // dealt with
     const fits = status === 'all' || (status === 'live' ? !post.hidden : post.hidden)
     setPosts(list => list && (fits ? list.map(p => (p.id === post.id ? post : p)) : list.filter(p => p.id !== post.id)))
   }
@@ -110,6 +119,32 @@ export function Wall({ me }: { me: Me }) {
     }
   }
 
+  async function keep(post: WallPost) {
+    setBusy(post.id)
+    try {
+      await apiPost(`/wall/${encodeURIComponent(post.id)}/keep`, {})
+      setPosts(list => list && list.filter(p => p.id !== post.id))
+      toast('It stays on the wall')
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function closePerson(person: ReportedPerson) {
+    setBusy(person.uid)
+    try {
+      await apiPost(`/reports/people/${encodeURIComponent(person.uid)}/close`, {})
+      setPeople(list => list.filter(p => p.uid !== person.uid))
+      toast('Reports closed')
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function remove(post: WallPost) {
     const ok = await ask({
       title: 'Remove this post for good?',
@@ -138,6 +173,7 @@ export function Wall({ me }: { me: Me }) {
 
   const empty = {
     live: ['The wall is quiet', 'Dreams people share to the wall show up here.'],
+    reported: ['No open reports', 'When somebody reports a dream or a person in the app, it waits here.'],
     hidden: ['Nothing hidden', 'Posts you hide wait here, in case you want to put them back.'],
     all: ['Nothing shared yet', 'Dreams people share to the wall show up here.'],
   }[status]
@@ -163,16 +199,16 @@ export function Wall({ me }: { me: Me }) {
           label="Show"
           value={status}
           onChange={setStatus}
-          options={[{ value: 'live', label: 'On the wall' }, { value: 'hidden', label: 'Hidden' }, { value: 'all', label: 'All' }]}
+          options={[{ value: 'live', label: 'On the wall' }, { value: 'reported', label: 'Reported' }, { value: 'hidden', label: 'Hidden' }, { value: 'all', label: 'All' }]}
         />
-        <div className="toolbar__end">
+        {status !== 'reported' && <div className="toolbar__end">
           <Segmented<AudienceFilter>
             label="Audience"
             value={audience}
             onChange={setAudience}
             options={[{ value: 'all', label: 'Everyone' }, { value: 'public', label: 'Public' }, { value: 'circle', label: 'Circles' }]}
           />
-        </div>
+        </div>}
       </div>
 
       {error && (
@@ -194,7 +230,18 @@ export function Wall({ me }: { me: Me }) {
         </div>
       )}
 
-      {posts && posts.length === 0 && !loading && (
+      {status === 'reported' && people.map(p => (
+        <div key={p.uid} className="notice" style={{ marginBottom: 12 }}>
+          <Flag />
+          <span style={{ flex: 1 }}>
+            <b>{me.role === 'admin' ? <a className="event__link" href={`#/people/${encodeURIComponent(p.uid)}`}>{p.name ?? 'Someone'}</a> : p.name ?? 'Someone'}</b>
+            {p.username ? ` @${p.username}` : ''}. {reportText(p.reports)}
+          </span>
+          <button type="button" className="btn btn--sm" disabled={busy === p.uid} onClick={() => void closePerson(p)}><Check />Close</button>
+        </div>
+      ))}
+
+      {posts && posts.length === 0 && !(status === 'reported' && people.length > 0) && !loading && (
         <div className="glass"><Empty icon={<MessagesSquare />} title={empty[0]}>{empty[1]}</Empty></div>
       )}
 
@@ -208,6 +255,7 @@ export function Wall({ me }: { me: Me }) {
                 index={i}
                 busy={busy === post.id}
                 canOpenPeople={me.role === 'admin'}
+                onKeep={() => keep(post)}
                 onHide={() => hide(post)}
                 onRestore={() => restore(post)}
                 onRemove={() => remove(post)}
@@ -226,11 +274,12 @@ export function Wall({ me }: { me: Me }) {
   )
 }
 
-function PostCard({ post, index, busy, canOpenPeople, onHide, onRestore, onRemove }: {
+function PostCard({ post, index, busy, canOpenPeople, onKeep, onHide, onRestore, onRemove }: {
   post: WallPost
   index: number
   busy: boolean
   canOpenPeople: boolean
+  onKeep: () => void
   onHide: () => void
   onRestore: () => void
   onRemove: () => void
@@ -278,6 +327,8 @@ function PostCard({ post, index, busy, canOpenPeople, onHide, onRestore, onRemov
         </div>
       )}
 
+      {post.reports && <div className="post__mod">{reportText(post.reports)}</div>}
+
       {post.hidden && post.moderation && (
         <div className="post__mod">
           Hidden {ago(post.moderation.hiddenAt)}{post.moderation.hiddenBy ? ` by ${post.moderation.hiddenBy}` : ''}
@@ -291,6 +342,7 @@ function PostCard({ post, index, busy, canOpenPeople, onHide, onRestore, onRemov
           <span title="Comments"><MessageCircle />{post.commentCount}</span>
         </div>
         <div className="actions">
+          {post.reports && <button type="button" className="btn btn--sm" disabled={busy} onClick={onKeep}><Check />It’s fine</button>}
           {post.hidden
             ? <button type="button" className="btn btn--sm" disabled={busy} onClick={onRestore}><Eye />Put back</button>
             : <button type="button" className="btn btn--sm" disabled={busy} onClick={onHide}><EyeOff />Hide</button>}

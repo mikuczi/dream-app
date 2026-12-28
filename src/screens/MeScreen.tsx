@@ -19,12 +19,14 @@ interface MeScreenProps {
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
-  onWhatsApp: () => void
+  onWhatsApp?: () => void
   onSignIn: () => void
   onSettings: () => void
   /** Share a link that brings friends in */
   onInvite: () => void
-  onPaywall: () => void
+  onAddSeveral: () => void
+  /** Left out while there is nothing to buy */
+  onPaywall?: () => void
   badgeFlags?: BadgeFlags
   onAvatarUpload: (dataUrl: string) => void
 }
@@ -70,7 +72,7 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount, followerCount, onPeople, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount, followerCount, onPeople, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
   const [tab, setTab] = useState<'journal' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
 
@@ -126,7 +128,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
 
         {tab === 'journal' && (
           <section ref={journal}>
-            <Journal dreams={dreams} readingIds={readingIds} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} />
+            <Journal dreams={dreams} readingIds={readingIds} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} onAddSeveral={onAddSeveral} />
           </section>
         )}
 
@@ -170,9 +172,9 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
             </section>
 
             <section className="me-rows">
-              <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />
+              {onWhatsApp && <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />}
               <Row label="Invite a friend" onClick={onInvite} />
-              <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />
+              {onPaywall && <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />}
               {dreams.length > 0 && <Row label="Export my dreams" onClick={() => exportDreams(dreams, user.name)} />}
               <Row label="Settings" onClick={onSettings} />
             </section>

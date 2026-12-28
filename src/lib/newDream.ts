@@ -105,16 +105,20 @@ const DREAM_THUMBNAILS = [
   '/photos/dream9.jpg', '/photos/dream10.jpg', '/photos/dream11.jpg',
 ]
 
+// Two dreams saved in the same moment still get an id each
+let lastId = 0
+const newId = () => String(lastId = Math.max(Date.now(), lastId + 1))
+
 function pickThumbnail(): string {
   return DREAM_THUMBNAILS[Math.floor(Math.random() * DREAM_THUMBNAILS.length)]
 }
 
 /** A dream straight from a voice note: titled, tagged and private. The feeling is only set if it was said. */
-export function newDream(transcript: string): Dream {
+export function newDream(transcript: string, at = new Date()): Dream {
   const mood = feelingIn(transcript)
   return {
-    id: Date.now().toString(),
-    createdAt: new Date().toISOString(),
+    id: newId(),
+    createdAt: at.toISOString(),
     title: generateTitle(transcript),
     transcript,
     ...(mood && { mood }),

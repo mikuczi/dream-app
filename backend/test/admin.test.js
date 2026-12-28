@@ -602,6 +602,57 @@ describe('wall moderation', () => {
 
 // ── Activity log ────────────────────────────────────────────
 
+describe('reports from the app', () => {
+  let w
+  before(async () => {
+    w = await world()
+    const report = (id, data) => w.db.doc(`reports/${id}`).set({ status: 'open', postId: null, createdAt: iso(DAY), ...data })
+    await report('pbo_u_ada', { reporterId: 'u_ada', authorId: 'u_bo', postId: 'pbo', reason: 'hate' })
+    await report('pbo_mod1', { reporterId: 'mod1', authorId: 'u_bo', postId: 'pbo', reason: 'spam' })
+    await report('d2_u_bo', { reporterId: 'u_bo', authorId: 'u_ada', postId: 'd2', reason: '<b>made up</b>' })
+    await report('gone_u_bo', { reporterId: 'u_bo', authorId: 'u_ada', postId: 'gone', reason: 'spam' })
+    await report('stale_u_ada', { reporterId: 'u_ada', authorId: 'u_bo', postId: 'stale', reason: 'spam' })
+    await report('u_bo_u_ada', { reporterId: 'u_ada', authorId: 'u_bo', reason: 'harassment' })
+  })
+  after(() => w.close())
+
+  test('moderators see what was reported, most reported first, and never who did it', async () => {
+    const r = await w.get('/wall?status=reported', w.tokens.mod)
+    assert.equal(r.status, 200)
+    assert.deepEqual(r.body.posts.map(p => [p.id, p.reports.count]), [['pbo', 2], ['d2', 1]])
+    assert.deepEqual(r.body.posts[0].reports.reasons.sort(), ['hate', 'spam'])
+    assert.deepEqual(r.body.posts[1].reports.reasons, [])
+    assert.deepEqual(r.body.people.map(p => [p.uid, p.name, p.reports.reasons]), [['u_bo', 'Bo', ['harassment']]])
+    assert.ok(!r.raw.includes('reporterId') && !r.raw.includes(SECRET))
+    assert.equal((await w.get('/wall?status=reported', w.tokens.member)).status, 403)
+    assert.equal((await w.post('/wall/pbo/keep', {}, w.tokens.member)).status, 403)
+  })
+
+  test('leaving a post up closes its reports, and only those', async () => {
+    assert.deepEqual((await w.post('/wall/d2/keep', {}, w.tokens.mod)).body, { ok: true, closed: 1 })
+    assert.equal(w.db.peek('feed/d2').visibility, 'public')
+    const r = await w.get('/wall?status=reported')
+    assert.deepEqual(r.body.posts.map(p => p.id), ['pbo'])
+    assert.equal((await w.get('/log')).body.entries[0].action, 'wall.keep')
+  })
+
+  test('hiding a post closes its reports; the one about the person stays until it is closed', async () => {
+    await w.post('/wall/pbo/hide', { reason: 'Hate' }, w.tokens.mod)
+    const r = await w.get('/wall?status=reported')
+    assert.deepEqual([r.body.posts, r.body.people.length], [[], 1])
+    assert.deepEqual((await w.post('/reports/people/u_bo/close', {}, w.tokens.mod)).body, { ok: true, closed: 1 })
+    assert.deepEqual((await w.get('/wall?status=reported')).body.people, [])
+  })
+
+  test('deleting an account takes its reports along and lets go of an App Store plan', async () => {
+    await w.db.doc('apple_subscriptions/1000').set({ uid: 'u_bo', gaveTier: true, until: NOW + DAY })
+    const r = await w.post('/users/u_bo/delete', { confirm: 'bo@example.com' })
+    assert.equal(r.status, 200, r.raw)
+    assert.deepEqual(w.db.paths().filter(p => p.startsWith('reports/') && p.includes('u_bo')), [])
+    assert.equal(w.db.peek('apple_subscriptions/1000').uid, null)
+  })
+})
+
 describe('activity log', () => {
   test('records who did what to whom, newest first, in pages', async () => {
     const w = await world()

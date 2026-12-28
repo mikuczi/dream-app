@@ -12,7 +12,7 @@ export function categoryOf(action: string): Category {
   if (action === 'user.role' || action === 'user.tier') return 'roles'
   if (action.startsWith('user.')) return 'accounts'
   if (action.startsWith('access.')) return 'access'
-  if (action.startsWith('wall.')) return 'wall'
+  if (action.startsWith('wall.') || action.startsWith('report.')) return 'wall'
   return 'all'
 }
 
@@ -93,6 +93,14 @@ export function describe(e: LogEntry, meUid: string | null, linkPeople: boolean)
         text: <>{who} hid {post}{author ? <> by {author}</> : null} from the wall</>,
         chips: str(d.reason) ? [str(d.reason)!] : [],
       }
+    case 'wall.keep':
+      return {
+        Icon: Eye, tone: 'tone-neutral',
+        text: <>{who} looked at reports about {post}{author ? <> by {author}</> : null} and left it on the wall</>,
+        chips: [plural(num(d.reports), 'report')],
+      }
+    case 'report.close':
+      return { Icon: Eye, tone: 'tone-neutral', text: <>{who} looked at reports about {str(e.target.label) ?? 'a person'}</>, chips: [plural(num(d.reports), 'report')] }
     case 'wall.restore':
       return { Icon: Eye, tone: 'tone-neutral', text: <>{who} put {post} back on the wall</>, chips: [] }
     case 'wall.remove':
