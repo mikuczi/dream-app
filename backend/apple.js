@@ -8,16 +8,14 @@
  *
  * What we keep: apple_subscriptions/{original transaction id} = whose account the plan counts for,
  * and until when. The account's `tier` follows from that. A plan given by hand in the admin
- * dashboard is left alone.
+ * dashboard (plans.js) is left alone, and is still there when the App Store plan ends.
  */
 import { readFileSync } from 'fs'
 import { Environment, SignedDataVerifier, VerificationException, VerificationStatus } from '@apple/app-store-server-library'
+import { handTier, storeRuns } from './plans.js'
 
 export const BUNDLE_ID = 'app.speakwithdreams'
 export const PRODUCTS = new Set([`${BUNDLE_ID}.premium.year`, `${BUNDLE_ID}.premium.month`])
-
-/** If Apple's message about a renewal is late, nobody should lose their plan over it. */
-const SLACK_MS = 3 * 864e5
 
 /**
  * Checks Apple's signatures. Test purchases (TestFlight, App Review) are "Sandbox" and always work;
@@ -44,10 +42,10 @@ async function verified(verifiers, read) {
 
 export function createApple({ db, verifiers, verifyToken, now = Date.now }) {
   const subs = db.collection('apple_subscriptions')
-  const runs = s => !s.revoked && s.until + SLACK_MS > now()
+  const runs = s => storeRuns(s, now())
 
   /** Writes down what Apple says about a plan. Older news never replaces newer news. */
-  async function remember(tx, { uid, graceUntil = 0 } = {}) {
+  async function remember(tx, { uid, graceUntil = 0, renews } = {}) {
     const ref = subs.doc(String(tx.originalTransactionId))
     return db.runTransaction(async t => {
       const old = (await t.get(ref)).data()
@@ -55,6 +53,8 @@ export function createApple({ db, verifiers, verifyToken, now = Date.now }) {
       const next = {
         uid: uid ?? old?.uid ?? null,
         gaveTier: old?.gaveTier ?? false,
+        since: tx.originalPurchaseDate ?? old?.since ?? null,
+        renews: (news ? renews : null) ?? old?.renews ?? null, // null: Apple hasn't said yet
         ...(news
           ? {
               productId: tx.productId,
@@ -79,13 +79,13 @@ export function createApple({ db, verifiers, verifyToken, now = Date.now }) {
     const tier = (await user.get()).data()?.tier ?? null
     const paid = tier === 'premium' || tier === 'ai'
 
-    if (running.length && !paid) {
+    if (running.length && !paid && tier !== 'tester') {
       await user.set({ tier: 'premium' }, { merge: true })
       await running[0].ref.update({ gaveTier: true })
     }
     if (!running.length) {
       const gave = mine.docs.filter(d => d.data().gaveTier)
-      if (gave.length && paid) await user.set({ tier: null }, { merge: true })
+      if (gave.length && paid) await user.set({ tier: await handTier(db, uid, now()) }, { merge: true })
       await Promise.all(gave.map(d => d.ref.update({ gaveTier: false })))
     }
     return running.length > 0
@@ -99,7 +99,7 @@ export function createApple({ db, verifiers, verifyToken, now = Date.now }) {
     await ref.update({ gaveTier: false })
     const others = (await subs.where('uid', '==', from).get()).docs.filter(d => runs(d.data()))
     if (others.length) await others[0].ref.update({ gaveTier: true })
-    else await db.collection('users').doc(from).set({ tier: null }, { merge: true })
+    else await db.collection('users').doc(from).set({ tier: await handTier(db, from, now()) }, { merge: true })
   }
 
   async function purchase(req, res) {
@@ -135,7 +135,10 @@ export function createApple({ db, verifiers, verifyToken, now = Date.now }) {
         const tx = await checked.verifier.verifyAndDecodeTransaction(data.signedTransactionInfo)
         const renewal = data.signedRenewalInfo ? await checked.verifier.verifyAndDecodeRenewalInfo(data.signedRenewalInfo) : null
         if (PRODUCTS.has(tx.productId) && tx.originalTransactionId) {
-          const { sub } = await remember(tx, { graceUntil: renewal?.gracePeriodExpiresDate ?? 0 })
+          const { sub } = await remember(tx, {
+            graceUntil: renewal?.gracePeriodExpiresDate ?? 0,
+            renews: renewal?.autoRenewStatus === undefined ? undefined : renewal.autoRenewStatus === 1,
+          })
           if (sub.uid) await sync(sub.uid)
         }
       }

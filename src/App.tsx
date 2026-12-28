@@ -22,6 +22,7 @@ import type { DreamTab } from './screens/DreamDetailScreen'
 import { useDeviceAccount } from './hooks/useDeviceAccount'
 import { dreamStage } from './utils/dreamStatus'
 import { block, NOT_SHARED, okToShare, subscribeBlocked, unblock } from './lib/safety'
+import { useSeen } from './lib/seen'
 import { useStorePlan } from './lib/store'
 import { requestReading, requestDreamImage, forgetDreamImage, readingToDreamPatch, readingMessage, ReadingError } from './lib/analyze'
 import { analyzeConnections } from './utils/dreamConnections'
@@ -104,6 +105,7 @@ export function App() {
   // Without an account, this phone gets its own anonymous account so WhatsApp dreams have
   // somewhere to land. Until it exists (or if it's off), dreams stay on the device.
   const deviceUid = useDeviceAccount(guest && !fbUser)
+  useSeen(fbUser?.uid ?? deviceUid ?? null)
   const { dreams, addDream, updateDream, deleteDream } = useDreams(
     fbUser?.uid ?? (guest ? (deviceUid ?? 'guest') : null),
     guest && !fbUser && !deviceUid,

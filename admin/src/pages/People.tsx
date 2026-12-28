@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { Ban, Phone, RefreshCw, Search, Users, X } from 'lucide-react'
-import { ApiError, apiGet, errorText } from '../lib/api'
+import { AnimatePresence } from 'motion/react'
+import { Phone, Search, Users, X } from 'lucide-react'
+import { ApiError, apiGet } from '../lib/api'
 import type { Filter, Me, PeoplePage, Person, Sort } from '../lib/types'
-import { ago, displayName, fullDate, plural } from '../lib/format'
+import { ago, APP_LABEL, displayName, fullDate, plural } from '../lib/format'
 import { Avatar, Empty, PlanBadge, Provider, RoleBadge, Segmented, Skeleton, useDebounced } from '../components/ui'
+import { LoadError, PageHead } from '../components/Page'
 import { PersonSheet } from './PersonSheet'
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'Everyone' },
   { value: 'signed_in', label: 'Signed in' },
   { value: 'anonymous', label: 'No login' },
-  { value: 'paid', label: 'Paid' },
+  { value: 'paid', label: 'Premium' },
+  { value: 'web', label: 'Web' },
+  { value: 'iphone', label: 'iPhone' },
   { value: 'staff', label: 'Staff' },
   { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'tester', label: 'Testers' },
   { value: 'disabled', label: 'Disabled' },
 ]
 const SORTS: { value: Sort; label: string }[] = [
@@ -35,7 +39,6 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const [nonce, setNonce] = useState(0)
-  const [firstNew, setFirstNew] = useState(0) // rows before this index don't animate in again
   const searchRef = useRef<HTMLInputElement>(null)
 
   const pathFor = useCallback((offset: number) => {
@@ -51,7 +54,6 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
       page => {
         if (ctrl.signal.aborted) return
         setList({ rows: page.people, total: page.total, counts: page.counts, truncated: page.truncated, scanned: page.scanned })
-        setFirstNew(0)
         setError(null)
         setLoading(false)
       },
@@ -69,7 +71,6 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
     setLoadingMore(true)
     try {
       const page = await apiGet<PeoplePage>(pathFor(list.rows.length))
-      setFirstNew(list.rows.length)
       setList(l => l && { ...l, rows: [...l.rows, ...page.people.filter(p => !l.rows.some(r => r.uid === p.uid))], total: page.total })
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, 'network'))
@@ -106,16 +107,9 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
   const rows = list?.rows ?? []
   return (
     <>
-      <header className="page-head">
-        <div className="page-head__text">
-          <div className="label">People</div>
-          <h1 className="h1">Everyone</h1>
-          <p>Accounts, plans and roles. Private dreams stay private: you see how many there are, never what they say.</p>
-        </div>
-        <button type="button" className="btn" onClick={() => setNonce(n => n + 1)} disabled={loading}>
-          <RefreshCw className={loading && list ? 'spin' : undefined} />Refresh
-        </button>
-      </header>
+      <PageHead title="People" onReload={() => setNonce(n => n + 1)} loading={loading}>
+        Accounts, plans and roles. Private dreams stay private: you see how many there are, never what they say.
+      </PageHead>
 
       <div className="toolbar">
         <label className="search">
@@ -139,7 +133,7 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
         </div>
       </div>
 
-      <div className="chips" style={{ marginBottom: 18 }} role="group" aria-label="Show">
+      <div className="chips toolbar-gap" role="group" aria-label="Show">
         {FILTERS.map(f => (
           <button key={f.value} type="button" className="chip" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
             {f.label}
@@ -148,25 +142,20 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
         ))}
       </div>
 
-      {error && (
-        <div className="notice notice--danger" style={{ marginBottom: 16 }}>
-          <Ban /><span style={{ flex: 1 }}>{errorText(error)}</span>
-          <button type="button" className="btn btn--sm" onClick={() => setNonce(n => n + 1)}>Try again</button>
-        </div>
-      )}
+      {error && <LoadError error={error} onRetry={() => setNonce(n => n + 1)} />}
       {list?.truncated && (
-        <div className="notice notice--info" style={{ marginBottom: 16 }}>
+        <div className="notice">
           <Users /><span>Searching the first {list.scanned.toLocaleString('en')} accounts.</span>
         </div>
       )}
 
-      <div className="table glass" aria-busy={loading}>
-        <div className="table__head label">
+      <div className="table panel" aria-busy={loading}>
+        <div className="table__head">
           <span>Person</span>
           <span>Account</span>
           <span className="col-plan">Plan</span>
           <span className="col-role">Role</span>
-          <span className="col-wa" title="WhatsApp linked">WA</span>
+          <span className="col-uses">Uses</span>
           <span className="col-joined">Joined</span>
           <span>Last seen</span>
         </div>
@@ -177,7 +166,7 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
             <Skeleton w={150} h={12} />
             <Skeleton w={54} h={12} />
             <span className="col-role"><Skeleton w={60} h={12} /></span>
-            <span className="col-wa"><Skeleton w={16} h={12} /></span>
+            <span className="col-uses"><Skeleton w={60} h={12} /></span>
             <span className="col-joined"><Skeleton w={60} h={12} /></span>
             <Skeleton w={60} h={12} />
           </div>
@@ -185,12 +174,12 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
 
         {list && rows.length === 0 && (
           <Empty icon={<Search />} title={q ? `No one matches “${q}”` : 'No one here yet'}>
-            {q ? 'Try part of a name, an email, a username or the last digits of a phone number.' : 'People show up here when they sign in or open the iOS app.'}
+            {q ? 'Try part of a name, an email, a username or the last digits of a phone number.' : 'People show up here when they sign in or open the iPhone app.'}
           </Empty>
         )}
 
         <div style={{ opacity: loading && list ? 0.55 : 1, transition: 'opacity 0.2s ease' }}>
-          {rows.map((p, i) => <Row key={p.uid} person={p} selected={p.uid === uid} index={i - firstNew} isMe={p.uid === me.uid} />)}
+          {rows.map(p => <Row key={p.uid} person={p} selected={p.uid === uid} isMe={p.uid === me.uid} />)}
         </div>
 
         {list && rows.length < list.total && (
@@ -212,37 +201,37 @@ export function People({ me, uid }: { me: Me; uid: string | null }) {
   )
 }
 
-function Row({ person: p, selected, index, isMe }: { person: Person; selected: boolean; index: number; isMe: boolean }) {
+function Row({ person: p, selected, isMe }: { person: Person; selected: boolean; isMe: boolean }) {
   const name = displayName(p)
   return (
-    <motion.a
+    <a
       href={`#/people/${encodeURIComponent(p.uid)}`}
       className={`row${p.disabled ? ' row--disabled' : ''}`}
       aria-current={selected ? 'true' : undefined}
-      initial={index >= 0 ? { opacity: 0, y: 8 } : false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: Math.max(0, Math.min(index, 16)) * 0.022 }}
     >
       <span className="row__person">
         <Avatar id={p.uid} name={name} photo={p.photoURL} anonymous={p.anonymous} />
-        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <span className="row__stack">
           <span className="row__name ellipsis">{name}{isMe && <span className="faint" style={{ fontWeight: 400 }}> · you</span>}</span>
           <span className="row__sub ellipsis">
-            {p.username ? `@${p.username}` : p.anonymous ? 'iOS app, no login' : p.authMissing ? 'No sign-in account' : '—'}
+            {p.username ? `@${p.username}` : p.anonymous ? `ID ${p.uid.slice(0, 6)}` : p.authMissing ? 'No sign-in account' : 'No username'}
           </span>
         </span>
       </span>
-      <span className="row__cell row__account">
-        <span className="ellipsis">{p.email ?? <span className="faint">No email</span>}</span>
+      <span className="row__cell row__stack">
+        {(p.email || !p.anonymous) && <span className="ellipsis">{p.email ?? 'No email'}</span>}
         <Provider providers={p.providers} />
       </span>
       <span className="col-plan"><PlanBadge tier={p.tier} quietFree /></span>
-      <span className="col-role">{p.role === 'user' ? <span className="faint" style={{ fontSize: 12.5 }}>Member</span> : <RoleBadge role={p.role} />}</span>
-      <span className="col-wa">{p.whatsapp ? <Phone className="wa-on" aria-label="WhatsApp linked" /> : <span className="faint">—</span>}</span>
+      <span className="col-role">{p.role === 'user' ? <span className="faint">Member</span> : <RoleBadge role={p.role} />}</span>
+      <span className="row__cell col-uses uses">
+        {p.apps.map(a => APP_LABEL[a.platform]).join(', ') || (p.whatsapp ? null : <span className="off">–</span>)}
+        {p.whatsapp && <Phone aria-label="WhatsApp linked"><title>WhatsApp linked</title></Phone>}
+      </span>
       <span className="row__cell col-joined" title={fullDate(p.createdAt)}>{ago(p.createdAt)}</span>
       <span className="row__cell" title={fullDate(p.lastActiveAt)}>
         {p.disabled ? <span className="badge badge--danger">Disabled</span> : ago(p.lastActiveAt)}
       </span>
-    </motion.a>
+    </a>
   )
 }

@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react'
 import {
-  Activity, Crown, Eye, EyeOff, KeyRound, Lock, LockOpen, LogOut, Phone, Shield, ShieldOff, Sparkles, Trash,
+  Activity, BookOpen, CalendarX, Crown, Eye, EyeOff, KeyRound, Lock, LockOpen, LogOut, Phone, Shield, ShieldOff, Trash, WalletCards,
   UserCheck, UserX, type LucideIcon,
 } from 'lucide-react'
 import type { LogEntry } from '../lib/types'
-import { ago, clock, fullDate, plural, TIER_LABEL } from '../lib/format'
+import { ago, clock, day, fullDate, plural, TIER_LABEL } from '../lib/format'
 
-export type Category = 'all' | 'accounts' | 'roles' | 'access' | 'wall'
+export type Category = 'all' | 'accounts' | 'roles' | 'access' | 'wall' | 'readings'
 
 export function categoryOf(action: string): Category {
-  if (action === 'user.role' || action === 'user.tier') return 'roles'
+  if (action === 'user.role' || action === 'user.tier' || action === 'user.plan_ended') return 'roles'
+  if (action.startsWith('readings.')) return 'readings'
   if (action.startsWith('user.')) return 'accounts'
   if (action.startsWith('access.')) return 'access'
   if (action.startsWith('wall.') || action.startsWith('report.')) return 'wall'
@@ -20,6 +21,7 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const tier = (v: unknown) => TIER_LABEL[v === 'premium' || v === 'ai' || v === 'tester' ? v : 'free']
+const PART: Record<string, string> = { jungian: 'Jungian', freudian: 'Freudian', symbolic: 'Symbolic', neuroscience: 'Neuroscience', narrative: 'Narrative', voice: 'Voice', title: 'Title', question: 'Question', model: 'Model', effort: 'Thinking' }
 const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 
 interface Described { Icon: LucideIcon; tone: string; text: ReactNode; chips: string[] }
@@ -40,7 +42,18 @@ export function describe(e: LogEntry, meUid: string | null, linkPeople: boolean)
 
   switch (e.action) {
     case 'user.tier':
-      return { Icon: Sparkles, tone: 'tone-neutral', text: <>{who} moved {person} from {tier(d.from)} to {tier(d.to)}</>, chips: [] }
+      return {
+        Icon: WalletCards, tone: 'tone-neutral',
+        text: tier(d.from) === tier(d.to) ? <>{who} changed how long {person} has {tier(d.to)}</> : <>{who} moved {person} from {tier(d.from)} to {tier(d.to)}</>,
+        chips: str(d.until) ? [`until ${day(str(d.until))}`] : [],
+      }
+    case 'user.plan_ended':
+      return { Icon: CalendarX, tone: 'tone-neutral', text: <>{tier(d.from)} ended on its date for {person}</>, chips: [] }
+    case 'readings.publish':
+      return {
+        Icon: BookOpen, tone: 'tone-neutral', text: <>{who} changed how dreams are read</>,
+        chips: [label, ...strings(d.changed).map(c => PART[c] ?? c), ...(str(d.note) ? [`“${str(d.note)}”`] : [])],
+      }
     case 'user.role': {
       const to = str(d.to)
       const from = str(d.from)
@@ -124,7 +137,7 @@ export function ActivityRow({ entry, meUid, linkPeople = true }: { entry: LogEnt
     <div className="activity-row">
       <span className={`event-icon ${tone}`}><Icon /></span>
       <div className="ellipsis">{text}</div>
-      <time className="faint" style={{ fontSize: 12, whiteSpace: 'nowrap' }} dateTime={entry.at ?? undefined} title={fullDate(entry.at)}>{ago(entry.at)}</time>
+      <time className="faint" style={{ whiteSpace: 'nowrap' }} dateTime={entry.at ?? undefined} title={fullDate(entry.at)}>{ago(entry.at)}</time>
     </div>
   )
 }

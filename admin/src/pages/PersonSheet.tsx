@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import {
-  ArrowRight, Ban, BadgeCheck, Crown, EyeOff, Heart, Info, Lock, LogOut, MessageCircle, Phone, Shield, ShieldOff,
-  Star, Trash, UserCheck, UserX, X,
-} from 'lucide-react'
+import { ArrowRight, Ban, EyeOff, Heart, Info, LogOut, MessageCircle, Phone, Trash, UserCheck, UserX, X } from 'lucide-react'
 import { apiPost, errorText, useApi } from '../lib/api'
 import type { DeleteReport, Me, Person, PersonDetail, Role, WallPost } from '../lib/types'
-import { ago, displayName, fullDate, maskPhone, plural, PROVIDER_LABEL, ROLE_LABEL, shortDay, TIER_LABEL } from '../lib/format'
-import { Avatar, Copyable, Counter, PlanBadge, ProviderIcon, RoleBadge, Segmented, Skeleton } from '../components/ui'
-import { Bars } from '../components/charts'
+import { ago, day, displayName, fullDate, maskPhone, onDay, planEnd, planSource, plural, PROVIDER_LABEL, ROLE_LABEL, shortDay, TIER_LABEL } from '../lib/format'
+import { Avatar, Copyable, PlanBadge, ProviderIcon, RoleBadge, Segmented, Skeleton } from '../components/ui'
+import { Doors } from '../components/charts'
 import { ActivityRow } from '../components/events'
 import { useConfirm, useToast, type ConfirmOptions } from '../components/feedback'
 
 type PlanChoice = 'free' | 'premium' | 'tester'
+
+const LENGTHS = [
+  { key: 'week', label: 'A week', end: (d: Date) => d.setDate(d.getDate() + 7) },
+  { key: 'month', label: 'A month', end: (d: Date) => d.setMonth(d.getMonth() + 1) },
+  { key: 'year', label: 'A year', end: (d: Date) => d.setFullYear(d.getFullYear() + 1) },
+  { key: 'open', label: 'No end date', end: null },
+] as const
+type Length = (typeof LENGTHS)[number]['key']
+const endOf = (length: Length) => {
+  const end = LENGTHS.find(l => l.key === length)!.end
+  return end ? new Date(end(new Date())).toISOString() : undefined
+}
 
 const NO_LOGIN_WARNING =
   'This account has no login. Once its phone is signed out it can never sign back in, so its dreams are out of reach from the app for good.'
@@ -62,17 +71,28 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
     }
   }
 
-  async function changePlan(next: PlanChoice) {
-    if (!p) return
-    const tier = next === 'free' ? null : next
-    if (tier === null && !(await ask({
+  const plan = p && data ? data.plan : null
+  const now: PlanChoice = !p?.tier ? 'free' : p.tier === 'tester' ? 'tester' : 'premium'
+  /** A plan being set up: which one and for how long. Nothing changes until the button is pressed. */
+  const [giving, setGiving] = useState<Exclude<PlanChoice, 'free'> | null>(null)
+  const [length, setLength] = useState<Length>('month')
+
+  async function choosePlan(next: PlanChoice) {
+    if (next !== 'free') { setGiving(next === now ? null : next); setLength(next === 'tester' ? 'open' : 'month'); return }
+    setGiving(null)
+    if (now === 'free' || !(await ask({
       title: `Move ${name} to Free?`,
       body: 'They go back to 3 readings and then 1 a month, and to patterns from the last 30 days. Their dreams stay.',
       confirmLabel: 'Move to Free',
       tone: 'neutral',
-      icon: <Star />,
     }))) return
-    await act('tier', 'tier', { tier }, `${name} is on ${TIER_LABEL[next]} now`)
+    await act('tier', 'tier', { tier: null }, `${name} is on Free now`)
+  }
+  async function give() {
+    if (!giving) return
+    const until = endOf(length)
+    await act('tier', 'tier', { tier: giving, ...(until ? { until } : {}) }, `${name} has ${TIER_LABEL[giving]}${until ? ` until ${day(until)}` : ''} now`)
+    setGiving(null)
   }
 
   async function changeRole(role: Role) {
@@ -81,17 +101,17 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
       admin: {
         title: `Make ${name} an admin?`,
         body: 'Admins see everyone, change plans and roles, decide who can sign up, moderate the wall and can delete accounts.',
-        confirmLabel: 'Make admin', tone: 'accent', icon: <Crown />,
+        confirmLabel: 'Make admin', tone: 'accent',
       },
       moderator: {
         title: `Make ${name} a moderator?`,
         body: "Moderators can hide and remove posts on the wall. They can't see people, plans or settings.",
-        confirmLabel: 'Make moderator', tone: 'accent', icon: <Shield />,
+        confirmLabel: 'Make moderator', tone: 'accent',
       },
       user: {
         title: `Take ${name}'s ${ROLE_LABEL[p.role].toLowerCase()} role away?`,
         body: 'They lose access to this site straight away. Their account and dreams stay as they are.',
-        confirmLabel: 'Remove role', tone: 'danger', icon: <ShieldOff />,
+        confirmLabel: 'Remove role', tone: 'danger',
       },
     }
     if (!(await ask(copy[role]))) return
@@ -102,7 +122,7 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
     if (!p || !(await ask({
       title: `Sign ${name} out everywhere?`,
       body: p.anonymous ? NO_LOGIN_WARNING : 'Every device has to sign in again. Sessions open right now end within the hour.',
-      confirmLabel: 'Sign out everywhere', tone: 'danger', icon: <LogOut />,
+      confirmLabel: 'Sign out everywhere', tone: 'danger',
     }))) return
     await act('revoke', 'revoke-sessions', {}, `${name} is signed out everywhere`)
   }
@@ -114,7 +134,7 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
       body: p.anonymous
         ? NO_LOGIN_WARNING
         : "They're signed out and can't sign in until you enable the account again. Their dreams are kept.",
-      confirmLabel: 'Disable account', tone: 'danger', icon: <UserX />,
+      confirmLabel: 'Disable account', tone: 'danger',
     }))) return
     await act(disable ? 'disable' : 'enable', disable ? 'disable' : 'enable', {}, disable ? `${name} is disabled` : `${name} can sign in again`)
   }
@@ -123,7 +143,7 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
     if (!(await ask({
       title: `Unlink ${maskPhone(phone)}?`,
       body: `Dreams sent from this number won't reach ${name}'s journal any more. Dreams already saved stay.`,
-      confirmLabel: 'Unlink number', tone: 'danger', icon: <Phone />,
+      confirmLabel: 'Unlink number', tone: 'danger',
     }))) return
     await act(`unlink:${phone}`, 'whatsapp/unlink', { phone }, 'WhatsApp unlinked')
   }
@@ -139,12 +159,11 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
             This deletes the account and everything in it: {plural(data.dreams.total, 'dream')}, their wall posts with comments
             and likes, linked WhatsApp numbers, reading history and follows.
           </p>
-          <p><b style={{ color: 'var(--text)' }}>It can't be undone.</b></p>
+          <p><b style={{ color: 'var(--paper)' }}>It can't be undone.</b></p>
         </>
       ),
       confirmLabel: 'Delete account',
       tone: 'danger',
-      icon: <Trash />,
       typed: expected,
       typedPrompt: <>Type {p.email ? 'their email' : 'the account ID'}, <code>{expected}</code>, to confirm</>,
     })
@@ -165,20 +184,19 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
 
   return (
     <>
-      <motion.div className="backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} />
+      <motion.div className="backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
       <motion.aside
-        className="sheet glass glass--strong"
+        className="sheet"
         role="dialog"
         aria-modal="true"
         aria-label={name || 'Person'}
-        initial={{ x: '104%', opacity: 0.4 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={{ x: '104%', opacity: 0.4, transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } }}
-        transition={{ type: 'spring', stiffness: 340, damping: 36 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
       >
         <div className="sheet__scroll">
           <div className="sheet__bar">
-            <span className="label">Person</span>
             <button ref={closeRef} type="button" className="btn btn--ghost btn--icon" onClick={onClose} aria-label="Close"><X /></button>
           </div>
 
@@ -192,19 +210,19 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
           {!p && !error && <SheetSkeleton />}
 
           {p && data && (
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
+            <div>
               <div className="sheet__hero">
-                <Avatar id={p.uid} name={name} photo={p.photoURL} anonymous={p.anonymous} size={64} />
+                <Avatar id={p.uid} name={name} photo={p.photoURL} anonymous={p.anonymous} size={72} />
                 <div style={{ minWidth: 0 }}>
                   <h2 className="sheet__name ellipsis">{name}</h2>
                   <div className="muted ellipsis" style={{ marginTop: 4 }}>
-                    {[p.username && `@${p.username}`, p.email].filter(Boolean).join(' · ') || (p.anonymous ? 'Uses the iOS app without a login' : '—')}
+                    {[p.username && `@${p.username}`, p.email].filter(Boolean).join(' · ') || (p.anonymous ? 'Uses the app without a login' : 'No email')}
                   </div>
                   <div className="sheet__meta">
                     {p.providers.map(pr => <span key={pr} className="badge"><ProviderIcon provider={pr} />{PROVIDER_LABEL[pr] ?? pr}</span>)}
                     <PlanBadge tier={p.tier} />
                     <RoleBadge role={p.role} />
-                    {p.whatsapp && <span className="badge badge--ok"><Phone />WhatsApp</span>}
+                    {p.whatsapp && <span className="badge"><Phone />WhatsApp</span>}
                     {p.disabled && <span className="badge badge--danger"><Ban />Disabled</span>}
                     {isMe && <span className="badge badge--quiet">You</span>}
                   </div>
@@ -212,51 +230,75 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
               </div>
 
               {p.authMissing && (
-                <div className="notice" style={{ marginBottom: 18 }}>
+                <div className="notice">
                   <Info /><span>There's no sign-in account behind this profile: it's data left behind. You can delete it.</span>
                 </div>
               )}
 
               <div className="stats">
-                <div className="stat">
-                  <div className="label">Dreams</div>
-                  <div className="stat__value"><Counter value={data.dreams.total} /></div>
-                  <div className="stat__sub">{data.dreams.lastAt ? `Latest ${ago(data.dreams.lastAt)}` : 'None yet'}</div>
-                </div>
-                <div className="stat">
-                  <div className="label">Shared</div>
-                  <div className="stat__value"><Counter value={data.dreams.public + data.dreams.circle} /></div>
-                  <div className="stat__sub">{data.dreams.public} public · {data.dreams.circle} circle</div>
-                </div>
-                <div className="stat">
-                  <div className="label">Readings today</div>
-                  <div className="stat__value"><Counter value={data.readings.today} />{data.readings.limit !== null && <small> / {data.readings.limit}</small>}</div>
-                  <div className="stat__spark">
-                    <Bars
-                      label="Readings over the last 7 days"
-                      colors={['var(--text-2)']}
-                      data={data.readings.last7.map(d => ({ key: d.day, values: [d.count], tip: <>{shortDay(d.day)} · {plural(d.count, 'reading')}</> }))}
-                    />
-                  </div>
-                </div>
+                <Stat label="Dreams" value={data.dreams.total}>{data.dreams.lastAt ? `Latest ${ago(data.dreams.lastAt)}` : 'None yet'}</Stat>
+                <Stat label="Shared" value={data.dreams.public + data.dreams.circle}>{data.dreams.public} public, {data.dreams.circle} for circles</Stat>
+                <Stat label="Readings today" value={data.readings.today} small={data.readings.limit !== null && data.readings.limit < 1000 ? `of ${data.readings.limit}` : undefined}>
+                  {data.readings.last7.reduce((n, d) => n + d.count, 0)} in 7 days
+                </Stat>
               </div>
-              <p className="privacy-note">
-                <Lock />
-                <span>
-                  {plural(data.dreams.private, 'private dream')}: what they say never shows up here.
-                  {data.dreams.fromWhatsApp > 0 && ` ${data.dreams.fromWhatsApp} of all ${data.dreams.total} came in by WhatsApp.`}
-                </span>
+              <p className="hint" style={{ marginTop: 18 }}>
+                {plural(data.dreams.private, 'private dream')}: what they say never shows up here.
+                {data.dreams.fromWhatsApp > 0 && ` ${data.dreams.fromWhatsApp} of all ${data.dreams.total} came in by WhatsApp.`}
               </p>
 
-              <Section title="Plan" aside={p.tier === 'tester' ? 'No limits, for testing' : data.readings.limit === null ? '3 readings, then 1 a month' : `${data.readings.limit} readings a day`}>
+              <Section title="Opened the app" aside="Last 14 days">
+                {data.opened.since === null
+                  ? <div className="faint">Not counted yet. It starts once they use a version of the app that says so.</div>
+                  : (
+                    <>
+                      <Doors
+                        label={`Opened the app on ${data.opened.last14.filter(d => d.web || d.ios).length} of the last 14 days`}
+                        days={data.opened.last14.map(d => ({ key: d.day, lit: d.web || d.ios, title: `${shortDay(d.day)}: ${[d.web && 'web', d.ios && 'iPhone'].filter(Boolean).join(' and ') || 'not opened'}` }))}
+                      />
+                      <p className="hint">
+                        {p.apps.map(a => `Last on ${a.platform === 'web' ? 'the web' : 'the iPhone'} ${onDay(a.last)}${a.version ? `, version ${a.version}` : ''}.`).join(' ')}
+                      </p>
+                    </>
+                  )}
+              </Section>
+
+              <Section title="Plan" aside={now === 'free' ? '3 readings, then 1 a month' : now === 'tester' ? 'No limits' : `${data.readings.limit} readings a day`}>
                 <Segmented<PlanChoice>
                   block
                   label="Plan"
-                  value={p.tier === 'tester' ? 'tester' : p.tier ? 'premium' : 'free'}
-                  onChange={changePlan}
-                  disabled={busy !== null || p.authMissing}
+                  value={giving ?? now}
+                  onChange={choosePlan}
+                  disabled={busy !== null || p.authMissing || (plan !== null && plan.source !== 'hand')}
                   options={[{ value: 'free', label: 'Free' }, { value: 'premium', label: 'Premium' }, { value: 'tester', label: 'Tester' }]}
                 />
+                {giving ? (
+                  <div style={{ marginTop: 18 }}>
+                    <div className="label" style={{ marginBottom: 10 }}>For how long?</div>
+                    <div className="chips" role="group" aria-label="For how long">
+                      {LENGTHS.map(l => <button key={l.key} type="button" className="chip" aria-pressed={length === l.key} onClick={() => setLength(l.key)}>{l.label}</button>)}
+                    </div>
+                    <p className="hint">
+                      {giving === 'tester' ? 'A tester has no limits and never pays. ' : 'They get Premium without paying. '}
+                      {endOf(length) ? `On ${day(endOf(length))} it goes back to Free by itself.` : 'It stays until you change it.'}
+                    </p>
+                    <div className="actions" style={{ marginTop: 16 }}>
+                      <button type="button" className="btn btn--primary" disabled={busy !== null} onClick={give}>{busy === 'tier' ? 'Saving…' : plan ? 'Save' : `Give ${TIER_LABEL[giving]}`}</button>
+                      <button type="button" className="btn btn--ghost" onClick={() => setGiving(null)}>Cancel</button>
+                    </div>
+                  </div>
+                ) : plan && (
+                  <>
+                    <p className="hint">
+                      {planSource(plan)}{plan.since ? ` since ${day(plan.since)}` : ''}{plan.by ? `, by ${plan.by}` : ''}. {planEnd(plan)}.
+                      {plan.test && ' Bought with a test account, so no money came in.'}
+                      {plan.source !== 'hand' && ' They pay for it themselves, so only they can end it.'}
+                    </p>
+                    {plan.source === 'hand' && now !== 'free' && (
+                      <button type="button" className="btn btn--sm" style={{ marginTop: 12 }} disabled={busy !== null} onClick={() => { setGiving(now); setLength(plan.until ? 'month' : 'open') }}>Change how long</button>
+                    )}
+                  </>
+                )}
               </Section>
 
               <Section
@@ -274,15 +316,13 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
               </Section>
 
               <Section title="Account">
-                <dl className="kv card">
+                <dl className="kv">
                   <dt>User ID</dt>
-                  <dd><Copyable text={p.uid} title="Copy user ID"><span className="mono">{p.uid}</span></Copyable></dd>
+                  <dd><Copyable text={p.uid} title="Copy user ID">{p.uid}</Copyable></dd>
                   <dt>Email</dt>
                   <dd style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    {p.email ? <Copyable text={p.email} title="Copy email" /> : '—'}
-                    {p.email && (p.emailVerified
-                      ? <span className="badge badge--ok"><BadgeCheck />Verified</span>
-                      : <span className="badge">Not verified</span>)}
+                    {p.email ? <Copyable text={p.email} title="Copy email" /> : 'None'}
+                    {p.email && <span className="faint small">{p.emailVerified ? 'Verified' : 'Not verified'}</span>}
                   </dd>
                   <dt>Joined</dt><dd>{fullDate(p.createdAt)}</dd>
                   <dt>Last sign-in</dt><dd>{fullDate(p.lastSignInAt)}</dd>
@@ -294,34 +334,34 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
 
               <Section title="WhatsApp">
                 {data.whatsapp.length === 0
-                  ? <div className="card faint">No number linked.</div>
+                  ? <div className="faint">No number linked.</div>
                   : data.whatsapp.map(w => (
-                    <div className="card wa-row" key={w.phone}>
+                    <div className="wa-row" key={w.phone}>
                       <span className="event-icon"><Phone /></span>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="mono" style={{ fontSize: 13.5 }}>{maskPhone(w.phone)}</div>
-                        <div className="faint" style={{ fontSize: 12 }}>{w.linkedAt ? `Linked ${ago(w.linkedAt)}` : 'Linked'}</div>
+                        <div>{maskPhone(w.phone)}</div>
+                        <div className="faint">{w.linkedAt ? `Linked ${ago(w.linkedAt)}` : 'Linked'}</div>
                       </div>
                       <button type="button" className="btn btn--sm" disabled={busy !== null} onClick={() => unlink(w.phone)}>Unlink</button>
                     </div>
                   ))}
               </Section>
 
-              <Section title="On the wall" aside={data.posts.length ? <a className="tile__link" href="#/wall">Moderate<ArrowRight /></a> : undefined}>
+              <Section title="On the wall" aside={data.posts.length ? <a className="link" href="#/wall">Moderate<ArrowRight /></a> : undefined}>
                 {data.posts.length === 0
-                  ? <div className="card faint">Nothing shared to the wall.</div>
+                  ? <div className="faint">Nothing shared to the wall.</div>
                   : data.posts.map(post => <MiniPost key={post.id} post={post} />)}
               </Section>
 
               <Section title="Admin history">
                 {data.history.length === 0
-                  ? <div className="card faint">No admin changes yet.</div>
-                  : <div className="card activity-list">{data.history.map(e => <ActivityRow key={e.id} entry={e} meUid={me.uid} linkPeople={false} />)}</div>}
+                  ? <div className="faint">No admin changes yet.</div>
+                  : <div>{data.history.map(e => <ActivityRow key={e.id} entry={e} meUid={me.uid} linkPeople={false} />)}</div>}
               </Section>
 
               <Section title="Account actions">
-                <div className="danger-zone">
-                  {isMe && <p className="faint" style={{ margin: '0 0 12px', fontSize: 13 }}>These don't work on your own account.</p>}
+                <div>
+                  {isMe && <p className="hint" style={{ margin: '0 0 12px' }}>These don't work on your own account.</p>}
                   <div className="actions">
                     <button type="button" className="btn" onClick={revoke} disabled={isMe || p.authMissing || busy !== null}>
                       <LogOut />{busy === 'revoke' ? 'Signing out…' : 'Sign out everywhere'}
@@ -341,7 +381,7 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
                   </div>
                 </div>
               </Section>
-            </motion.div>
+            </div>
           )}
         </div>
       </motion.aside>
@@ -353,12 +393,16 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   return (
     <section className="section">
       <div className="section__title">
-        <span className="label">{title}</span>
-        {aside && <span className="faint" style={{ fontSize: 12.5 }}>{aside}</span>}
+        <h3 className="h2">{title}</h3>
+        {aside && <span className="faint small">{aside}</span>}
       </div>
       {children}
     </section>
   )
+}
+
+function Stat({ label, value, small, children }: { label: string; value: number; small?: string; children: ReactNode }) {
+  return <div><div className="label">{label}</div><div className="value">{value.toLocaleString('en')}{small && <small>{small}</small>}</div><div className="faint small">{children}</div></div>
 }
 
 function MiniPost({ post }: { post: WallPost }) {
@@ -367,9 +411,9 @@ function MiniPost({ post }: { post: WallPost }) {
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <span className={`badge badge--${post.visibility}`}>{post.visibility === 'public' ? 'Public' : 'Circle'}</span>
         {post.hidden && <span className="badge badge--hidden"><EyeOff />Hidden</span>}
-        <span className="faint" style={{ fontSize: 12, marginLeft: 'auto' }}>{ago(post.createdAt)}</span>
+        <span className="faint" style={{ marginLeft: 'auto' }}>{ago(post.createdAt)}</span>
       </div>
-      {post.title && <div className="mini-post__title">{post.title}</div>}
+      {post.title && <div className="h3">{post.title}</div>}
       {post.text && <div className="mini-post__text">{post.text}</div>}
       <div className="post__meta">
         <span><Heart />{post.likeCount}</span>
@@ -390,7 +434,7 @@ function SheetSkeleton() {
         </div>
       </div>
       <div className="stats">
-        {[0, 1, 2].map(i => <div className="stat" key={i}><Skeleton w={60} h={10} /><div style={{ height: 12 }} /><Skeleton w={50} h={28} /></div>)}
+        {[0, 1, 2].map(i => <div key={i}><Skeleton w={60} h={10} /><div style={{ height: 12 }} /><Skeleton w={50} h={28} /></div>)}
       </div>
       <div style={{ display: 'grid', gap: 12, marginTop: 26 }}>
         <Skeleton w={80} h={10} /><Skeleton h={36} r={18} />

@@ -1,6 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { animate, motion, useReducedMotion } from 'motion/react'
-import { Check, Copy, Crown, KeyRound, Mail, Moon, Phone, Shield, Smartphone, Star } from 'lucide-react'
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Check, Copy, Crown, KeyRound, Mail, Moon, Phone, Shield, Smartphone } from 'lucide-react'
 import { copyText, initials, PROVIDER_LABEL } from '../lib/format'
 import type { Role, Tier } from '../lib/types'
 
@@ -18,7 +17,7 @@ export function Avatar({ name, photo, size = 36, anonymous = false }: {
   )
 }
 
-/** Apple-style segmented control; the pill slides to the chosen option. */
+/** A choice between two or three things. The chosen one is lit. */
 export function Segmented<T extends string>({ value, options, onChange, label, disabled = false, block = false }: {
   value: T
   options: { value: T; label: ReactNode; disabled?: boolean }[]
@@ -27,7 +26,6 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
   disabled?: boolean
   block?: boolean
 }) {
-  const id = useId()
   const enabled = options.filter(o => !o.disabled)
   const onKeyDown = (e: KeyboardEvent) => {
     if (disabled || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
@@ -52,39 +50,12 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
             disabled={disabled || o.disabled}
             onClick={() => { if (!on) onChange(o.value) }}
           >
-            {on && <motion.span layoutId={`seg${id}`} className="segmented__pill" transition={{ type: 'spring', stiffness: 520, damping: 42 }} />}
             {o.label}
           </button>
         )
       })}
     </div>
   )
-}
-
-const wholeNumber = (n: number) => Math.round(n).toLocaleString('en')
-
-/** A number that counts up to its value. */
-export function Counter({ value, format = wholeNumber }: { value: number; format?: (n: number) => string }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const shown = useRef(0)
-  const reduce = useReducedMotion()
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (reduce) {
-      shown.current = value
-      el.textContent = format(value)
-      return
-    }
-    el.textContent = format(shown.current)
-    const controls = animate(shown.current, value, {
-      duration: 1.1,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: v => { shown.current = v; el.textContent = format(v) },
-    })
-    return () => controls.stop()
-  }, [value, reduce, format])
-  return <span ref={ref} className="num" aria-label={format(value)} />
 }
 
 export const Skeleton = ({ w = '100%', h = 14, r }: { w?: number | string; h?: number | string; r?: number }) => (
@@ -107,8 +78,8 @@ export function Empty({ icon, title, children }: { icon: ReactNode; title: strin
 
 export function PlanBadge({ tier, quietFree = false }: { tier: Tier; quietFree?: boolean }) {
   if (tier === 'tester') return <span className="badge">Tester</span>
-  if (tier) return <span className="badge badge--premium"><Star />Premium</span>
-  return quietFree ? <span className="faint" style={{ fontSize: 12.5 }}>Free</span> : <span className="badge">Free</span>
+  if (tier) return <span className="badge badge--premium">Premium</span>
+  return quietFree ? <span className="faint small">Free</span> : <span className="badge">Free</span>
 }
 
 export function RoleBadge({ role }: { role: Role }) {
@@ -155,7 +126,7 @@ export function Copyable({ text, children, title = 'Copy' }: { text: string; chi
   return (
     <button type="button" className="copy" title={copied ? 'Copied' : title} onClick={async () => setCopied(await copyText(text))}>
       <span className="ellipsis">{children ?? text}</span>
-      {copied ? <Check style={{ opacity: 1, color: 'var(--text)' }} /> : <Copy />}
+      {copied ? <Check style={{ opacity: 1, color: 'var(--paper)' }} /> : <Copy />}
     </button>
   )
 }
@@ -169,9 +140,5 @@ export function useDebounced<T>(value: T, ms: number): T {
   return debounced
 }
 
-/** Page enter: a short rise and fade. MotionConfig turns the movement off for reduced motion. */
-export const rise = (i = 0) => ({
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const, delay: Math.min(i, 14) * 0.035 },
-})
+/** Things fade in; nothing moves. */
+export const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.2 } }

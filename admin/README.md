@@ -1,7 +1,8 @@
 # Speak with Dreams · Admin
 
-A staff-only site for running Speak with Dreams: people and their plans, roles and accounts,
-who can sign up, moderation of the wall, and a log of every change made here.
+A staff-only site for running Speak with Dreams: people and their plans, subscriptions, analytics,
+how dreams are read and what the AI costs, who can sign up, moderation of the wall, and a log of
+every change made here. It has the look of the app: `brand/BRAND.md` is the source.
 
 It has its own Vite + React app in this folder and its own API in the backend
 (`backend/adminRoutes.js`, under `/admin/api`). The API reads and writes through the Firebase
@@ -21,6 +22,21 @@ This opens http://localhost:5174 with invented people and dreams. The real admin
 inside the dev server against in-memory stand-ins for Firestore and Auth
 (`backend/admin/demo.js`). Nothing touches Firebase, and changes last until the server restarts.
 Enter as an admin, as a moderator, or try a member account to see the refusal.
+
+## Where the numbers come from
+
+- **Subscriptions** (`backend/plans.js`): plans given by hand are in `plan_grants`, App Store plans in
+  `apple_subscriptions`. `stripe_subscriptions` is read too, but nothing writes it until paying on the
+  web is built. A plan with an end date ends when somebody looks: the person opens the app or asks for
+  a reading, or staff open the dashboard. Income is at list prices, before Apple's part and tax.
+- **Analytics** (`backend/adminStats.js`): who opened the app comes from `POST /seen`
+  (`backend/activity.js`, `src/lib/seen.ts`): the day, web or iPhone, and the version. It starts with
+  the first app version that sends it. The privacy policy has to say so before that version is out.
+- **Dream readings** (`backend/readingGuide.js`): the instructions Claude gets are in `reading_guide`,
+  with every older version. A new version is used everywhere within a minute.
+- **AI costs** (`backend/costs.js`, prices in `backend/aiPrices.js`): readings are measured from the
+  tokens Claude reports. Pictures and recordings are counted and multiplied by an estimate. Trying a
+  draft in the dashboard costs real money, up to 40 tries a day.
 
 ## Settings
 
@@ -85,8 +101,10 @@ import { registerAdminRoutes } from './adminRoutes.js'
   'http://localhost:5174',
 
 // after app.use(express.json(...)), before app.listen(...)
-registerAdminRoutes(app, { db, adminAuth, FieldValue })
+registerAdminRoutes(app, { db, adminAuth, FieldValue, plans, guide, costs, tryReading })
 ```
+
+`server.js` already does this. `plans`, `guide`, `costs` and `tryReading` are explained in `adminRoutes.js`.
 
 `db`, `adminAuth` and `FieldValue` are the ones `server.js` already imports. The admin API only
 uses GET and POST, which the existing CORS headers already allow.
@@ -125,7 +143,7 @@ automatic indexes, so the default ones are listed again.
 
 ```bash
 cd backend
-node --test test/admin.test.js
+node --test test/admin.test.js test/stats.test.js
 ```
 
 The tests run the API against the stand-ins in `backend/admin/fakes.js`. They cover who gets in

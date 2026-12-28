@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -8,11 +9,25 @@ function serverAddress(raw: string | undefined): string {
   return /^https?:\/\//.test(url) ? url : `https://${url}`
 }
 
+/** Shown in the admin dashboard: the day of the build on the web, the App Store's "1.0 (1)" on the iPhone. */
+function appVersion(mode: string): string {
+  const xcode = 'ios/App/App.xcodeproj/project.pbxproj'
+  if (mode === 'ios' && existsSync(xcode)) {
+    const read = (name: string) => readFileSync(xcode, 'utf8').match(new RegExp(`${name} = "?([\\w.]+)`))?.[1]
+    const [version, build] = [read('MARKETING_VERSION'), read('CURRENT_PROJECT_VERSION')]
+    if (version && build) return `${version} (${build})`
+  }
+  return new Date().toISOString().slice(0, 10)
+}
+
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env }
   return {
     plugins: [react()],
-    define: { 'import.meta.env.VITE_BACKEND_URL': JSON.stringify(serverAddress(env.VITE_BACKEND_URL)) },
+    define: {
+      'import.meta.env.VITE_BACKEND_URL': JSON.stringify(serverAddress(env.VITE_BACKEND_URL)),
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion(mode)),
+    },
     // Listen on IPv4 and IPv6 so http://127.0.0.1 also answers; src/main.tsx then moves it to
     // localhost, the only local name Firebase Auth allows for Google sign-in.
     server: { host: true },

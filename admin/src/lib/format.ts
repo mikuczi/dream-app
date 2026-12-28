@@ -1,4 +1,4 @@
-import type { Tier, Role } from './types'
+import type { Plan, Platform, Tier, Role } from './types'
 
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
@@ -39,7 +39,7 @@ export function dayLabel(iso: string | null): string {
 
 export const shortDay = (day: string) => dateFmt.format(new Date(`${day}T12:00:00Z`))
 
-export const TIER_LABEL: Record<'free' | 'premium' | 'ai' | 'tester', string> = { free: 'Free', premium: 'Premium', ai: 'Premium + AI', tester: 'Tester' }
+export const TIER_LABEL: Record<'free' | 'premium' | 'ai' | 'tester', string> = { free: 'Free', premium: 'Premium', ai: 'Premium', tester: 'Tester' }
 export const tierLabel = (tier: Tier) => TIER_LABEL[tier ?? 'free']
 export const ROLE_LABEL: Record<Role, string> = { user: 'Member', moderator: 'Moderator', admin: 'Admin' }
 
@@ -50,7 +50,7 @@ export const PROVIDER_LABEL: Record<string, string> = {
 export function displayName(p: { name: string | null; email: string | null; anonymous?: boolean; uid: string }): string {
   if (p.name) return p.name
   if (p.email) return p.email.split('@')[0]
-  return p.anonymous ? 'Anonymous dreamer' : p.uid
+  return p.anonymous ? 'Somebody without a login' : p.uid
 }
 
 export function initials(text: string): string {
@@ -64,6 +64,37 @@ export function maskPhone(phone: string): string {
   const d = phone.replace(/\D/g, '')
   if (d.length < 7) return '•••'
   return `+${d.slice(0, 2)} ••• ••• ${d.slice(-3)}`
+}
+
+export const APP_LABEL: Record<Platform, string> = { web: 'Web', ios: 'iPhone' }
+
+/** For a day without an hour, like "2026-12-28" (UTC, as the server counts): today, yesterday, or the date. */
+export function onDay(iso: string) {
+  const back = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(iso.slice(0, 10))) / 864e5)
+  return back <= 0 ? 'today' : back === 1 ? 'yesterday' : back < 7 ? `${back} days ago` : day(iso)
+}
+
+const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' })
+export const eur = (n: number) => euro.format(n)
+/** Dollars: small amounts keep a third digit, or a reading would just be "$0.04". */
+export const usd = (n: number) => (n === 0 ? '$0' : `$${n < 0.1 ? n.toFixed(3) : n < 1000 ? n.toFixed(2) : Math.round(n).toLocaleString('en')}`)
+export const percent = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '–')
+
+export const day = (iso: string | null | undefined) => {
+  if (!iso) return '–'
+  const d = new Date(iso)
+  return (d.getFullYear() === new Date().getFullYear() ? dateFmt : dateYearFmt).format(d)
+}
+export const SOURCE_LABEL: Record<Plan['source'], string> = { hand: 'By hand', apple: 'App Store', stripe: 'Web' }
+const PERIOD = { month: 'monthly', year: 'yearly' } as const
+export const planSource = (p: Plan) => (p.period ? `${SOURCE_LABEL[p.source]}, ${PERIOD[p.period]}` : SOURCE_LABEL[p.source])
+/** "Ends 4 Jan", "Paid until 3 Dec 2027", "No end date". */
+export function planEnd(p: Plan): string {
+  if (p.status === 'ended') return `Ended ${day(p.until)}`
+  if (p.status === 'refunded') return `Refunded, ended ${day(p.until)}`
+  if (p.status === 'late') return `Was due ${day(p.until)}`
+  if (!p.until) return 'No end date'
+  return p.status === 'ending' ? `Ends ${day(p.until)}` : `Paid until ${day(p.until)}`
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
