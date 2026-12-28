@@ -41,6 +41,7 @@ const VISIBILITY_OPTIONS: { value: DreamVisibility; label: string; desc: string 
 /** Everything you can add to a dream that is already saved. Nothing here is needed. */
 export function LogScreen({ dream, onDone }: LogScreenProps) {
   const [title,      setTitle]      = useState(dream.title)
+  const [openedWith]                = useState(dream.title)
   const [transcript, setTranscript] = useState(dream.transcript)
   const [dreamDate,  setDreamDate]  = useState(() => localISO(new Date(dream.createdAt)))
   const [mood,       setMood]       = useState<DreamMood | undefined>(dream.mood)
@@ -70,9 +71,11 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
   }
 
   function done() {
+    // Left alone, it is the dream's title now: the reading may have named it while this page was open
+    const named = title.trim() !== openedWith && title.trim()
     onDone({
       ...dream,
-      title: title.trim() || dream.title,
+      ...(named && { title: named, quickTitle: false }),
       transcript,
       // The time of day is only kept while the day is the same
       createdAt: dreamDate === localISO(new Date(dream.createdAt)) ? dream.createdAt : new Date(dreamDate + 'T12:00:00').toISOString(),

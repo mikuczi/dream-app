@@ -5,6 +5,7 @@ export interface Dream {
   id: string
   createdAt: string       // ISO date string
   title: string
+  quickTitle?: boolean    // the title is only the app's first guess; the reading's title replaces it
   transcript: string
   notes?: string          // additional user notes
   artwork?: string        // URL or gradient CSS string

@@ -2,6 +2,7 @@
 import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
 import { endLiveReading, followReading } from './liveReading'
+import { titleFromReading } from './newDream'
 import type { Dream, DreamInterpretation } from '../types/dream'
 
 export interface DreamReading {
@@ -135,6 +136,7 @@ export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partia
       id: `${dream.id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now,
     })),
     tags: tags.slice(0, 10),
+    ...titleFromReading(dream, reading.title),
   }
   if (reading.reflection) patch.reflection = reading.reflection
   if (reading.supportNote) patch.supportNote = reading.supportNote

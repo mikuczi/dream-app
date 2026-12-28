@@ -7,7 +7,7 @@ import {
   saveUserProfile, saveFindableEmail, saveFeedPost, removeFeedPost, checkWhitelisted, syncAudience,
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
   subscribeFollowing, subscribeFollowers, followUser, unfollowUser, repairFollowGraph, createNotification, saveFcmToken,
-  saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, setFeedPostPicture,
+  saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, setFeedPostPicture, setFeedPostTitle,
   fetchMyStories, addComment, setLike,
 } from './lib/firestore'
 import { dreamBackground, feedPicture } from './lib/feedPicture'
@@ -95,6 +95,8 @@ function readInviteFrom(): string | null {
   return sessionStorage.getItem('dj_open_profile')
 }
 
+const savedText = (title: string) => `“${title}” was saved.`
+
 type AppState = 'login' | 'onboarding' | 'app' | 'blocked'
 type Overlay  = 'recording' | 'several' | 'invite' | 'log' | 'settings' | 'whatsapp' | 'dreamdetail' | null
 
@@ -110,6 +112,9 @@ export function App() {
     fbUser?.uid ?? (guest ? (deviceUid ?? 'guest') : null),
     guest && !fbUser && !deviceUid,
   )
+  // For work that ends long after it began: a reading takes a while, and the dream can change meanwhile
+  const dreamsNow = useRef(dreams)
+  dreamsNow.current = dreams
 
   // Other people see a shared dream through its feed post, so the post needs the dream's picture.
   // The picture is often made after the dream is shared, and older posts were saved without one:
@@ -707,7 +712,10 @@ export function App() {
     setReadingErrors(({ [dream.id]: _, ...rest }) => rest)
     try {
       const reading = await requestReading(dream, user?.dob)
-      updateDream(dream.id, readingToDreamPatch(dream, reading))
+      const now = dreamsNow.current.find(d => d.id === dream.id) ?? dream
+      const patch = readingToDreamPatch(now, reading)
+      updateDream(dream.id, patch)
+      if (patch.title) showNewTitle(now, patch.title)
       if (opts.toast) {
         setSaveToast('Your dream has been read')
         setTimeout(() => setSaveToast(''), 3000)
@@ -727,6 +735,14 @@ export function App() {
     } finally {
       setReadingIds(s => { const n = new Set(s); n.delete(dream.id); return n })
     }
+  }
+
+  /** A dream just got its title from its reading: say it wherever the first guess already shows */
+  function showNewTitle(dream: Dream, title: string) {
+    setNotifications(prev => prev.map(n => (n.kind === 'saved' && n.dreamId === dream.id ? { ...n, text: savedText(title) } : n)))
+    setMyStories(prev => prev.map(d => (d.id === dream.id ? { ...d, title } : d)))
+    // Fails quietly when the dream has no post: nothing to change then
+    if (fbUser && dream.visibility !== 'private' && okToShare(title)) setFeedPostTitle(dream.id, title).catch(() => {})
   }
 
   /** Has a picture made from the dream (Higgsfield, on our server) and puts it on the dream. Returns an error message, or null. */
@@ -796,7 +812,7 @@ export function App() {
     setNotifications(prev => [{
       id: Date.now().toString(),
       kind: 'saved',
-      text: `“${dream.title}” was saved.`,
+      text: savedText(dream.title),
       at: new Date().toISOString(),
       read: false,
       dreamId: dream.id,

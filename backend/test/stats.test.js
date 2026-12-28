@@ -422,6 +422,14 @@ describe('the dashboard pages', () => {
     assert.equal((await call('/analytics?days=12')).body.range, 30)
   })
 
+  test('this month adds up the same things as today, so it is never less', async () => {
+    const { today, month } = (await call('/readings')).body.costs
+    const ofToday = today.readingUsd + today.tryUsd + today.failedUsd
+    near(ofToday, 0.12 + 0.05 + 0.01)
+    assert.ok(month.readingUsd >= ofToday - 1e-9, `${month.readingUsd} is less than ${ofToday}`)
+    assert.ok(month.tries >= today.tries && today.tries > 0)
+  })
+
   test('trying a draft: a real reading, counted as a try, with nothing kept', async () => {
     const guide = { ...structuredClone(ORIGINAL), effort: 'low' }
     const r = await call('/readings/try', { guide, dream: '  A red boat on a still sea ' })

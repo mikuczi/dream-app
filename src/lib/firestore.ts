@@ -75,6 +75,12 @@ export async function setFeedPostPicture(dreamId: string, imageUrl: string): Pro
   await updateDoc(doc(db, 'feed', dreamId), { imageUrl })
 }
 
+/** The same for the title its reading gave it. */
+export async function setFeedPostTitle(dreamId: string, title: string): Promise<void> {
+  if (!db) return
+  await updateDoc(doc(db, 'feed', dreamId), { title })
+}
+
 /** Stories still within their 24 hours: public ones, and those shared with a circle I'm in. */
 export async function fetchActiveStories(uid: string | undefined, count = 20): Promise<FeedPost[]> {
   if (!db) return []

@@ -127,14 +127,16 @@ export function Readings() {
 
 const versionName = (v: { version: number }) => (v.version === 0 ? 'The original' : `Version ${v.version}`)
 
+const counted = (c: { readings: number; tries?: number }) => plural(c.readings, 'reading') + (c.tries ? `, ${c.tries} tried here` : '')
+
 function Costs({ data: { costs: c } }: { data: ReadingState }) {
   const days = c.days
   return (
     <section>
       <dl className="figures" style={{ marginBottom: 30 }}>
         <Figure label="One reading" value={usd(c.perReading)}>{c.measured ? `From ${plural(c.measured, 'measured reading')}` : 'An estimate until the first one is measured'}</Figure>
-        <Figure label="Today" value={usd(c.today.readingUsd + c.today.failedUsd + c.today.tryUsd)}>{plural(c.today.readings, 'reading')}{c.today.tries ? `, ${c.today.tries} tried here` : ''}</Figure>
-        <Figure label="This month" value={usd(c.month.readingUsd)}>{plural(c.month.readings, 'reading')}</Figure>
+        <Figure label="Today" value={usd(c.today.readingUsd + c.today.failedUsd + c.today.tryUsd)}>{counted(c.today)}</Figure>
+        <Figure label="This month" value={usd(c.month.readingUsd)}>{counted(c.month)}</Figure>
         <Figure label="All AI this month" value={usd(c.month.usd)}>With pictures and recordings</Figure>
       </dl>
       <div className="panel tile">

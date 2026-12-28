@@ -206,7 +206,7 @@ export interface ReadingState {
     /** How many readings that is worked out from; 0 means it's an estimate */
     measured: number
     today: CostDay
-    month: { usd: number; readings: number; readingUsd: number }
+    month: { usd: number; readings: number; tries: number; readingUsd: number }
     days: { day: string; readings: number; usd: number }[]
   }
 }

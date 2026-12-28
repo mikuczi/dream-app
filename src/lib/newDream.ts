@@ -98,6 +98,12 @@ function generateTitle(transcript: string): string {
   return transcript.trim().slice(0, 40)
 }
 
+/** The title a reading gives a dream. Only a first guess is replaced: a title somebody chose, or an older dream's, stays. */
+export function titleFromReading(dream: Pick<Dream, 'quickTitle'>, written: string): Pick<Dream, 'title' | 'quickTitle'> | null {
+  const title = written.trim()
+  return dream.quickTitle && title ? { title, quickTitle: false } : null
+}
+
 // Two dreams saved in the same moment still get an id each
 let lastId = 0
 const newId = () => String(lastId = Math.max(Date.now(), lastId + 1))
@@ -109,6 +115,7 @@ export function newDream(transcript: string, at = new Date()): Dream {
     id: newId(),
     createdAt: at.toISOString(),
     title: generateTitle(transcript),
+    quickTitle: true,
     transcript,
     ...(mood && { mood }),
     lucid: /\b(lucid|knew (that )?i was dreaming|realised i was dreaming|realized i was dreaming)\b/i.test(transcript),

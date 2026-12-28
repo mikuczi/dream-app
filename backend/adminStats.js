@@ -289,7 +289,13 @@ export function addStatsRoutes(router, ctx) {
         perReading: cost.perReading.usd,
         measured: cost.perReading.measured,
         today: cost.days.at(-1),
-        month: { usd: month.usd, readings: sum(month.days, d => d.readings), readingUsd: sum(month.days, d => d.readingUsd) },
+        // Tries and answers that didn't work included, like today's
+        month: {
+          usd: month.usd,
+          readings: sum(month.days, d => d.readings),
+          tries: sum(month.days, d => d.tries),
+          readingUsd: sum(month.days, d => d.readingUsd + d.failedUsd + d.tryUsd),
+        },
         days: cost.days.map(d => ({ day: d.day, readings: d.readings, usd: d.readingUsd + d.failedUsd + d.tryUsd })),
       },
     }
