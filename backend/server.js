@@ -155,6 +155,12 @@ app.post('/webhook', (req, res) => {
   whatsapp.handleWebhook(req.body).catch(err => console.error('[webhook] error:', err))
 })
 
+// Without the server keys, say "not connected" (503) instead of "sign in" (401): the app then
+// shows "Dream reading isn't connected yet" rather than asking a signed-in person to sign in.
+const needs = (...checks) => (_req, res, next) =>
+  checks.every(ok => ok()) ? next() : res.status(503).json({ error: 'not_connected' })
+const accounts = () => Boolean(adminAuth && db)
+
 async function accountFromRequest(req) {
   const header = req.headers.authorization ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : ''
@@ -165,7 +171,7 @@ async function accountFromRequest(req) {
 }
 
 // The app asks for a code; sending "LINK <code>" from WhatsApp connects that number.
-app.post('/whatsapp/link-code', async (req, res) => {
+app.post('/whatsapp/link-code', needs(accounts), async (req, res) => {
   const account = await accountFromRequest(req)
   if (!account) return res.status(401).json({ error: 'sign_in_required' })
   const code = makeLinkCode()
@@ -175,7 +181,7 @@ app.post('/whatsapp/link-code', async (req, res) => {
 })
 
 // Whether this account has a WhatsApp number connected.
-app.get('/whatsapp/status', async (req, res) => {
+app.get('/whatsapp/status', needs(accounts), async (req, res) => {
   const account = await accountFromRequest(req)
   if (!account) return res.status(401).json({ error: 'sign_in_required' })
   const snap = await db.collection('whatsapp_links').where('uid', '==', account.uid).limit(1).get()
@@ -193,7 +199,7 @@ app.get('/dreams', async (req, res) => {
 })
 
 // ── Dream reading for the app (Claude) ────────────────────
-app.post('/analyze', analyzeHandler({
+app.post('/analyze', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), analyzeHandler({
   verifyToken: token => {
     if (!adminAuth) throw new Error('Firebase Admin not configured')
     return adminAuth.verifyIdToken(token)
@@ -207,7 +213,7 @@ app.post('/analyze', analyzeHandler({
 
 // ── Writing down a dream recorded in the app (OpenAI) ─────
 const spokenDoc = (uid, day) => db.collection('transcribe_usage').doc(`${uid}_${day}`)
-app.post('/transcribe', audioBody, transcribeHandler({
+app.post('/transcribe', needs(accounts, () => Boolean(process.env.OPENAI_API_KEY)), audioBody, transcribeHandler({
   verifyToken: token => {
     if (!adminAuth) throw new Error('Firebase Admin not configured')
     return adminAuth.verifyIdToken(token)
