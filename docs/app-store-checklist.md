@@ -54,21 +54,20 @@ In the Firebase console, project `dream-app-42fba`:
 
 ## 4. TestFlight
 
-1. **(you)** App Store Connect: new app, bundle ID `app.speakwithdreams`. Add the two subscriptions exactly as in the listing file.
-2. Put the app's Apple ID number in the server as `APPLE_APP_ID`, and set the notification address.
+1. The app is in App Store Connect since 28 December 2026: "Speak with Dreams", Apple ID `6853304200`. Still to add: the two subscriptions, exactly as in the listing file (after the Paid Apps agreement).
+2. Put the app's Apple ID number, `6853304200`, in the server as `APPLE_APP_ID`, and set the notification address.
 3. Fresh build of the web part:
 
    ```bash
    npm run build:ios
    ```
 
-4. Upload. Version 1.0 (1) was built, signed and checked on 28 December 2026. It is in Xcode under Window > Organizer, and it was made from commit 3ce507c. The first upload was refused only because the app didn't exist in App Store Connect yet (step 1). Once it does:
+4. Version 1.0 (1) was uploaded on 28 December 2026, made from commit 3ce507c. For the next one: raise the build number, run step 3, make an archive in Xcode (Product > Archive), then send it with its own path:
 
    ```bash
-   xcodebuild -exportArchive -archivePath ~/"Library/Developer/Xcode/Archives/2026-12-28/Speak with Dreams 1.0 (1).xcarchive" -exportPath /tmp/dreams-upload -exportOptionsPlist docs/testflight-upload.plist -allowProvisioningUpdates
+   xcodebuild -exportArchive -archivePath "PATH TO THE ARCHIVE" -exportPath /tmp/dreams-upload -exportOptionsPlist docs/testflight-upload.plist -allowProvisioningUpdates
    ```
 
-   For a newer version, first make a new archive in Xcode: Product > Archive.
 5. On a real iPhone, check what the simulator can't: sign in with Apple and with Google, tell a dream out loud (once with Bluetooth headphones on), buy Premium (free in TestFlight), restore it, delete the account.
 
 Raise the build number (`CURRENT_PROJECT_VERSION`) for every upload.
