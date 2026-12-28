@@ -9,7 +9,7 @@ import type { DreamCircle } from './DreamCircleScreen'
 import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchCircleFeedByMemberIds } from '../lib/firestore'
 import { subscribeBlocked } from '../lib/safety'
 import { buildStoryStrip, type StoryAuthor } from '../lib/storyStrip'
-import { MoodMark } from '../components/MoodMark'
+import { DreamPost, PostActions, PostAvatar } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
 import { dreamPicture } from '../lib/analyze'
 import { hasPicture, wallBackground } from '../lib/feedPicture'
@@ -59,7 +59,8 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   const [viewedSet,       setViewedSet]       = useState<Set<string>>(new Set())
   const [socialTab,       setSocialTab]       = useState<SocialTab>('community')
   const [sort,            setSort]            = useState<FeedSort>('recent')
-  const [liked,           setLiked]           = useState<Record<string, boolean>>({})
+  // My taps on hearts, with the number they left. The saved number goes up a moment later, so adding to it would count twice.
+  const [liked,           setLiked]           = useState<Record<string, { on: boolean; count: number }>>({})
   const [saved,           setSaved]           = useState<Record<string, boolean>>({})
   const [focusDream,      setFocusDream]      = useState<CommunityDream | null>(null)
   // The opened dream's picture has scrolled away: its top bar turns solid, so the words don't run under the name
@@ -201,6 +202,35 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       })
     : []
 
+  const likeOf = (dream: CommunityDream) => liked[dream.id] ?? { on: dream.liked, count: dream.likes }
+  function toggleLike(dream: CommunityDream): boolean {
+    const { on, count } = likeOf(dream)
+    setLiked(l => ({ ...l, [dream.id]: { on: !on, count: Math.max(0, count + (on ? -1 : 1)) } }))
+    if (currentUserId) setLike(dream.id, currentUserId, !on).catch(() => {})
+    return !on
+  }
+
+  const renderPost = (dream: CommunityDream) => {
+    const isMe = dream.userId === 'me' || dream.userId === currentUserId
+    const like = likeOf(dream)
+    const isSaved = saved[dream.id] ?? dream.saved
+    return (
+      <DreamPost
+        key={dream.id}
+        dream={dream}
+        name={isMe ? (myName ?? 'You') : (dream.authorName ?? 'Member')}
+        photo={isMe ? myAvatar : dream.authorPhoto}
+        liked={like.on}
+        likes={like.count}
+        saved={isSaved}
+        onOpen={() => setFocusDream(dream)}
+        onProfile={!isMe && onViewProfile ? () => onViewProfile(dream.userId) : undefined}
+        onLike={() => toggleLike(dream)}
+        onSave={() => setSaved(s => ({ ...s, [dream.id]: !isSaved }))}
+      />
+    )
+  }
+
   return (
     <div className="social-screen">
 
@@ -304,13 +334,11 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             </div>
           </div>
 
-          <div className="social-divider" />
-
           {/* Shared Dreams */}
           {sharedPatterns.length > 0 && (
             <div className="shared-dreams-section">
               <div className="shared-dreams-header">
-                <span className="shared-dreams-title">Shared Dreams</span>
+                <span className="shared-dreams-title">Shared dreams</span>
               </div>
               <div className="shared-dreams-row">
                 {sharedPatterns.map(p => (
@@ -331,7 +359,6 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
 
           {/* Feed header */}
           <div className="social-feed-header">
-            <span className="social-feed-title">Shared dreams</span>
             <div className="social-sort-tabs">
               <button className={`social-sort-btn ${sort === 'recent' ? 'active' : ''}`} onClick={() => setSort('recent')}>Recent</button>
               <button className={`social-sort-btn ${sort === 'top'    ? 'active' : ''}`} onClick={() => setSort('top')}>Top</button>
@@ -352,77 +379,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 <p className="circle-feed-empty-sub">Dreams are private until someone opens the door. When they do, you'll see them here.</p>
               </div>
             )}
-            {sortedFeed.map(dream => {
-              const isMe = dream.userId === 'me' || dream.userId === currentUserId
-              const user = isMe ? null : (dream.authorName ? { id: dream.userId, name: dream.authorName, initials: dream.authorName.slice(0,2).toUpperCase(), zodiac: '', avatar: dream.authorPhoto } : null)
-              if (!isMe && !user) return null
-              const isLiked = liked[dream.id] ?? dream.liked
-              const isSaved = saved[dream.id] ?? dream.saved
-
-              return (
-                <div key={dream.id} className="feed-card" onClick={() => setFocusDream(dream)} style={{ cursor: 'pointer' }}>
-                  <div className={`feed-card-visual ${hasPicture(dream.visual) ? 'has-picture' : ''}`} style={{ background: dream.visual }}>
-                    <span className="feed-card-mood"><MoodMark mood={dream.mood} size={22} /></span>
-                  </div>
-                  <div className="feed-card-body">
-                    <div className="feed-card-user-row">
-                      <div className="feed-card-avatar">
-                        {isMe
-                          ? (myAvatar ? <img src={myAvatar} alt="Me" className="feed-card-avatar-img" /> : (myName ? myName.slice(0,2).toUpperCase() : 'ME'))
-                          : user!.avatar ? <img src={user!.avatar} alt={user!.name} className="feed-card-avatar-img" /> : user!.initials
-                        }
-                      </div>
-                      <div className="feed-card-user-info">
-                        <span className="feed-card-username">{isMe ? (myName ?? 'You') : user!.name}</span>
-                        <span className="feed-card-time">{dream.timeAgo}</span>
-                      </div>
-                      <span className="feed-card-zodiac">{isMe ? '' : user!.zodiac}</span>
-                    </div>
-                    <h3 className="feed-card-title">{dream.title}</h3>
-                    <p className="feed-card-text">{dream.text}</p>
-                    <div className="feed-card-tags">
-                      {dream.tags.map(t => <span key={t} className="feed-card-tag">{t}</span>)}
-                    </div>
-                    <div className="feed-card-actions">
-                      <button
-                        className={`feed-action-btn ${isLiked ? 'active' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          const next = !isLiked
-                          setLiked(l => ({ ...l, [dream.id]: next }))
-                          if (currentUserId) setLike(dream.id, currentUserId, next).catch(() => {})
-                        }}
-                      >
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill={isLiked ? 'currentColor' : 'none'}>
-                          <path d="M8 13.5S2 9.5 2 5.5a3 3 0 016 0 3 3 0 016 0c0 4-6 8-6 8z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-                        </svg>
-                        <span>{dream.likes + (isLiked ? 1 : 0)}</span>
-                      </button>
-                      <button className="feed-action-btn">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                          <path d="M2 3h12v8H9l-3 2v-2H2z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-                        </svg>
-                        <span>{dream.comments}</span>
-                      </button>
-                      <button
-                        className={`feed-action-btn ${isSaved ? 'active' : ''}`}
-                        onClick={(e) => { e.stopPropagation(); setSaved(s => ({ ...s, [dream.id]: !isSaved })) }}
-                      >
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill={isSaved ? 'currentColor' : 'none'}>
-                          <path d="M3 2h10v12l-5-3-5 3V2z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-                        </svg>
-                        <span>{dream.saves + (isSaved ? 1 : 0)}</span>
-                      </button>
-                      <button className="feed-action-btn feed-action-share" onClick={(e) => e.stopPropagation()}>
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                          <path d="M13 2L2 7l4.5 2.5L9 14l4-12z" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+            {sortedFeed.filter(d => d.userId === 'me' || d.userId === currentUserId || d.authorName).map(renderPost)}
           </div>
         </>
       )}
@@ -473,8 +430,6 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             </div>
           )}
 
-          <div className="social-divider" />
-
           {/* Circle dreams */}
           {mergedCircleFeed.length === 0 ? (
             <div className="circle-feed-empty">
@@ -486,38 +441,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             </div>
           ) : (
             <div className="social-feed">
-              {mergedCircleFeed.map(dream => {
-                const isMe  = dream.userId === 'me' || dream.userId === currentUserId
-                const name  = isMe ? (myName ?? 'You') : (dream.authorName ?? 'Member')
-                const photo = isMe ? myAvatar : dream.authorPhoto
-                return (
-                  <div key={dream.id} className="feed-card feed-card-circle" onClick={() => setFocusDream(dream)} style={{ cursor: 'pointer' }}>
-                    <div className="feed-card-circle-badge">Circle</div>
-                    <div className={`feed-card-visual ${hasPicture(dream.visual) ? 'has-picture' : ''}`} style={{ background: dream.visual }}>
-                      <span className="feed-card-mood"><MoodMark mood={dream.mood} size={22} /></span>
-                    </div>
-                    <div className="feed-card-body">
-                      <div className="feed-card-user-row">
-                        <div className="feed-card-avatar">
-                          {photo
-                            ? <img src={photo} alt={name} className="feed-card-avatar-img" />
-                            : name.slice(0, 2).toUpperCase()
-                          }
-                        </div>
-                        <div className="feed-card-user-info">
-                          <span className="feed-card-username">{name}</span>
-                          <span className="feed-card-time">{dream.timeAgo}</span>
-                        </div>
-                      </div>
-                      <h3 className="feed-card-title">{dream.title}</h3>
-                      <p className="feed-card-text">{dream.text}</p>
-                      <div className="feed-card-tags">
-                        {dream.tags.map(t => <span key={t} className="feed-card-tag">{t}</span>)}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
+              {mergedCircleFeed.map(renderPost)}
             </div>
           )}
         </div>
@@ -526,9 +450,32 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       {/* ── Full-screen dream overlay ─────────────────────── */}
       {focusDream && (() => {
         const isMe  = focusDream.userId === 'me' || focusDream.userId === currentUserId
-        const fUser = isMe ? null : (focusDream.authorName ? { id: focusDream.userId, name: focusDream.authorName, initials: focusDream.authorName.slice(0,2).toUpperCase(), zodiac: '', avatar: focusDream.authorPhoto } : null)
-        const isLiked = liked[focusDream.id] ?? focusDream.liked
+        const fUser = isMe ? null : (focusDream.authorName ? { name: focusDream.authorName, avatar: focusDream.authorPhoto } : null)
+        const like = likeOf(focusDream)
+        const picture = hasPicture(focusDream.visual)
         const isSaved = saved[focusDream.id] ?? focusDream.saved
+        const actions = (
+          <PostActions
+            liked={like.on}
+            likes={like.count}
+            saved={isSaved}
+            onLike={() => {
+              if (!toggleLike(focusDream) || !currentUserId || isMe) return
+              const notif: AppNotification = {
+                id: `like_${currentUserId}_${focusDream.id}`,
+                type: 'like',
+                fromUserId: currentUserId,
+                fromUserName: currentUserName ?? myName ?? 'Someone',
+                dreamId: focusDream.id,
+                dreamTitle: focusDream.title,
+                read: false,
+                createdAt: new Date().toISOString(),
+              }
+              createNotification(focusDream.userId, notif).catch(() => {})
+            }}
+            onSave={() => setSaved(s => ({ ...s, [focusDream.id]: !isSaved }))}
+          />
+        )
         return (
           <div className="feed-detail-overlay">
             <div className={`feed-detail-header ${pastPicture ? 'is-solid' : ''}`}>
@@ -542,16 +489,8 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 style={!isMe && onViewProfile ? { cursor: 'pointer' } : undefined}
                 onClick={!isMe && onViewProfile ? () => onViewProfile(focusDream.userId) : undefined}
               >
-                <div className="feed-card-avatar" style={{ width: 32, height: 32, fontSize: 11 }}>
-                  {isMe
-                    ? (myAvatar ? <img src={myAvatar} alt="Me" className="feed-card-avatar-img" /> : (myName ?? 'ME').slice(0,2).toUpperCase())
-                    : fUser?.avatar ? <img src={fUser.avatar} alt={fUser.name} className="feed-card-avatar-img" /> : fUser?.initials
-                  }
-                </div>
-                <div>
-                  <span className="feed-detail-username">{isMe ? (myName ?? 'You') : fUser?.name}</span>
-                  <span className="feed-detail-zodiac">{isMe ? '' : fUser?.zodiac}</span>
-                </div>
+                <PostAvatar name={isMe ? (myName ?? 'Me') : (fUser?.name ?? '')} photo={isMe ? myAvatar : fUser?.avatar} />
+                <span className="post-name">{isMe ? (myName ?? 'You') : fUser?.name}</span>
               </div>
               {!isMe && (
                 <button
@@ -567,52 +506,12 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               const picture = el.firstElementChild!, bar = el.previousElementSibling!
               setPastPicture(picture.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom)
             }}>
-              <div className={`feed-detail-image ${hasPicture(focusDream.visual) ? 'has-picture' : ''}`} style={{ background: focusDream.visual }} />
+              <div className={`feed-detail-image ${picture ? 'has-picture' : ''}`} style={picture ? { background: focusDream.visual } : undefined} />
+              {picture && actions}
               <h2 className="feed-detail-title">{focusDream.title}</h2>
               <p className="feed-detail-text">{focusDream.text}</p>
-              <div className="feed-card-tags" style={{ marginTop: 12 }}>
-                {focusDream.tags.map(t => <span key={t} className="feed-card-tag">{t}</span>)}
-              </div>
-
-              <div className="feed-detail-actions">
-                <button
-                  className={`feed-action-btn ${isLiked ? 'active' : ''}`}
-                  onClick={() => {
-                    const next = !isLiked
-                    setLiked(l => ({ ...l, [focusDream.id]: next }))
-                    if (currentUserId) {
-                      setLike(focusDream.id, currentUserId, next).catch(() => {})
-                      if (next && !isMe) {
-                        const notif: AppNotification = {
-                          id: `like_${currentUserId}_${focusDream.id}`,
-                          type: 'like',
-                          fromUserId: currentUserId,
-                          fromUserName: currentUserName ?? myName ?? 'Someone',
-                          dreamId: focusDream.id,
-                          dreamTitle: focusDream.title,
-                          read: false,
-                          createdAt: new Date().toISOString(),
-                        }
-                        createNotification(focusDream.userId, notif).catch(() => {})
-                      }
-                    }
-                  }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 16 16" fill={isLiked ? 'currentColor' : 'none'}>
-                    <path d="M8 13.5S2 9.5 2 5.5a3 3 0 016 0 3 3 0 016 0c0 4-6 8-6 8z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-                  </svg>
-                  <span>{focusDream.likes + (isLiked ? 1 : 0)}</span>
-                </button>
-                <button
-                  className={`feed-action-btn ${isSaved ? 'active' : ''}`}
-                  onClick={() => setSaved(s => ({ ...s, [focusDream.id]: !isSaved }))}
-                >
-                  <svg width="18" height="18" viewBox="0 0 16 16" fill={isSaved ? 'currentColor' : 'none'}>
-                    <path d="M3 2h10v12l-5-3-5 3V2z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-                  </svg>
-                  <span>{focusDream.saves + (isSaved ? 1 : 0)}</span>
-                </button>
-              </div>
+              {focusDream.tags.length > 0 && <p className="feed-detail-tags">{focusDream.tags.join(', ')}</p>}
+              {!picture && actions}
 
               <div className="feed-detail-comments">
                 <p className="feed-detail-comments-label">Comments · {focusDream.comments + localComments.length}</p>
