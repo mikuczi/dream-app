@@ -5,6 +5,8 @@ import { canFollow, followerLabel } from '../lib/followGraph'
 import type { FeedPost } from '../types/dream'
 import { MoodMark } from '../components/MoodMark'
 import { SafetyMenu } from '../components/SafetyMenu'
+import { hasPicture, wallBackground } from '../lib/feedPicture'
+import '../components/DreamPost.css'
 
 interface UserProfileScreenProps {
   targetUid: string
@@ -100,8 +102,6 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
               )}
             </div>
 
-            <div className="userprofile-divider" />
-
             {/* Public dreams */}
             <div className="userprofile-dreams-header">
               <span className="userprofile-dreams-title">Dreams they share</span>
@@ -114,20 +114,20 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
               </div>
             ) : (
               <div className="userprofile-dreams">
-                {dreams.map(d => (
-                  <div key={d.id} className="userprofile-dream-card">
-                    <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={22} /></span>
-                    <div className="userprofile-dream-body">
-                      <h3 className="userprofile-dream-title">{d.title}</h3>
-                      <p className="userprofile-dream-text">
-                        {d.transcript.slice(0, 100)}{d.transcript.length > 100 ? '…' : ''}
-                      </p>
-                      <div className="userprofile-dream-tags">
-                        {d.tags.slice(0, 3).map(t => <span key={t} className="userprofile-dream-tag">{t}</span>)}
+                {dreams.map(d => {
+                  const visual = wallBackground(d.imageUrl, d.mood)
+                  const picture = hasPicture(visual)
+                  return (
+                    <article key={d.id} className={`userprofile-dream ${picture ? '' : 'is-words'}`}>
+                      {picture && <div className="post-picture" style={{ background: visual }} />}
+                      <div className="userprofile-dream-body">
+                        <h3 className="post-title">{d.title}</h3>
+                        <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={20} /></span>
+                        <p className="post-text">{d.transcript.slice(0, 160)}{d.transcript.length > 160 ? '…' : ''}</p>
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    </article>
+                  )
+                })}
               </div>
             )}
 

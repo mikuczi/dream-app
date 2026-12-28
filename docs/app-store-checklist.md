@@ -7,8 +7,7 @@ The texts, privacy answers and pictures to paste are in [app-store-listing.md](a
 ## 0. One version, merged on 28 December 2026
 
 The live website and the App Store work are now one version, in the folder `dream-journal-merged`, branch `app-store-merged`. It is what goes to TestFlight and online. Nothing from it is live yet.
-It starts from the live folder `dream-journal-domain` as it was on 28 December at 20:00, which was also exactly what was online at 20:12.
-Not in it: a new design for the wall, the profiles and the tab bar that was being made in `dream-journal-domain` right after that (`DreamPost.tsx`, `SocialScreen`, `UserProfileScreen`, `BottomBar`, `system.css`). Bring it in once it is finished, and before publishing.
+It has everything from the live folder `dream-journal-domain` as it was on 28 December at 20:14, also the new look of the wall, profiles and tab bar, which wasn't online yet then. If somebody changed that folder since, bring those changes in before publishing, or they disappear from the site.
 The iPhone project (`ios/`) isn't in git, so it exists only on this Mac.
 
 ## 1. Can start today

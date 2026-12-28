@@ -12,6 +12,14 @@ interface Props {
 const MOST = 50
 let next = 1
 
+/** Keeps the box somebody is writing in between the top and the Save button, also when the keyboard takes half the screen */
+function showCurrentBox() {
+  const li = document.activeElement?.closest<HTMLElement>('.add-dreams li')
+  const page = li?.closest<HTMLElement>('.add-dreams')
+  // A box taller than the space left scrolls with the words by itself
+  if (li && page && li.offsetHeight < page.clientHeight - parseFloat(getComputedStyle(page).scrollPaddingBottom || '0')) li.scrollIntoView({ block: 'nearest' })
+}
+
 /** Several dreams at once: one box each, or a page of old notes that is split up by itself. */
 export function AddDreamsScreen({ onSave, onBack }: Props) {
   const today = dayKey(new Date())
@@ -29,7 +37,13 @@ export function AddDreamsScreen({ onSave, onBack }: Props) {
   useEffect(() => {
     boxes.current.forEach(box => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight}px` })
     if (focus.current !== null) { boxes.current.get(focus.current)?.focus(); focus.current = null }
+    showCurrentBox()
   }, [entries])
+
+  useEffect(() => {
+    window.addEventListener('resize', showCurrentBox) // the keyboard opening or closing
+    return () => window.removeEventListener('resize', showCurrentBox)
+  }, [])
 
   function addBox() {
     const e = blank()
@@ -48,7 +62,7 @@ export function AddDreamsScreen({ onSave, onBack }: Props) {
   }
 
   return (
-    <div className="add-dreams">
+    <div className="add-dreams" onFocus={showCurrentBox}>
       <button className="add-dreams-back glass glass-circle" onClick={() => (ready.length ? setLeaving(true) : onBack())} aria-label="Close">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
