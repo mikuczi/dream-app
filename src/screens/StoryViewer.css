@@ -168,7 +168,7 @@
 .story-tap-zone {
   position: absolute;
   top: 80px;
-  bottom: 220px;
+  bottom: 0;
   z-index: 5;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -177,14 +177,25 @@
 .story-tap-left  { left: 0;   width: 40%; }
 .story-tap-right { right: 0;  width: 60%; }
 
+/* ─── Bottom stack: card above reply bar ─────────────────────────────── */
+/* The card and the reply bar share one column, so however tall the reply
+   bar gets (voice input, iPhone home-indicator area) it pushes the card up
+   instead of covering its Like / Save row. */
+.story-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* ─── Content card ───────────────────────────────────────────────────── */
 .story-card-area {
-  position: absolute;
-  bottom: 72px;
-  left: 12px;
-  right: 12px;
-  z-index: 10;
-  pointer-events: none;
+  margin: 0 12px;
 }
 
 .story-content-card {
@@ -197,7 +208,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  pointer-events: all;
 }
 
 /* Tags */
@@ -242,8 +252,8 @@
 .story-stats {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding-top: 2px;
+  gap: 8px;
+  margin: -6px 0 -8px -8px;
 }
 
 .story-stat-btn {
@@ -256,8 +266,11 @@
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  padding: 0;
+  min-height: 44px; /* full-size tap target */
+  padding: 0 8px;
+  border-radius: 22px;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   transition: color 0.15s;
 }
 
@@ -272,15 +285,10 @@
 
 /* ─── Reply bar ──────────────────────────────────────────────────────── */
 .story-reply-bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 10;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px calc(env(safe-area-inset-bottom, 10px) + 10px);
+  padding: 0 14px 10px;
   background: transparent;
 }
 
@@ -325,6 +333,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.story-reply-action.active svg {
+  color: #e05a6b;
+}
+
 .story-reply-action:active {
   background: rgba(255,255,255,0.1);
 }
@@ -336,7 +348,7 @@
 /* Toast notification */
 .story-toast {
   position: absolute;
-  bottom: 100px;
+  bottom: calc(100% + 12px);
   left: 50%;
   transform: translateX(-50%);
   background: rgba(255,255,255,0.15);
