@@ -25,6 +25,7 @@ interface SettingsScreenProps {
   onChangeProfile: (patch: { username?: string; dob?: string }) => Promise<ProfileResult>
   onInvite: () => void
   onWhatsApp: () => void
+  onWrapped?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -78,7 +79,7 @@ function Row({ label, sub, children, onClick, danger }: { label: string; sub?: R
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onSignOut, onBack, onClearDreams, onDeleteAccount,
+  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -258,6 +259,7 @@ export function SettingsScreen({
         <Group title="Friends" delay={360}>
           <Row label="Invite friends" sub={hasAccount && user?.username ? profileLink(user.username).replace(/^https?:\/\//, '') : 'Share the app with someone'} onClick={onInvite} />
           <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />
+          {onWrapped && <Row label="Dreams wrapped" sub="Your year in dreams" onClick={onWrapped} />}
         </Group>
 
         <Group title="This phone" delay={420}>

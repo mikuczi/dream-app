@@ -13,8 +13,9 @@ import type { Dream, FeedPost, DreamCircle, AIChatMessage, DreamPattern, DreamSy
 import {
   db, doc, setDoc, collection, query,
   getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit,
-  getDoc, updateDoc, increment, arrayUnion,
+  getDoc, updateDoc, increment, arrayUnion, writeBatch,
 } from './firebase'
+import { canFollow, repairPlan } from './followGraph'
 import type { Unsubscribe } from 'firebase/firestore'
 
 // ── User profile ──────────────────────────────────────────
@@ -260,24 +261,63 @@ export async function followUser(
   target: { uid: string; name: string; username: string; photoURL?: string },
 ): Promise<void> {
   if (!db) return
+  if (!canFollow(myUid, target.uid)) throw new Error('cannot_follow_self')
   const now = new Date().toISOString()
-  await setDoc(doc(db, 'users', myUid, 'following', target.uid), {
+  // One batch: either both sides are saved or neither, so a follow can't exist only on my side
+  // (that was the bug: my side saved, their followers list refused, the error swallowed).
+  const batch = writeBatch(db)
+  batch.set(doc(db, 'users', myUid, 'following', target.uid), {
     targetUid: target.uid, targetName: target.name,
     targetUsername: target.username, targetPhoto: target.photoURL ?? null,
     createdAt: now, _updatedAt: serverTimestamp(),
   })
-  await setDoc(doc(db, 'users', target.uid, 'followers', myUid), {
+  batch.set(doc(db, 'users', target.uid, 'followers', myUid), {
     followerUid: myUid, followerName: myName,
     createdAt: now, _updatedAt: serverTimestamp(),
   })
+  await batch.commit()
 }
 
 export async function unfollowUser(myUid: string, targetUid: string): Promise<void> {
   if (!db) return
-  await Promise.all([
-    deleteDoc(doc(db, 'users', myUid, 'following', targetUid)),
-    deleteDoc(doc(db, 'users', targetUid, 'followers', myUid)),
-  ])
+  const batch = writeBatch(db)
+  batch.delete(doc(db, 'users', myUid, 'following', targetUid))
+  batch.delete(doc(db, 'users', targetUid, 'followers', myUid))
+  await batch.commit()
+}
+
+/**
+ * Puts back my entry in the followers list of everyone I follow, when it is missing
+ * (follows from before the followers rule went live), and removes a follow of myself.
+ * Writes are idempotent; failures are logged, never shown.
+ */
+export async function repairFollowGraph(myUid: string, myName: string, followingUids: string[], done: Set<string>): Promise<void> {
+  if (!db) return
+  const plan = repairPlan(myUid, followingUids, done)
+  if (plan.dropSelf) {
+    await unfollowUser(myUid, myUid).catch(err => console.warn('[follow] self-follow cleanup failed:', err?.code ?? err))
+  }
+  for (const uid of plan.mirror) {
+    done.add(uid)
+    const snap = await getDoc(doc(db, 'users', myUid, 'following', uid)).catch(() => null)
+    const createdAt = (snap?.data()?.createdAt as string | undefined) ?? new Date().toISOString()
+    await setDoc(doc(db, 'users', uid, 'followers', myUid), {
+      followerUid: myUid, followerName: myName, createdAt, _updatedAt: serverTimestamp(),
+    }, { merge: true }).catch(err => console.warn('[follow] could not repair follower entry:', err?.code ?? err))
+  }
+}
+
+/** Live follower and following counts of anybody (members can read the follow graph). */
+export function subscribeFollowCounts(uid: string, onUpdate: (c: { followers: number; following: number }) => void): Unsubscribe {
+  if (!db) return () => {}
+  const counts = { followers: 0, following: 0 }
+  const a = onSnapshot(collection(db, 'users', uid, 'followers'), snap => {
+    counts.followers = snap.docs.filter(d => d.id !== uid).length; onUpdate({ ...counts })
+  }, err => console.warn('[followers] could not load:', err.code))
+  const b = onSnapshot(collection(db, 'users', uid, 'following'), snap => {
+    counts.following = snap.docs.filter(d => d.id !== uid).length; onUpdate({ ...counts })
+  }, err => console.warn('[following] could not load:', err.code))
+  return () => { a(); b() }
 }
 
 export async function fetchFollowing(uid: string): Promise<Follow[]> {
@@ -290,13 +330,13 @@ export function subscribeFollowing(uid: string, onUpdate: (uids: string[]) => vo
   if (!db) return () => {}
   return onSnapshot(collection(db, 'users', uid, 'following'), snap => {
     onUpdate(snap.docs.map(d => d.id))
-  })
+  }, err => console.warn('[following] could not load:', err.code))
 }
 
 export function subscribeFollowers(uid: string, onUpdate: (uids: string[]) => void): Unsubscribe {
   if (!db) return () => {}
   return onSnapshot(collection(db, 'users', uid, 'followers'), snap => {
-    onUpdate(snap.docs.map(d => d.id))
+    onUpdate(snap.docs.map(d => d.id).filter(id => id !== uid))
   }, err => console.warn('[followers] could not load:', err.code))
 }
 

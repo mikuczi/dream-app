@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import './UserProfileScreen.css'
-import { fetchPublicProfile, fetchPublicFeed } from '../lib/firestore'
+import { fetchPublicProfile, fetchPublicFeed, subscribeFollowCounts } from '../lib/firestore'
+import { canFollow, followerLabel } from '../lib/followGraph'
 import type { FeedPost } from '../types/dream'
 import { MoodMark } from '../components/MoodMark'
 
@@ -18,6 +19,10 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
   const [loading, setLoading] = useState(true)
 
   const isFollowing = followingSet?.has(targetUid) ?? false
+  const [counts, setCounts] = useState<{ followers: number; following: number } | null>(null)
+
+  // Live, so a follow shows up on this profile the moment it is saved
+  useEffect(() => subscribeFollowCounts(targetUid, setCounts), [targetUid])
 
   useEffect(() => {
     Promise.all([
@@ -67,7 +72,14 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
                 <p className="userprofile-zodiac">{profile.zodiacSign}</p>
               )}
 
-              {currentUserId && currentUserId !== targetUid && (
+              {counts && (
+                <div className="userprofile-counts">
+                  <span><b>{counts.followers}</b>{followerLabel(counts.followers)}</span>
+                  <span><b>{counts.following}</b>Following</span>
+                </div>
+              )}
+
+              {canFollow(currentUserId, targetUid) && (
                 <button
                   className={`userprofile-follow-btn ${isFollowing ? 'following' : ''}`}
                   onClick={() => onFollow?.(targetUid, profile.name, profile.username ?? '')}

@@ -1,21 +1,8 @@
 import './MyCharactersScreen.css'
 import type { Dream } from '../types/dream'
+import { isBeing } from '../data/tagKinds'
 
 interface Props { dreams: Dream[] }
-
-// Broad list — anything that sounds like a living being
-const BEING_KEYWORDS = [
-  'mother', 'father', 'sister', 'brother', 'friend', 'stranger', 'man', 'woman',
-  'child', 'baby', 'teacher', 'doctor', 'guide', 'family', 'people', 'person',
-  'boy', 'girl', 'old', 'young', 'crowd', 'figure', 'shadow', 'voice',
-  'dog', 'cat', 'bird', 'snake', 'wolf', 'horse', 'bear', 'lion', 'deer',
-  'fish', 'spider', 'animal', 'creature', 'monster', 'ghost', 'spirit',
-]
-
-function isBeing(tag: string): boolean {
-  const lower = tag.toLowerCase()
-  return BEING_KEYWORDS.some(k => lower.includes(k))
-}
 
 export function MyCharactersScreen({ dreams }: Props) {
   // Count all tags across dreams

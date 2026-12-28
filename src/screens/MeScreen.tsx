@@ -16,6 +16,8 @@ interface MeScreenProps {
   followingCount: number
   followerCount: number
   onPeople: (tab: 'following' | 'followers') => void
+  /** Opens Dreams wrapped */
+  onWrapped: () => void
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
@@ -70,7 +72,7 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount, followerCount, onPeople, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
   const [tab, setTab] = useState<'journal' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
 
@@ -118,6 +120,14 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
           <button onClick={() => onPeople('following')}><b>{followingCount}</b>Following</button>
           <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? 'Follower' : 'Followers'}</button>
         </div>
+
+        {dreams.length > 0 && (
+          <button className="me-wrapped" onClick={onWrapped}>
+            <DoorMark size={34} />
+            <span><b>Your {new Date().getFullYear()} in dreams</b><small>Dreams wrapped, from your own journal</small></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
+          </button>
+        )}
 
         <div className="me-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'journal'} onClick={() => setTab('journal')}>Journal</button>
@@ -171,6 +181,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
 
             <section className="me-rows">
               <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />
+              <Row label="Dreams wrapped" detail="Your year in dreams, to look back on and share" onClick={onWrapped} />
               <Row label="Invite a friend" onClick={onInvite} />
               <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />
               {dreams.length > 0 && <Row label="Export my dreams" onClick={() => exportDreams(dreams, user.name)} />}

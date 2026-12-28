@@ -1,0 +1,131 @@
+/* Dreams wrapped: full-screen cards, one idea each, tapped or swiped through */
+
+.wrapped {
+  position: fixed;
+  inset: 0;
+  z-index: 850; /* above the tab bar, under the film grain (900) */
+  max-width: var(--screen-max);
+  margin: 0 auto;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: screenFadeIn 0.15s ease forwards;
+}
+
+.wrapped-bars {
+  position: absolute;
+  top: calc(var(--safe-area-top) + 12px);
+  left: 16px;
+  right: 16px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+.wrapped-bars span { flex: 1; height: 2px; border-radius: 2px; background: var(--border-strong); transition: background 0.3s var(--ease-out); }
+.wrapped-bars span.is-done { background: var(--lamp); }
+
+.wrapped-close {
+  position: absolute;
+  top: calc(var(--safe-area-top) + 24px);
+  right: 10px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--text-primary);
+}
+
+.wrapped-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: calc(var(--safe-area-top) + 84px) 24px calc(var(--safe-area-bottom) + 40px);
+  animation: screenFadeIn 0.7s var(--ease-out) both;
+}
+
+.wrapped-label { margin: 0 0 10px; font-size: 15px; color: var(--text-secondary); }
+.wrapped-card h1 { margin: 0; font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.035em; }
+.wrapped-card h2 { margin: 6px 0 0; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.wrapped-card h3 { margin: 26px 0 4px; font-size: 15px; font-weight: 500; color: var(--text-secondary); }
+.wrapped-big { margin: 0; font-size: 112px; font-weight: 300; line-height: 0.9; letter-spacing: -0.05em; color: var(--lamp); }
+.wrapped-text { margin: 16px 0 0; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+.wrapped-text.is-small { font-size: 15px; }
+.wrapped-card .btn-primary { margin-top: 28px; }
+
+/* A large door at the top of the quiet cards */
+.wrapped-door { flex: 1; display: flex; align-items: center; color: var(--lamp); }
+
+/* The picture of a theme, in the shape of a door */
+.wrapped-picture {
+  flex: 1;
+  width: 62%;
+  max-height: 380px;
+  margin-bottom: 28px;
+  border-radius: 4px;
+  background: var(--bg-card) center / cover no-repeat;
+}
+
+/* A year as twelve doors, lit where there were dreams */
+.wrapped-months { display: flex; align-items: flex-end; gap: 6px; margin-top: 32px; height: 104px; }
+.wrapped-months span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.wrapped-months i { display: block; width: 100%; border-radius: 2px; background: var(--border-strong); }
+.wrapped-months .is-lit i { background: var(--lamp); }
+.wrapped-months small { font-size: 12px; color: var(--text-tertiary); }
+.wrapped-months .is-lit small { color: var(--text-secondary); }
+
+.wrapped-doors { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 24px; color: var(--lamp); }
+
+.wrapped-quote { display: flex; flex-direction: column; gap: 2px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); }
+.wrapped-quote small { font-size: 14px; color: var(--text-secondary); }
+.wrapped-quote b { font-size: 20px; font-weight: 400; line-height: 1.3; }
+.wrapped-quote span { font-size: 15px; color: var(--text-secondary); }
+
+.wrapped-list { list-style: none; margin: 18px 0 0; padding: 0; }
+.wrapped-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 17px; }
+.wrapped-list li:first-child { border-top: 1px solid var(--border); }
+.wrapped-list b { font-weight: 400; font-size: 15px; color: var(--text-secondary); white-space: nowrap; }
+
+.wrapped-moods { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 14px; }
+.wrapped-moods li { display: grid; grid-template-columns: 22px 92px 1fr 28px; align-items: center; gap: 10px; font-size: 16px; color: var(--text-secondary); }
+.wrapped-moods i { display: block; height: 6px; border-radius: 3px; background: var(--border); }
+.wrapped-moods em { display: block; height: 100%; border-radius: 3px; background: var(--lamp); }
+.wrapped-moods b { font-weight: 500; color: var(--text-primary); text-align: right; }
+
+/* The card that is shared */
+.wrapped-summary { display: flex; flex-direction: column; gap: 18px; padding: 18px; border-radius: var(--radius-lg); background: var(--bg-elevated); }
+.wrapped-summary-pic { height: 180px; width: 46%; border-radius: 4px; background: var(--bg-card) center / cover no-repeat; }
+.wrapped-summary dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin: 0; }
+.wrapped-summary dt { font-size: 30px; font-weight: 300; line-height: 1.05; letter-spacing: -0.03em; }
+.wrapped-summary dd { margin: 2px 0 0; font-size: 14px; color: var(--text-secondary); }
+.wrapped-summary-type { display: flex; flex-direction: column; margin: 0; padding-top: 14px; border-top: 1px solid var(--border); font-size: 20px; color: var(--lamp); }
+.wrapped-summary-type small { font-size: 14px; color: var(--text-secondary); }
+.wrapped-actions { display: grid; gap: 10px; margin-top: 4px; }
+.wrapped-card.is-summary .btn-primary { margin-top: 18px; }
+
+/* The picture, when the phone can't open the share sheet itself */
+.wrapped-saved {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: calc(var(--safe-area-top) + 24px) 24px calc(var(--safe-area-bottom) + 24px);
+  background: var(--bg);
+  animation: screenFadeIn 0.15s ease forwards;
+}
+.wrapped-saved img { max-height: 68vh; max-width: 100%; border-radius: var(--radius-md); -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+.wrapped-saved p { margin: 0; font-size: 15px; color: var(--text-secondary); text-align: center; }
+.wrapped-saved .btn-quiet { display: grid; place-items: center; text-decoration: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped, .wrapped-card, .wrapped-saved { animation: none; }
+}

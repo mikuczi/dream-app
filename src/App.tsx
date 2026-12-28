@@ -6,7 +6,7 @@ import { useFirebaseAuth } from './hooks/useFirebaseAuth'
 import {
   saveUserProfile, saveFeedPost, removeFeedPost, checkWhitelisted,
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
-  subscribeFollowing, subscribeFollowers, followUser, unfollowUser, createNotification, saveFcmToken,
+  subscribeFollowing, subscribeFollowers, followUser, unfollowUser, repairFollowGraph, createNotification, saveFcmToken,
   saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername,
 } from './lib/firestore'
 import { getFcmToken } from './lib/firebase'
@@ -59,12 +59,14 @@ const WhatsAppScreen         = lazy(() => import('./screens/WhatsAppScreen').the
 const SettingsScreen         = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
 const StoryViewer            = lazy(() => import('./screens/StoryViewer').then(m => ({ default: m.StoryViewer })))
 const SearchScreen           = lazy(() => import('./screens/SearchScreen').then(m => ({ default: m.SearchScreen })))
+const WrappedScreen          = lazy(() => import('./screens/WrappedScreen').then(m => ({ default: m.WrappedScreen })))
 const UserProfileScreen      = lazy(() => import('./screens/UserProfileScreen').then(m => ({ default: m.UserProfileScreen })))
 const DreamCircleScreen      = lazy(() => import('./screens/DreamCircleScreen').then(m => ({ default: m.DreamCircleScreen })))
 const PatternsScreen         = lazy(() => import('./screens/PatternsScreen').then(m => ({ default: m.PatternsScreen })))
 import { BottomBar }            from './components/BottomBar'
 import { DoorMark } from './components/DoorMark'
 import { SavedCard } from './components/SavedCard'
+import { canFollow } from './lib/followGraph'
 import type { PeopleTab } from './screens/PeopleScreen'
 import type { ActiveView }      from './components/BottomBar'
 import type { Dream, User, DreamVisibility } from './types/dream'
@@ -132,6 +134,8 @@ export function App() {
   const [installSkipped,  setInstallSkipped]    = useState(false)
 
   const [user,              setUser]              = useState<User | null>(loadUser)
+  const userNameRef = useRef<string | undefined>(undefined)
+  userNameRef.current = user?.name
   const [activeView,        setActiveView]        = useState<ActiveView>('social')
   const [overlay,           setOverlay]           = useState<Overlay>(null)
   // The dream that was just saved, while the "Add more" card is up
@@ -186,6 +190,7 @@ export function App() {
   const [followers,         setFollowers]         = useState<string[]>([])
   const [peopleTab,         setPeopleTab]         = useState<PeopleTab | null>(null)
   const [profileUid,        setProfileUid]        = useState<string | null>(null)
+  const [wrappedOpen,       setWrappedOpen]       = useState(false)
   const [twinOpen,          setTwinOpen]          = useState(false)
   const [twin,              setTwin]              = useState<Twin | null>(null)
   const seenConnectionIds = useRef<Set<string>>(new Set())
@@ -260,7 +265,13 @@ export function App() {
   // ── Follow graph subscription ──────────────────────────
   useEffect(() => {
     if (!fbUser) return
-    const stopFollowing = subscribeFollowing(fbUser.uid, uids => setFollowingSet(new Set(uids)))
+    const uid = fbUser.uid
+    const repaired = new Set<string>()
+    const stopFollowing = subscribeFollowing(uid, uids => {
+      setFollowingSet(new Set(uids.filter(u => canFollow(uid, u))))
+      // Follows saved before the followers rule went live only exist on this side: put them back
+      void repairFollowGraph(uid, userNameRef.current ?? fbUser.displayName ?? 'Someone', uids, repaired)
+    })
     const stopFollowers = subscribeFollowers(fbUser.uid, setFollowers)
     return () => { stopFollowing(); stopFollowers() }
   }, [fbUser])
@@ -425,13 +436,34 @@ export function App() {
 
   function handleFollow(targetUid: string, targetName: string, targetUsername: string) {
     if (!fbUser || !user) return
+    if (!canFollow(fbUser.uid, targetUid)) return
     if (followingSet.has(targetUid)) {
       setFollowingSet(prev => { const s = new Set(prev); s.delete(targetUid); return s })
-      unfollowUser(fbUser.uid, targetUid).catch(() => {})
+      unfollowUser(fbUser.uid, targetUid).catch(err => {
+        console.warn('[follow] unfollow failed:', err?.code ?? err)
+        setFollowingSet(prev => new Set([...prev, targetUid]))
+        flashToast('Couldn’t unfollow. Try again.')
+      })
     } else {
       setFollowingSet(prev => new Set([...prev, targetUid]))
-      followUser(fbUser.uid, user.name, { uid: targetUid, name: targetName, username: targetUsername }).catch(() => {})
-      createNotification(targetUid, {
+      followUser(fbUser.uid, user.name, { uid: targetUid, name: targetName, username: targetUsername, photoURL: avatarUrl ?? fbUser.photoURL ?? undefined })
+        .then(() => sendFollowNotification(targetUid))
+        .catch(err => {
+          console.warn('[follow] follow failed:', err?.code ?? err)
+          setFollowingSet(prev => { const s = new Set(prev); s.delete(targetUid); return s })
+          flashToast('Couldn’t follow. Try again.')
+        })
+    }
+  }
+
+  function flashToast(message: string) {
+    setSaveToast(message)
+    setTimeout(() => setSaveToast(''), 3500)
+  }
+
+  function sendFollowNotification(targetUid: string) {
+    if (!fbUser || !user) return
+    createNotification(targetUid, {
         id: `follow_from_${fbUser.uid}`,  // stable ID — overwrites on re-follow
         type: 'follow',
         fromUserId: fbUser.uid,
@@ -439,8 +471,7 @@ export function App() {
         fromUserPhoto: avatarUrl ?? fbUser.photoURL ?? undefined,
         read: false,
         createdAt: new Date().toISOString(),
-      }).catch(() => {})
-    }
+      }).catch(err => console.warn('[follow] notification failed:', err?.code ?? err))
   }
 
   // The account settings live with whoever is using the app: a signed-in account, or this phone's own account
@@ -930,6 +961,7 @@ export function App() {
             followingCount={followingSet.size}
             followerCount={followers.length}
             onPeople={setPeopleTab}
+            onWrapped={() => setWrappedOpen(true)}
             onOpenDream={handleOpenDream}
             onRecord={openRecording}
             onSearch={() => setSearchOpen(true)}
@@ -1015,6 +1047,7 @@ export function App() {
             }}
             onInvite={handleInvite}
             onWhatsApp={() => setOverlay('whatsapp')}
+            onWrapped={() => { setOverlay(null); setWrappedOpen(true) }}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}
             onDeleteAccount={async () => {
@@ -1085,6 +1118,14 @@ export function App() {
             onBack={() => setTwinOpen(false)}
           />
         </div>
+      )}
+
+      {wrappedOpen && (
+        <WrappedScreen
+          dreams={dreams}
+          onRecord={() => { setWrappedOpen(false); openRecording() }}
+          onBack={() => setWrappedOpen(false)}
+        />
       )}
 
       {profileUid && (

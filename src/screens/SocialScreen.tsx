@@ -316,7 +316,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               </div>
             )}
             {sortedFeed.map(dream => {
-              const isMe = dream.userId === 'me'
+              const isMe = dream.userId === 'me' || dream.userId === currentUserId
               const user = isMe ? null : (dream.authorName ? { id: dream.userId, name: dream.authorName, initials: dream.authorName.slice(0,2).toUpperCase(), zodiac: '', avatar: dream.authorPhoto } : null)
               if (!isMe && !user) return null
               const isLiked = liked[dream.id] ?? dream.liked
@@ -488,7 +488,8 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
 
       {/* ── Full-screen dream overlay ─────────────────────── */}
       {focusDream && (() => {
-        const isMe  = focusDream.userId === 'me'
+        // Your own shared dream comes back from the feed with your uid, not 'me': no Follow button on it
+        const isMe  = focusDream.userId === 'me' || focusDream.userId === currentUserId
         const fUser = isMe ? null : (focusDream.authorName ? { id: focusDream.userId, name: focusDream.authorName, initials: focusDream.authorName.slice(0,2).toUpperCase(), zodiac: '', avatar: focusDream.authorPhoto } : null)
         const isLiked = liked[focusDream.id] ?? focusDream.liked
         const isSaved = saved[focusDream.id] ?? focusDream.saved

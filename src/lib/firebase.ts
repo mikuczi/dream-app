@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core'
 import { initializeApp } from 'firebase/app'
 import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut, onAuthStateChanged, type User as FBUser } from 'firebase/auth'
 // signInWithPopup kept for potential future use
-import { initializeFirestore, getFirestore, doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion } from 'firebase/firestore'
+import { initializeFirestore, getFirestore, doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion, writeBatch } from 'firebase/firestore'
 import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/messaging'
 
 // Google sign-in runs on our own domain: vercel.json proxies /__/auth/* to
@@ -76,4 +76,4 @@ export { onMessage }
 export { auth, db, messaging, CONFIGURED }
 export type { FBUser }
 export { signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, fbSignOut, onAuthStateChanged }
-export { doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion }
+export { doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion, writeBatch }
