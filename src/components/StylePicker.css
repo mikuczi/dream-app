@@ -4,4 +4,3 @@
 .style-picker span { display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-size: 16px; font-weight: 500; }
 .style-picker .is-on { color: var(--text-primary); }
 .style-picker .is-on img { opacity: 1; outline-color: var(--lamp); }
-.style-picker .is-on svg { color: var(--lamp); }

@@ -21,8 +21,6 @@ export interface UserSettings {
   goals?: string[]
   /** How dream pictures look (data/pictureStyles). Missing = Grain. */
   imageStyle?: string
-  /** May recordings go to our server for a more accurate transcript? Asked once, after the first recording. */
-  cloudVoice?: 'on' | 'off'
   /** When they asked to hear about the dream course (ISO). Missing = don't write to them. */
   courseNews?: string | null
   /** They asked for a dream twin, so others can be matched with them too. Off unless they say so. */

@@ -1,28 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './RecordingScreen.css'
+import { SpokenWords } from '../components/SpokenWords'
 import { VoiceRings } from '../components/VoiceRings'
 import { PROBLEM_TEXT, VoiceProblem } from '../components/VoiceProblem'
 import { useVoice } from '../hooks/useVoice'
 import { canOpenSettings, openPhoneSettings, type VoiceResult } from '../lib/voice'
 import { canTranscribe, transcribe } from '../lib/transcribe'
 import { haptic } from '../lib/haptics'
-import type { UserSettings } from '../lib/userSettings'
 
 interface RecordingScreenProps {
   onDone: (transcript: string) => void
   onCancel: () => void
-  cloudVoice?: UserSettings['cloudVoice']
-  onCloudVoice: (choice: 'on' | 'off') => void
 }
 
 const join = (...parts: string[]) => parts.map(p => p.trim()).filter(Boolean).join(' ')
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 /** What is being asked over the recording, if anything */
-type Sheet = { kind: 'discard' } | { kind: 'language'; id: string; label: string } | { kind: 'cloud' } | null
+type Sheet = { kind: 'discard' } | { kind: 'language'; id: string; label: string } | null
 
-export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: RecordingScreenProps) {
-  const voice = useVoice({ keepAudio: canTranscribe && cloudVoice !== 'off' })
+export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
+  const voice = useVoice({ keepAudio: canTranscribe })
   // A phone call or a change of language splits one dream into parts. Each part keeps its own sound.
   const parts = useRef<VoiceResult[]>([])
   const [kept, setKept] = useState('')
@@ -51,26 +49,26 @@ export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: 
   const settled = join(kept, recording ? voice.text : '')
   const partial = recording ? voice.partial : ''
   const said = join(settled, partial)
+  const waiting = recording && voice.waiting
+  const writing = phase === 'writing' || voice.state === 'finishing'
 
   // The newest words stay in view
-  useEffect(() => { words.current?.scrollTo({ top: words.current.scrollHeight, behavior: 'smooth' }) }, [said])
+  useEffect(() => { words.current?.scrollTo({ top: words.current.scrollHeight, behavior: 'smooth' }) }, [said, waiting])
 
   const soundHeard = voice.heard.current.peak > 0.25
-  const tooQuiet = recording && voice.state === 'listening' && !said && !soundHeard && voice.seconds >= 6
+  const tooQuiet = recording && voice.state === 'listening' && !said && !waiting && !soundHeard && voice.seconds >= 6
 
   async function save() {
     haptic('medium')
     if (recording) await setAside()
-    setPhase('writing')
-    if (canTranscribe && !cloudVoice && parts.current.some(p => p.audio)) setSheet({ kind: 'cloud' })
-    else void finish(cloudVoice === 'on')
+    void writeDown()
   }
 
-  async function finish(careful: boolean) {
-    setSheet(null)
+  /** The whole recording is written down once more, carefully. If that fails, the words on the screen count. */
+  async function writeDown() {
+    setPhase('writing')
     const spokenIn = [voice.language, ...voice.languages.map(l => l.id)].filter(Boolean)
-    const texts = await Promise.all(parts.current.map(async p =>
-      (careful && p.audio ? await transcribe(p.audio, spokenIn) : null) ?? p.text))
+    const texts = await Promise.all(parts.current.map(async p => (p.audio && await transcribe(p.audio, spokenIn)) || p.text))
     const transcript = join(...texts)
     if (transcript) onDone(transcript)
     else setPhase('empty')
@@ -102,12 +100,15 @@ export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: 
     else { cancel(); onCancel() }
   }
 
-  const heading = phase === 'writing' ? 'Writing it down…'
-    : phase === 'empty' ? (soundHeard ? 'I heard you, but couldn\'t write it down.' : 'I didn\'t hear anything.')
-    : tooQuiet ? 'I can\'t hear you.'
+  // Heard, but the words didn't come through (no connection, for example): the recording is still here
+  const canRetry = phase === 'empty' && soundHeard && parts.current.some(p => p.audio)
+
+  const heading = writing ? 'Writing it down…'
+    : phase === 'empty' ? (soundHeard ? 'I heard you, but the words didn’t come through.' : 'I didn’t hear anything.')
+    : tooQuiet ? 'I can’t hear you.'
     : 'Tell me your dream.'
-  const sub = phase === 'writing' ? ''
-    : phase === 'empty' ? (soundHeard && canOpenSettings ? 'Check that Speech Recognition is on for this app in Settings.' : 'Hold the phone a little closer and try again.')
+  const sub = writing ? ''
+    : phase === 'empty' ? canRetry ? 'Your recording is still here.' : (soundHeard && canOpenSettings ? 'Check that Speech Recognition is on for this app in Settings.' : 'Hold the phone a little closer and try again.')
     : tooQuiet ? 'Come a little closer.'
     : 'Take your time. Pauses are fine.'
 
@@ -134,8 +135,8 @@ export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: 
       ) : (
         <>
           <div className="recording-words" ref={words} aria-live="polite">
-            {said && phase !== 'writing' ? (
-              <p className="recording-said">{settled}{partial && <span className="recording-partial">{settled ? ' ' : ''}{partial}</span>}</p>
+            {said || waiting ? (
+              <SpokenWords settled={settled} partial={partial} waiting={waiting} />
             ) : (
               <div className="recording-hint" key={heading}>
                 <p className="recording-heading">{heading}</p>
@@ -146,16 +147,19 @@ export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: 
 
           <footer className="recording-bottom">
             {phase === 'paused' && <p className="recording-note">{voice.problem ? PROBLEM_TEXT[voice.problem] : 'Paused.'} What you said is safe.</p>}
-            {recording && <p className="recording-time">{clock(voice.seconds)}</p>}
+            {recording && !writing && canTranscribe && !said && !voice.waiting && <p className="recording-note">OpenAI writes it down. We don’t keep the recording.</p>}
+            {recording && !writing && <p className="recording-time">{clock(voice.seconds)}</p>}
+            {writing && said && <p className="recording-note" role="status">Writing it down…</p>}
             {phase === 'empty' ? (
               <>
                 {soundHeard && canOpenSettings && <button className="btn-quiet" onClick={openPhoneSettings}>Open Settings</button>}
-                <button className="btn-primary" onClick={() => again()}>Try again</button>
+                {canRetry && <button className="btn-quiet" onClick={() => again()}>Record again</button>}
+                <button className="btn-primary" onClick={() => (canRetry ? void writeDown() : again())}>Try again</button>
               </>
-            ) : phase !== 'writing' && (
+            ) : !writing && (
               <>
                 {phase === 'paused' && <button className="btn-quiet" onClick={() => void carryOn()}>Continue</button>}
-                <button className="btn-primary" onClick={() => void save()} disabled={voice.state === 'finishing' || !(said || (recording && soundHeard))}>Save dream</button>
+                <button className="btn-primary" onClick={() => void save()} disabled={!(said || (recording && soundHeard))}>Save dream</button>
               </>
             )}
           </footer>
@@ -176,12 +180,6 @@ export function RecordingScreen({ onDone, onCancel, cloudVoice, onCloudVoice }: 
               <p className="sheet-sub">You can keep what you have said so far or start over.</p>
               <button className="btn-primary" onClick={() => { voice.setLanguage(sheet.id); void carryOn(sheet.id) }}>Keep it and continue</button>
               <button className="btn-quiet" onClick={() => { voice.setLanguage(sheet.id); again(sheet.id) }}>Start over</button>
-            </>}
-            {sheet.kind === 'cloud' && <>
-              <p className="sheet-title">Want a more accurate transcript?</p>
-              <p className="sheet-sub">Your recording goes to OpenAI to be written down, and we don't keep it. Or stay with the words your phone heard. You can change this in Settings.</p>
-              <button className="btn-primary" onClick={() => { onCloudVoice('on'); void finish(true) }}>Use the accurate one</button>
-              <button className="btn-quiet" onClick={() => { onCloudVoice('off'); void finish(false) }}>Use my phone's words</button>
             </>}
           </div>
         </div>

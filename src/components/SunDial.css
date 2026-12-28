@@ -1,0 +1,13 @@
+.sun-dial { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; border-radius: var(--radius-lg); }
+.sun-dial.is-dragging { cursor: grabbing; }
+.sun-dial:focus-visible { box-shadow: 0 0 0 2px var(--lamp); }
+.sun-dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sun-path { fill: none; stroke: var(--text-secondary); stroke-width: 1.4; stroke-dasharray: 0.5 6; stroke-linecap: round; }
+.sun-horizon { stroke: var(--text-tertiary); stroke-width: 1; }
+.sun-disc { fill: var(--lamp); transition: transform 0.7s var(--ease-out); }
+.sun-water { fill: var(--lamp); opacity: 0.7; transition: transform 0.7s var(--ease-out), opacity 0.5s ease; }
+.sun-dial.is-dragging .sun-disc, .sun-dial.is-dragging .sun-water { transition: none; }
+.sun-dial.is-off .sun-water { opacity: 0; }
+.sun-dial.is-off .sun-path { opacity: 0.4; }
+.sun-hour { fill: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .sun-disc, .sun-water { transition: none; } }

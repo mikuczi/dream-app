@@ -14,6 +14,8 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
   const [state, setState] = useState<VoiceState>('idle')
   const [text, setText] = useState('')
   const [partial, setPartial] = useState('')
+  /** Something was said and its words are still being written down */
+  const [waiting, setWaiting] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [problem, setProblem] = useState<VoiceProblem | null>(null)
   /** Why it stopped on its own ("interrupted", "too_long", …) */
@@ -44,7 +46,7 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
     void session.current?.then(s => s.cancel(), () => {})
     session.current = null
     level.current = 0
-    setState('idle'); setText(''); setPartial('')
+    setState('idle'); setText(''); setPartial(''); setWaiting(false)
   }, [])
 
   const start = useCallback(async (inLanguage?: string) => {
@@ -68,6 +70,7 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
         setSeconds(Math.floor(s))
       },
       onText: (t, p) => { if (mine()) { live.current = `${t} ${p}`.trim(); setText(t); setPartial(p); heard.current.at = performance.now() } },
+      onWaiting: w => { if (mine()) setWaiting(w) },
       onEnded: reason => { if (mine()) setEnded(reason) },
     }, keep.current)
     session.current = opening
@@ -89,6 +92,7 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
     session.current = null
     run.current++ // late events from this recording no longer change anything
     level.current = 0
+    setWaiting(false)
     setState('finishing')
     const shown = live.current
     try { const r = await (await open).stop(); return { ...r, text: r.text || shown } }
@@ -106,5 +110,5 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
     session.current = null
   }, [cancel])
 
-  return { state, text, partial, seconds, problem, ended, level, heard, languages, language, setLanguage, start, stop, cancel }
+  return { state, text, partial, waiting, seconds, problem, ended, level, heard, languages, language, setLanguage, start, stop, cancel }
 }

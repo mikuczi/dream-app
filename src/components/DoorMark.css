@@ -1,4 +1,0 @@
-/* Standing open by a set amount; it moves softly when the amount changes */
-.door-set .door-light, .door-set .door-floor { transform-box: fill-box; transform-origin: 100% 50%; transform: scaleX(var(--open)); transition: transform 0.8s var(--ease-out), opacity 0.8s var(--ease-out); }
-.door-set .door-floor { opacity: calc(var(--open) * 0.7); }
-@media (prefers-reduced-motion: reduce) { .door-set .door-light, .door-set .door-floor { transition: none; } }

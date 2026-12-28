@@ -1044,7 +1044,7 @@ export function App() {
         <OnboardingScreen
           onDone={handleOnboardingDone}
           hasAccount={Boolean(fbUser)}
-          offerWhatsApp={SHOW_WHATSAPP}
+          offerWhatsApp={whatsappReady}
           suggestedUsername={user?.username && /^[a-z0-9_]{2,20}$/.test(user.username) ? user.username : undefined}
           claimUsername={fbUser ? name => claimUsername(fbUser.uid, name, user?.username) : undefined}
           deferredPrompt={installSkipped ? deferredInstall : null}
@@ -1170,8 +1170,7 @@ export function App() {
 
       {overlay === 'recording' && (
         <div className="overlay-screen screen-enter">
-          <RecordingScreen onDone={handleRecordingDone} onCancel={() => setOverlay(null)}
-            cloudVoice={settings.cloudVoice} onCloudVoice={v => updateSettings({ ...settings, cloudVoice: v })} />
+          <RecordingScreen onDone={handleRecordingDone} onCancel={() => setOverlay(null)} />
         </div>
       )}
       {overlay === 'several' && (

@@ -48,15 +48,7 @@
   scrollbar-width: none;
 }
 .recording-words::-webkit-scrollbar { display: none; }
-.recording-said, .recording-hint { margin-top: auto; }
-.recording-said {
-  font-size: 24px;
-  line-height: 1.36;
-  letter-spacing: -0.012em;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
-.recording-partial { color: var(--text-secondary); }
+.recording-hint { margin-top: auto; }
 .recording-hint { animation: rise-in 0.7s var(--ease-out) both; }
 .recording-heading {
   font-size: 32px;

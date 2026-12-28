@@ -236,22 +236,15 @@ export function SettingsScreen({
           )}
         </Group>
 
-        {(languages.length > 1 || canTranscribe) && (
+        {languages.length > 1 && (
           <Group title="Voice" delay={210}
-            note={canTranscribe ? 'For a more accurate transcript, the recording goes to our server, is turned into words by AI and is not kept.' : null}>
-            {languages.length > 1 && (
-              <Row label="I speak">
-                <select className="st-select" value={language} aria-label="Language you speak"
-                  onChange={e => { setLanguage(e.target.value); saveLanguage(e.target.value) }}>
-                  {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
-                </select>
-              </Row>
-            )}
-            {canTranscribe && (
-              <Row label="More accurate transcripts" sub={settings.cloudVoice === 'on' ? 'Checked again after you stop talking' : 'Words are written down on this phone only'}>
-                <Toggle label="More accurate transcripts" on={settings.cloudVoice === 'on'} onChange={v => onChangeSettings({ ...settings, cloudVoice: v ? 'on' : 'off' })} />
-              </Row>
-            )}
+            note={canTranscribe ? 'OpenAI writes your recordings down. We keep the words, not the recording.' : null}>
+            <Row label="I speak">
+              <select className="st-select" value={language} aria-label="Language you speak"
+                onChange={e => { setLanguage(e.target.value); saveLanguage(e.target.value) }}>
+                {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
+              </select>
+            </Row>
           </Group>
         )}
 

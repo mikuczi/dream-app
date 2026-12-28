@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import express from 'express'
-import { transcribeHandler, audioBody, MAX_BYTES } from '../transcribeRoute.js'
+import { transcribeHandler, audioBody, MAX_BYTES, MAX_PIECE_BYTES } from '../transcribeRoute.js'
 import { transcribeAudio, MODEL } from '../transcribe.js'
 
 const AUDIO = Buffer.alloc(5000, 7)
@@ -58,6 +58,17 @@ test('refuses recordings that are too big', async () => {
 test('has a daily limit', async () => {
   usage.set('busy' + new Date().toISOString().slice(0, 10), 5)
   assert.equal((await send(AUDIO, { token: 'ok-busy' })).status, 429)
+})
+
+test('phrases sent while talking have their own limit', async () => {
+  const today = new Date().toISOString().slice(0, 10)
+  usage.set('live' + today, 5) // no full recordings left today
+  assert.equal((await send(AUDIO, { token: 'ok-live', query: '?piece=1' })).status, 200)
+  assert.equal(usage.get('live' + today), 5)
+  assert.equal(usage.get('live' + today + '_pieces'), 1)
+  usage.set('live' + today + '_pieces', 150)
+  assert.equal((await send(AUDIO, { token: 'ok-live', query: '?piece=1' })).status, 429)
+  assert.equal((await send(Buffer.alloc(MAX_PIECE_BYTES + 1), { token: 'ok-long', query: '?piece=1' })).status, 413)
 })
 
 test('a failure is reported without repeating what was said', async t => {

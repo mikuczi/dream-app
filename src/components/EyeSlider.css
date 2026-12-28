@@ -1,0 +1,17 @@
+.eye-slider { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; border-radius: var(--radius-xl); }
+.eye-slider.is-dragging { cursor: grabbing; }
+.eye-slider:focus-visible { box-shadow: 0 0 0 2px var(--lamp); }
+.eye-slider svg { display: block; width: 100%; height: auto; overflow: visible; }
+.eye-band { fill: none; stroke: var(--bg); stroke-opacity: 0.72; stroke-width: 98; stroke-linecap: round; }
+.eye-line { fill: none; stroke: var(--text-tertiary); stroke-width: 1.4; stroke-dasharray: 0.5 6; stroke-linecap: round; }
+.eye-dot { fill: var(--text-primary); }
+.eye-knob { transition: transform 0.5s var(--ease-out); }
+.eye-slider.is-dragging .eye-knob { transition: none; }
+.eye-disc { fill: var(--lamp); }
+.eye-lids { fill: none; stroke: var(--on-lamp); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.eye-pupil { fill: var(--on-lamp); transition: cx 0.3s var(--ease-out); }
+.eye-blink { transform-box: fill-box; transform-origin: center; animation: eye-blink 5.5s ease-in-out infinite; }
+.eye-slider.is-dragging .eye-blink { animation: none; }
+@keyframes eye-blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+.eye-end { fill: var(--text-secondary); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .eye-blink { animation: none; } .eye-knob { transition: none; } }

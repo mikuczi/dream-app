@@ -1,0 +1,7 @@
+.tick { flex: none; display: block; }
+.tick-ring { stroke: var(--text-tertiary); stroke-width: 1.4; }
+.tick-light { fill: var(--lamp); transform: scale(0); transform-origin: 12px 12px; transition: transform 0.35s var(--ease-out); }
+.tick-mark { stroke: var(--on-lamp); stroke-width: 1.8; opacity: 0; transition: opacity 0.2s ease; }
+.tick.is-on .tick-light { transform: none; }
+.tick.is-on .tick-mark { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tick-light { transition: none; } }

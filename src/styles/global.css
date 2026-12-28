@@ -36,6 +36,15 @@
   --dream-teal: #8097c4;
   --dream-pink: #b8616a;
   --accent: var(--lamp);
+  /* The drifting light behind the welcome screens (components/Aura.tsx) */
+  --light-indigo: #2f2570;
+  --light-blue: #4a4fc4;
+  --light-sea: #12504f;
+  --light-plum: #4a1b3d;
+  --light-pink: #d9709f;
+  --light-gold: #e8995a;
+  --light-day: #f0b87a;
+  --light-rust: #8e3b2c;
   /* Every screen starts below the clock and the camera */
   --top: max(env(safe-area-inset-top, 0px), 48px);
   --screen-max: 430px;

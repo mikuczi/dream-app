@@ -27,7 +27,7 @@ export const PRIVACY = [
 <div><dt>Plan and payments</dt><dd>Which plan you have. In the iPhone app Apple takes the payment and tells us which plan was bought, a purchase number, when it runs out and if it was refunded. When paying opens on the web, Stripe handles the card. We never see or keep your card number.</dd></div>
 <div><dt>On your device</dt><dd>A copy of your journal and your settings in the browser’s or phone’s storage, so the app works offline. We use no advertising or tracking cookies.</dd></div>
 </dl>`],
-  ['Your voice', `<p>On the website and on the phone, speech is turned into words by your browser’s or phone’s own speech service (Apple or Google, depending on your device). If you choose the more accurate transcript, or send a WhatsApp voice note, the recording goes to our server and to OpenAI to be written down. We keep the words, not the recording.</p>`],
+  ['Your voice', `<p>In the iPhone app, Apple’s speech service turns speech into words, and the recording never reaches us. On the web, your browser’s own speech service (Apple or Google, depending on your browser) may show the words while you talk, and the recording goes to our server and to OpenAI to be written down. A WhatsApp voice note is written down the same way. We keep the words, not the recording.</p>`],
   ['Readings', `<p>A reading sends the dream’s words, its date and mood, whether you knew you were dreaming, and your birthday if you gave one, to Claude, an AI made by Anthropic. It writes back what the dream might mean. Your name and email aren’t sent. The app asks you before the first dream is sent, and you can change your answer in Settings. Anthropic does not use these requests to train its models.</p>`],
   ['Pictures', `<p>If you said yes to it, the dream’s title and words are sent to Higgsfield, which draws a picture from them with AI. Your name and email aren’t sent. We keep the picture with its dream as a file in Vercel Blob, at a long, random web address. That address has no login: anyone who has the exact link can open the picture. We don’t list these links anywhere or put them on our public website. Delete the dream or your account and we delete the picture too; Higgsfield’s own copy disappears after about a week.</p>`],
   ['Who else handles your data', `<p>Only these services, and only to run the app:</p><dl>
@@ -35,7 +35,7 @@ export const PRIVACY = [
 <div><dt>Vercel</dt><dd>Hosts the website, the web app, our small server for readings, transcripts and WhatsApp, and the pictures made from dreams (Vercel Blob). Vercel Inc.</dd></div>
 <div><dt>Anthropic</dt><dd>Writes the dream readings (Claude). Anthropic PBC.</dd></div>
 <div><dt>Higgsfield</dt><dd>Makes the pictures from dreams.</dd></div>
-<div><dt>OpenAI</dt><dd>Turns voice recordings into text, when you use the server transcripts or WhatsApp. OpenAI, L.L.C.</dd></div>
+<div><dt>OpenAI</dt><dd>Turns voice recordings from the web app and WhatsApp into text. OpenAI, L.L.C.</dd></div>
 <div><dt>Meta (WhatsApp)</dt><dd>Carries the voice notes you send us on WhatsApp. Meta Platforms Ireland Ltd.</dd></div>
 <div><dt>Stripe</dt><dd>Takes card payments for the paid plan, once paying opens. Stripe Payments Europe Ltd.</dd></div>
 <div><dt>Apple</dt><dd>Sign in with Apple, the iPhone app itself, and payments made in it. Apple Distribution International Ltd.</dd></div>

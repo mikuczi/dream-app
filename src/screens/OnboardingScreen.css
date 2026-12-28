@@ -1,75 +1,98 @@
-/* Onboarding: one question at a time, in the app's night and its one warm light */
+/* Welcome screens: one question at a time, over light that drifts from night to morning */
 .ob { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text-primary); overflow: hidden; }
 
-.ob-top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: calc(var(--top) + 60px); padding: calc(var(--top) + 4px) 16px 0; }
-.ob-progress { color: var(--lamp); line-height: 0; }
-.ob-skip { justify-self: end; min-width: 44px; min-height: 44px; padding: 0 4px; font-size: 16px; color: var(--text-secondary); }
+.ob-top { position: relative; z-index: 2; flex: none; display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; padding: calc(var(--top) + 4px) 14px 0; }
+.ob-back { display: grid; place-items: center start; width: 44px; height: 44px; padding-left: 4px; }
+.ob-skip { justify-self: end; min-width: 44px; min-height: 44px; padding: 0 6px; font-size: 15px; color: var(--text-secondary); }
+.ob-progress { justify-self: center; width: min(184px, 100%); height: 3px; border-radius: 3px; background: var(--border-strong); overflow: hidden; }
+.ob-progress i { display: block; height: 100%; border-radius: 3px; background: var(--lamp); transform-origin: left center; transition: transform 0.8s var(--ease-out); }
 
 /* ── One question ────────────────────────────────────────── */
-.ob-stage-wrap { position: relative; flex: 1; min-height: 0; }
-.ob-stage { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 28px 20px 20px; overflow-y: auto; overflow-x: hidden; }
+.ob-stage-wrap { position: relative; z-index: 1; flex: 1; min-height: 0; }
+.ob-stage { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 26px 24px 24px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .ob-stage::-webkit-scrollbar { display: none; }
 .ob-stage.is-leaving { animation: ob-out 0.24s ease forwards; pointer-events: none; }
-.ob-stage.is-leaving .rise { animation: none; opacity: 1; }
+.ob-stage.is-leaving .rise, .ob-stage.is-leaving .word { animation: none; opacity: 1; }
 @keyframes ob-out { to { opacity: 0; } }
 
-.ob-q { font-size: clamp(34px, 10.6vw, 46px); font-weight: 300; line-height: 1; letter-spacing: -0.035em; text-wrap: balance; }
-.ob-help { margin-top: 16px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); text-wrap: pretty; }
+.ob-q { font-size: clamp(36px, 11.4vw, 48px); font-weight: 300; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
+.ob-help { margin-top: 16px; max-width: 34ch; font-size: 17px; line-height: 1.5; color: var(--text-secondary); text-wrap: pretty; }
 /* Answers sit low, near the thumb */
-.ob-answer { margin-top: auto; padding-top: 28px; }
+.ob-answer { margin-top: auto; padding-top: 24px; }
 .ob-note { margin-top: 12px; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
 .ob-note.is-error { color: var(--sys-red); }
 
-/* First and last page: the door itself */
-.ob-door-page { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding-bottom: 5vh; }
-.ob-door-page > svg { color: var(--lamp); margin-bottom: 40px; max-height: 32vh; }
-.ob-door-page .ob-help { max-width: 30ch; }
-.ob-install { min-height: 44px; margin-top: 16px; font-size: 16px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 4px; }
+/* The door over water, standing at the bottom of the first page */
+.ob-door { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; margin-top: 28px; color: var(--lamp); }
+.ob-door .door-logo { width: auto; height: min(100%, 310px); }
 
-/* ── Answers ─────────────────────────────────────────────── */
-.ob-options { display: flex; flex-direction: column; gap: 8px; }
+/* ── The eye ─────────────────────────────────────────────── */
+.ob-said { margin-bottom: 22px; text-align: center; animation: fade-in 0.35s ease both; }
+.ob-said-label { font-size: 28px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.2; }
+.ob-said-reply { margin-top: 4px; font-size: 16px; color: var(--text-secondary); }
+
+/* ── Lists of answers: rows with a thin line, not boxes ──── */
+.ob-options { display: flex; flex-direction: column; }
 .ob-option {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  width: 100%; min-height: 60px; padding: 12px 20px; border-radius: var(--radius-lg);
-  background: var(--bg-elevated); color: var(--text-secondary); text-align: left;
-  transition: color 0.25s ease, background 0.25s ease;
+  width: 100%; min-height: 62px; padding: 12px 0; text-align: left;
+  border-bottom: 1px solid var(--border-strong);
 }
-.ob-option.is-on { background: var(--bg-card); color: var(--text-primary); }
-.ob-option svg { flex: none; }
-.ob-option.is-on svg { color: var(--lamp); }
-.ob-option-text { display: grid; gap: 2px; font-size: 17px; font-weight: 500; line-height: 1.3; }
-.ob-option-text small { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+.ob-option:first-child { border-top: 1px solid var(--border-strong); }
+.ob-option-text { display: grid; gap: 3px; font-size: 23px; font-weight: 400; line-height: 1.2; letter-spacing: -0.015em; color: var(--text-secondary); transition: color 0.25s ease; }
+.ob-option-text small { font-size: 15px; letter-spacing: 0; color: var(--text-secondary); }
+.ob-option.is-on .ob-option-text { color: var(--text-primary); }
 
-.ob-times { display: flex; gap: 6px; margin-top: 8px; animation: fade-in 0.3s ease both; }
-.ob-times button { flex: 1; min-height: 44px; border-radius: 999px; background: var(--bg-elevated); font-size: 15px; font-weight: 500; color: var(--text-secondary); transition: background 0.25s ease, color 0.25s ease; }
-.ob-times .is-on { background: var(--lamp); color: var(--on-lamp); }
+/* ── The sun and the week ────────────────────────────────── */
+.ob-clock { font-size: 76px; font-weight: 300; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; color: var(--text-secondary); transition: color 0.4s ease; margin-bottom: -26px; pointer-events: none; }
+.ob-clock small { margin-left: 14px; font-size: 16px; font-weight: 400; letter-spacing: 0; }
+.ob-clock.is-on { color: var(--text-primary); }
+.ob-weeks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+.ob-weeks button { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 12px; white-space: nowrap; border-radius: var(--radius-md); font-size: 14px; font-weight: 500; color: var(--text-secondary); transition: background 0.3s ease, color 0.3s ease; }
+.ob-weeks .is-on { background: var(--border-strong); color: var(--text-primary); }
+.ob-week { display: flex; gap: 4px; }
+.ob-week i { width: 8px; height: 20px; border-radius: 1.5px; background: var(--border-strong); }
+.ob-week .is-lit { background: var(--lamp); opacity: 0.7; transition: opacity 0.3s ease; }
+.ob-weeks .is-on .is-lit { opacity: 1; }
 
-/* Five nights: tap one and the doors up to it light up */
-.ob-nights { display: flex; gap: 8px; height: 220px; }
-.ob-nights button { flex: 1; display: flex; }
-.ob-nights i { flex: 1; border-radius: 4px; background: var(--bg-card); transition: background 0.4s ease; }
-.ob-nights .is-lit i { background: var(--lamp); }
-.ob-nights-said { margin-top: 18px; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
-
-.ob-handle { display: flex; align-items: baseline; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--border-strong); font-size: 34px; font-weight: 300; letter-spacing: -0.02em; }
+/* ── Name and birthday ───────────────────────────────────── */
+.ob-handle { display: flex; align-items: baseline; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--text-tertiary); font-size: 36px; font-weight: 300; letter-spacing: -0.02em; }
 .ob-handle:focus-within { border-color: var(--lamp); }
 .ob-handle span { color: var(--text-secondary); }
 .ob-handle input { flex: 1; min-width: 0; font: inherit; letter-spacing: inherit; color: var(--text-primary); caret-color: var(--lamp); outline: none; }
 .ob-handle input::placeholder { color: var(--text-tertiary); }
 
-.ob-date { width: 100%; min-height: 60px; padding: 0 20px; border-radius: var(--radius-lg); background: var(--bg-elevated); font-family: var(--font-ui); font-size: 20px; color: var(--text-primary); color-scheme: dark; text-align: left; }
+.ob-date { width: 100%; min-height: 60px; padding: 0 0 8px; border-bottom: 1px solid var(--text-tertiary); font-family: var(--font-ui); font-size: 32px; font-weight: 300; letter-spacing: -0.02em; color: var(--text-primary); color-scheme: dark; text-align: left; }
+.ob-date:focus { border-color: var(--lamp); }
 .ob-date::-webkit-date-and-time-value { text-align: left; }
-.ob-sign { padding-left: 20px; min-height: 22px; text-transform: capitalize; }
+.ob-sign { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; animation: rise-in 0.7s var(--ease-out) both; }
+.ob-sign-glyph { font-size: 64px; line-height: 1; color: var(--lamp); }
+.ob-sign-name { font-size: 30px; font-weight: 300; letter-spacing: -0.02em; text-transform: capitalize; }
 
-.ob-bar { flex: none; padding: 8px 20px calc(20px + var(--safe-area-bottom)); }
+/* ── The last page, inside the light ─────────────────────── */
+.ob-ready { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 18px 5vh; }
+.ob-ready .ob-help { max-width: 26ch; }
+.ob-install { min-height: 44px; margin-top: 16px; font-size: 16px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 4px; }
 
-@media (max-height: 700px) {
-  .ob-stage { padding-top: 14px; }
+/* ── The bar at the bottom: lit once there is an answer ──── */
+.ob-bar { position: relative; z-index: 2; flex: none; }
+.ob-cta { width: 100%; min-height: calc(74px + var(--safe-area-bottom)); padding: 0 24px var(--safe-area-bottom); background: var(--border-strong); color: var(--text-primary); font-size: 17px; font-weight: 600; transition: background-color 0.45s ease, color 0.45s ease; }
+.ob-cta.is-primary { background: var(--lamp); color: var(--on-lamp); }
+.ob-cta:active { opacity: 0.85; }
+
+@media (max-height: 740px) {
+  .ob-stage { padding: 12px 24px 16px; }
   .ob-q { font-size: 34px; }
-  .ob-nights { height: 150px; }
-  .ob-option { min-height: 54px; padding: 9px 20px; }
+  .ob-help { margin-top: 10px; font-size: 16px; line-height: 1.4; }
+  .ob-answer { padding-top: 14px; }
+  .ob-option { min-height: 54px; padding: 8px 0; }
+  .ob-option-text { font-size: 21px; }
+  .ob-clock { font-size: 56px; }
+  .ob-weeks { margin-top: 8px; }
+  .ob-weeks button { padding: 10px 0 8px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ob .rise { animation-name: fade-in; }
+  .ob .rise, .ob .word { animation-name: fade-in; }
   .ob-stage.is-leaving { animation-duration: 1ms; }
+  .ob-progress i { transition: none; }
 }

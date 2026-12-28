@@ -100,6 +100,8 @@ Albert Sans for everything, from `public/fonts/` (the `latin-ext` file has the P
 - a voice note: every bar is a narrow door
 - a lesson, a step or a choice between a few things
 
+**The welcome screens.** The one place with coloured light: soft, grainy and slow, from night to morning (`Aura`). Answers are things you drag: an eye that opens (`EyeSlider`), a sun you lift to the time you wake up (`SunDial`). Miki asked for this look back on 28 December 2026. The door there is always `DoorLogo` with its moving water, never a door that opens a crack.
+
 **The rings.** Thin circles travelling out from a small lamp dot. They mean "I'm listening". Use them only while someone is talking or about to talk (`VoiceRings` in the app).
 
 **Everything else**
@@ -220,7 +222,6 @@ In a carousel, each slide ends in half a door that shows the next picture, so th
 These don't follow the brand. Don't copy them. Changing them needs Miki's OK.
 
 - **Admin page icon:** the browser tab icon in `admin/index.html` is still a purple moon.
-- **Welcome screens:** `OnboardingScreen` uses sparkles, a starburst, a dotted ball and coloured light (`Aura`, `Glyphs`).
 - **Star map:** `DreamConstellationScreen` has its own bright colours and glows.
 - **Patterns tab:** its icon is two sparkles.
 - **App description:** `index.html` and `public/manifest.json` say "explore your subconscious".

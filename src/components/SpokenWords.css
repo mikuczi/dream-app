@@ -1,0 +1,20 @@
+/* The words of a dream while it is being told */
+.spoken {
+  margin-top: auto;
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1.24;
+  letter-spacing: -0.022em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.spoken-word { display: inline-block; opacity: 0; transition: color 0.4s ease; animation: rise-in 0.45s var(--ease-out) var(--d, 0ms) forwards; }
+.spoken-word.is-new { color: var(--text-secondary); }
+.spoken-dots { display: inline-flex; gap: 6px; margin-left: 2px; }
+.spoken-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--lamp); animation: pulseDot 1.4s ease-in-out infinite; }
+.spoken-dots i:nth-child(2) { animation-delay: 0.18s; }
+.spoken-dots i:nth-child(3) { animation-delay: 0.36s; }
+@media (prefers-reduced-motion: reduce) {
+  .spoken-word { animation-duration: 1ms; animation-delay: 0ms; }
+  .spoken-dots i { animation: none; }
+}

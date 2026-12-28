@@ -2,6 +2,8 @@
 // it keeps the audio, says how loud the voice is, and writes the words down live with the best
 // speech model the phone has. In a browser it uses what the browser offers.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { canTranscribe, transcribePiece } from './transcribe'
+import { recordPieces, VOICE, type Pieces } from './voicePieces'
 
 export interface VoiceLanguage { id: string; label: string }
 export interface VoiceResult { text: string; audio?: Blob }
@@ -12,6 +14,8 @@ export interface VoiceEvents {
   onLevel: (level: number, seconds: number) => void
   /** Words that are settled, and the ones still being worked out */
   onText: (text: string, partial: string) => void
+  /** Something was said and its words are on their way */
+  onWaiting?: (waiting: boolean) => void
   /** The recording can't go on: a phone call, the microphone went away, or it got too long */
   onEnded: (reason: string) => void
 }
@@ -112,6 +116,9 @@ async function startNative(language: string, events: VoiceEvents, keepAudio: boo
   }
 }
 
+/** A voice this long (ms) without a single word means the browser isn't writing anything down */
+const SILENT_FOR = 2500
+
 // The Web Speech API isn't in TypeScript's DOM types.
 interface BrowserRecognition {
   continuous: boolean; interimResults: boolean; lang: string
@@ -124,7 +131,8 @@ interface BrowserRecognition {
 async function startBrowser(language: string, events: VoiceEvents, keepAudio: boolean): Promise<VoiceSession> {
   const w = window as unknown as { SpeechRecognition?: new () => BrowserRecognition; webkitSpeechRecognition?: new () => BrowserRecognition }
   const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition
-  if (!navigator.mediaDevices?.getUserMedia || !Recognition) throw new VoiceError('unsupported')
+  const canCut = canTranscribe && typeof MediaRecorder !== 'undefined'
+  if (!navigator.mediaDevices?.getUserMedia || (!Recognition && !canCut)) throw new VoiceError('unsupported')
 
   let stream: MediaStream
   try {
@@ -136,47 +144,84 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   let live = true
   const began = performance.now()
   const context = new AudioContext()
+  void context.resume().catch(() => {})
   const analyser = context.createAnalyser()
   analyser.fftSize = 1024
   context.createMediaStreamSource(stream).connect(analyser)
   const samples = new Float32Array(analyser.fftSize)
+  let loud = 0, spokenFor = 0 // loudness now, and how long a voice was heard without any words appearing (ms)
   const meter = setInterval(() => {
     analyser.getFloatTimeDomainData(samples)
     const rms = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length)
     const db = 20 * Math.log10(Math.max(rms, 1e-5))
-    events.onLevel(Math.min(Math.max((db + 52) / 40, 0), 1), (performance.now() - began) / 1000)
+    loud = Math.min(Math.max((db + 52) / 40, 0), 1)
+    events.onLevel(loud, (performance.now() - began) / 1000)
+    if (loud > VOICE && !wordsCame && (spokenFor += 50) > SILENT_FOR) useServer()
   }, 50)
 
   const chunks: Blob[] = []
   const recorder = keepAudio && typeof MediaRecorder !== 'undefined' ? new MediaRecorder(stream, { audioBitsPerSecond: 32_000 }) : null
   if (recorder) { recorder.ondataavailable = e => chunks.push(e.data); recorder.start(1000) }
 
-  // The browser ends recognition after a pause. Start it again and keep the words so far.
-  let settled = '', partial = '', recognition: BrowserRecognition | null = null, quickEnds = 0
+  // Two ways to get the words while they are spoken. The browser's own is faster, but some browsers offer it
+  // and then never answer (Brave does). So every phrase is kept until the first word arrives; if none does,
+  // our server writes them down instead, from the very first sentence.
+  let settled = '', partial = '', fromServer = '', wordsCame = false
+  let recognition: BrowserRecognition | null = null, quickEnds = 0
   let onFinished: (() => void) | null = null
+  let pieces: Pieces | null = null, serverWrites = false
+
+  const all = () => [settled, partial, fromServer].filter(Boolean).join(' ').trim()
+  const show = () => { if (live) events.onText([settled, fromServer].filter(Boolean).join(' '), partial) }
+  const cutPhrases = () => {
+    if (!canCut || pieces) return
+    try {
+      pieces = recordPieces(stream, () => loud, audio => transcribePiece(audio, [language, ...(navigator.languages ?? [])]),
+        (text, waiting) => { fromServer = text; show(); if (live) events.onWaiting?.(waiting) })
+    } catch { /* this browser can't record twice at once: the full recording is still there */ }
+  }
+  const useServer = () => {
+    if (serverWrites || !live || !canCut) return
+    serverWrites = true
+    settled = `${settled} ${partial}`.trim(); partial = ''
+    const old = recognition
+    recognition = null
+    old?.abort()
+    cutPhrases()
+    pieces?.send()
+  }
+
+  // The browser ends recognition after a pause. Start it again and keep the words so far.
   const listen = () => {
+    if (!Recognition) return useServer()
     const r = new Recognition()
     const startedAt = performance.now()
     r.continuous = true; r.interimResults = true; r.lang = language
     r.onresult = e => {
+      if (recognition !== r) return
       partial = ''
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const words = e.results[i][0].transcript.trim()
         if (e.results[i].isFinal) settled = `${settled} ${words}`.trim()
         else partial = `${partial} ${words}`.trim()
       }
-      if (live) events.onText(settled, partial)
+      if (!wordsCame && (settled || partial)) { wordsCame = true; pieces?.cancel(); pieces = null }
+      show()
     }
-    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') quickEnds = 99 }
+    r.onerror = e => { if (recognition === r && !['no-speech', 'aborted'].includes(e.error)) quickEnds = 99 }
     r.onend = () => {
+      if (recognition !== r) return
       settled = `${settled} ${partial}`.trim(); partial = ''
       if (onFinished) return onFinished()
-      quickEnds = performance.now() - startedAt < 400 ? quickEnds + 1 : 0
-      if (live && quickEnds < 5) listen()
+      quickEnds = performance.now() - startedAt < 400 ? quickEnds + 1 : quickEnds >= 99 ? quickEnds : 0
+      if (!live) return
+      if (quickEnds < 5) listen()
+      else useServer()
     }
     recognition = r
-    r.start()
+    try { r.start() } catch { useServer() }
   }
+  cutPhrases()
   listen()
 
   const close = () => {
@@ -188,14 +233,19 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   return {
     async stop() {
       live = false
-      await new Promise<void>(resolve => { onFinished = resolve; recognition?.stop(); setTimeout(resolve, 1500) })
+      if (recognition) await new Promise<void>(resolve => { onFinished = resolve; recognition?.stop(); setTimeout(resolve, 1500) })
+      // The last phrase may still be on its way. With the full recording at hand it matters less.
+      if (serverWrites) await pieces?.finish(recorder ? 3000 : 9000)
+      else pieces?.cancel()
       const audio = recorder && await new Promise<Blob>(resolve => {
-        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType }))
+        const whole = () => resolve(new Blob(chunks, { type: recorder.mimeType }))
+        if (recorder.state === 'inactive') return whole() // the microphone went away: what it caught still counts
+        recorder.onstop = whole
         recorder.stop()
       })
       close()
-      return { text: `${settled} ${partial}`.trim(), audio: audio ?? undefined }
+      return { text: all(), audio: audio ?? undefined }
     },
-    cancel() { live = false; onFinished = () => {}; recognition?.abort(); if (recorder?.state === 'recording') recorder.stop(); close() },
+    cancel() { live = false; onFinished = () => {}; recognition?.abort(); pieces?.cancel(); if (recorder?.state === 'recording') recorder.stop(); close() },
   }
 }

@@ -160,6 +160,11 @@ All reusable components are in `src/components/`. Check before creating new ones
 |-----------|------|---------|
 | `BottomBar` | `BottomBar.tsx` | 5-tab bottom navigation |
 | `VoiceRings` | `VoiceRings.tsx` | Canvas rings that travel outward and bend with the voice, only while recording |
+| `SpokenWords` | `SpokenWords.tsx` | Words popping in one by one while somebody talks |
+| `EyeSlider` | `EyeSlider.tsx` | Drag the eye, from asleep to wide open (welcome screens) |
+| `SunDial` | `SunDial.tsx` | Drag the sun to the time you wake up (welcome screens) |
+| `Aura` | `Aura.tsx` | Drifting coloured light, only behind the welcome screens |
+| `Tick` | `Tick.tsx` | Chosen or not: a ring that fills with light |
 | `DoorMark` | `DoorMark.tsx` | The logo. `lit={false}` is the almost closed door for empty screens |
 
 ---

@@ -1,5 +1,5 @@
 import './StylePicker.css'
-import { DoorMark } from './DoorMark'
+import { Tick } from './Tick'
 import { PICTURE_STYLES } from '../data/pictureStyles'
 import { haptic } from '../lib/haptics'
 
@@ -11,7 +11,7 @@ export function StylePicker({ value, onChange }: { value?: string; onChange: (id
         <button key={s.id} className={value === s.id ? 'is-on' : ''} role="radio" aria-checked={value === s.id}
           onClick={() => { haptic('selection'); onChange(s.id) }}>
           <img src={s.picture} alt="" />
-          <span>{s.name}<DoorMark size={22} lit={value === s.id} /></span>
+          <span>{s.name}<Tick on={value === s.id} /></span>
         </button>
       ))}
     </div>
