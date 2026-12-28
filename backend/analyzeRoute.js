@@ -13,6 +13,10 @@ export const FREE_READINGS = 3 // the app says the same number, in src/lib/plan.
 const PAID_PER_DAY = Number(process.env.PAID_ANALYSES_PER_DAY ?? 5)
 const PAID_TIERS = new Set(['premium', 'ai']) // 'ai' was a second paid plan before there was one plan
 
+/** Testers are never stopped by a limit. Only the server sets a plan (Admin → People), so a name alone gives nothing. */
+export const isTester = tier => tier === 'tester'
+const NO_LIMIT = 9999
+
 /** Paid accounts have a limit per day, so one account can't run up the bill. Free ones are counted in readingsLeft. */
 export const dailyLimit = tier => (PAID_TIERS.has(tier) ? PAID_PER_DAY : null)
 
@@ -22,6 +26,7 @@ export const dailyLimit = tier => (PAID_TIERS.has(tier) ? PAID_PER_DAY : null)
  * @param {number} extra readings from bringing friends (invites.js)
  */
 export function readingsLeft(tier, used, day, extra = 0) {
+  if (isTester(tier)) return NO_LIMIT
   const count = since => used.reduce((n, u) => (u.day.startsWith(since) ? n + u.count : n), 0)
   if (PAID_TIERS.has(tier)) return Math.max(0, PAID_PER_DAY - count(day))
   const ofTheFirst = FREE_READINGS + extra - count('')

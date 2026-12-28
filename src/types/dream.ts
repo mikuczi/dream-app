@@ -19,7 +19,7 @@ export interface Dream {
   circleId?: string             // which circle, when visibility === 'circle'
   inStory: boolean              // added to dream story (24h visible)
   inFeed: boolean               // mirrored to social feed
-  thumbnailUrl?: string         // stock photo from the pool, assigned on save; the fallback picture
+  thumbnailUrl?: string         // a stock photo, only on older dreams; new ones wait behind the door for their own picture
   imageUrl?: string             // the picture made from this dream (Higgsfield), shown instead of the stock photo
   source?: 'app' | 'whatsapp'   // where the dream was recorded
   /** Where a dream sent from WhatsApp is in processing. Missing means it is ready. */

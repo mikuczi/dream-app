@@ -7,7 +7,7 @@ import { REWARD, loadInvites, sayInvitedBy, type Invites } from '../lib/invites'
 interface Props {
   hasAccount: boolean
   link: string
-  /** There is a server that writes readings, so there is something to give */
+  /** There is a server that makes readings and pictures, so there is something to give */
   rewards: boolean
   onShare: () => void
   onSignIn: () => void
@@ -40,42 +40,50 @@ export function InviteScreen({ hasAccount, link, rewards, onShare, onSignIn, onB
 
   return (
     <div className="invite">
-      <button className="invite-back glass glass-circle" onClick={onBack} aria-label="Back">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+      <button className="invite-back" onClick={onBack} aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
-      <h1>Bring a friend</h1>
-      <p className="invite-sub">{rewards
-        ? `Send them your link. When they save their first dream, you both get ${REWARD} more AI readings.`
-        : 'Send them your link and keep a dream journal together.'}</p>
+
+      <h1>Invite a friend</h1>
+      {rewards ? (
+        <>
+          <p className="invite-sub">When they save their first dream, you both get</p>
+          <div className="invite-gift">
+            <p><b>{REWARD}</b>more readings</p>
+            <p><b>{REWARD}</b>more pictures</p>
+          </div>
+        </>
+      ) : <p className="invite-sub">Send them your link and keep a dream journal together.</p>}
 
       {hasAccount || !canSignIn ? (
         <>
-          <p className="invite-link">{link.replace(/^https?:\/\//, '')}</p>
           <button className="btn-primary" onClick={onShare}>Share your link</button>
+          <p className="invite-link">{link.replace(/^https?:\/\//, '')}</p>
         </>
       ) : (
         <>
           <button className="btn-primary" onClick={onSignIn}>Sign in to get your link</button>
-          <button className="btn-quiet invite-plain" onClick={onShare}>Share the app without one</button>
+          <button className="invite-plain" onClick={onShare}>Share the app without one</button>
         </>
       )}
 
       {gives && state && (
         <>
           <section className="invite-doors" aria-label={`${some(state.friends, 'friend', 'friends')} so far`}>
-            <div aria-hidden="true">{Array.from({ length: state.max }, (_, i) => <DoorMark key={i} size={30} lit={i < state.friends} />)}</div>
+            <div aria-hidden="true">{Array.from({ length: state.max }, (_, i) => <DoorMark key={i} size={36} lit={i < state.friends} />)}</div>
             <p>
-              {state.friends ? `${some(state.friends, 'friend', 'friends')} so far.` : 'No friends yet.'}
-              {state.extra > 0 && ` ${some(state.extra, 'reading', 'readings')} from inviting.`}
+              {state.friends
+                ? `${some(state.friends, 'friend', 'friends')} so far. That’s ${state.friends * state.reward} readings and ${state.friends * state.reward} pictures.`
+                : 'Every friend lights a door.'}
               {state.waiting > 0 && ` ${state.waiting} still to save a first dream.`}
             </p>
-            <small>You get readings for up to {state.max} friends.</small>
+            <small>It counts for up to {state.max} friends.</small>
           </section>
 
           {state.invitedBy && (
             <p className="invite-by">{state.invitedBy.done
-              ? `${state.invitedBy.name} invited you. You both got your readings.`
-              : `${state.invitedBy.name} invited you. Save your first dream and you both get ${state.reward} readings.`}</p>
+              ? `${state.invitedBy.name} invited you. You both got your ${state.reward} readings and ${state.reward} pictures.`
+              : `${state.invitedBy.name} invited you. Save your first dream and you both get ${state.reward} readings and ${state.reward} pictures.`}</p>
           )}
           {state.canSay && (
             <form className="invite-say" onSubmit={say}>

@@ -42,3 +42,34 @@ test('people you follow come first in the strip', () => {
   ], opts({ following: new Set(['sheep']) }))
   assert.deepEqual(strip.map(a => a.uid), ['sheep', 'stranger'])
 })
+
+test('people without a story show up with the dreams they shared with everyone', () => {
+  const strip = buildStoryStrip([story({ id: 'live' })], opts(), [
+    story({ id: 'live-old', inStory: false, createdAt: '2026-12-20T18:00:00Z' }),
+    story({ id: 'w1', authorId: 'nora', inStory: false, createdAt: '2026-12-26T18:00:00Z' }),
+    story({ id: 'w2', authorId: 'nora', inStory: false, createdAt: '2026-12-27T18:00:00Z' }),
+  ])
+  assert.deepEqual(strip.map(a => [a.uid, a.posts.map(p => p.id)]), [['sheep', ['live']], ['nora', ['w1', 'w2']]])
+})
+
+test('a dream shared only with a circle, hidden, my own or from a blocked person never becomes a story', () => {
+  const wall = [
+    story({ id: '1', authorId: 'a', inStory: false, visibility: 'circle' }),
+    story({ id: '2', authorId: 'b', inStory: false, visibility: 'hidden' as FeedPost['visibility'] }),
+    story({ id: '3', authorId: 'miki', inStory: false }),
+    story({ id: '4', authorId: 'c', inStory: false }),
+  ]
+  assert.deepEqual(buildStoryStrip([], opts({ blocked: new Set(['c']), following: new Set(['a']), circle: new Set(['a']) }), wall), [])
+})
+
+test('order: people I follow, people who follow me, everybody else', () => {
+  const strip = buildStoryStrip([story({ id: 'x', authorId: 'stranger' })], opts({ following: new Set(['friend']), followers: new Set(['fan']) }), [
+    story({ id: 'y', authorId: 'fan', inStory: false }), story({ id: 'z', authorId: 'friend', inStory: false, createdAt: '2026-12-01T18:00:00Z' }),
+  ])
+  assert.deepEqual(strip.map(a => a.uid), ['friend', 'fan', 'stranger'])
+})
+
+test('at most five shared dreams per person, the newest ones', () => {
+  const wall = Array.from({ length: 8 }, (_, i) => story({ id: `d${i}`, authorId: 'nora', inStory: false, createdAt: `2026-12-1${i}T10:00:00Z` }))
+  assert.deepEqual(buildStoryStrip([], opts(), wall)[0].posts.map(p => p.id), ['d3', 'd4', 'd5', 'd6', 'd7'])
+})

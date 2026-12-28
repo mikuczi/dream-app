@@ -16,11 +16,6 @@ import { randomUUID, randomInt } from 'crypto'
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no 0/O or 1/I
 const CODE_TTL_MS = 15 * 60 * 1000
 const MIN_DREAM_WORDS = 6
-const THUMBNAILS = [
-  '/photos/Dream1.jpg', '/photos/Dream2.jpg', '/photos/Dream3.jpg', '/photos/Dream4.jpg',
-  '/photos/Dream5.jpg', '/photos/Dream6.jpg', '/photos/Dream7.jpg', '/photos/Dream8.jpg',
-  '/photos/dream9.jpg', '/photos/dream10.jpg', '/photos/dream11.jpg',
-]
 
 export const REPLIES = {
   received: 'Got it. Reading your dream…',
@@ -61,7 +56,6 @@ export function toJournalDream({ id, transcript, createdAt, reading, status = 'r
     inFeed: false,
     source: 'whatsapp',
     status,
-    thumbnailUrl: THUMBNAILS[randomInt(THUMBNAILS.length)],
     ...(reading ? {
       interpretations: reading.interpretations.map(i => ({ id: `${id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now })),
       reflection: reading.reflection || undefined,
@@ -78,7 +72,7 @@ export function toJournalDream({ id, transcript, createdAt, reading, status = 'r
  *   findLink(from) → {uid}|null, saveLink(from, uid), takeCode(code) → {uid}|null,
  *   saveDream(uid, dream), updateDream(uid, id, fields), saveInbox(from, dream), takeInbox(from) → dream[],
  *   canRead(uid) → bool, countRead(uid),
- *   makeImage(dream, reading) → url  (optional: until an image provider is chosen, dreams keep a stock photo)
+ *   makeImage(dream, reading) → url  (optional: without it the dream waits behind its door, and "Picture this dream" makes one in the person's own style)
  */
 export function createPipeline(d) {
   async function readAndSave(uid, dream) {

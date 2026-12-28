@@ -2,6 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { analyzeHandler, readingsLeft } from '../analyzeRoute.js'
+import { imageHandler } from '../imageRoute.js'
+import { transcribeHandler } from '../transcribeRoute.js'
 
 const on = (day, count = 1) => ({ day, count })
 
@@ -48,4 +50,40 @@ test('the route reads, counts, and says how many are left', async () => {
   assert.deepEqual(await ask({ used: [on(today, 3)] }), { status: 429, body: { error: 'free_limit' }, read: 0 })
   assert.deepEqual(await ask({ tier: 'premium', used: [on(today, 5)] }), { status: 429, body: { error: 'daily_limit' }, read: 0 })
   assert.equal((await ask({ tier: 'premium', used: [on(today, 3)] })).status, 200)
+})
+
+test('readings from inviting friends come on top of the free ones', async () => {
+  assert.equal(readingsLeft(null, [on('2026-12-01', 3)], '2026-12-23', 10), 10)
+  assert.equal(readingsLeft(null, [on('2026-12-01', 13)], '2026-12-23', 10), 0)
+})
+
+test('testers are never stopped: readings, pictures and writing down', async () => {
+  const today = new Date().toISOString().slice(0, 10)
+  assert.equal((await ask({ tier: 'tester', used: [on(today, 400)] })).status, 200)
+  const run = async (handler, tier, body, more) => {
+    let status = 200
+    const res = { status(s) { status = s; return this }, json() { return this } }
+    await handler({ verifyToken: async () => ({ uid: 'u1' }), getTier: async () => tier, getUsage: async () => 400, addUsage: async () => {}, ...more })({ headers: { authorization: 'Bearer t', 'content-type': 'audio/mp4' }, query: {}, body }, res)
+    return status
+  }
+  const picture = { configured: () => true, generate: async () => 'https://x/y.jpg', keep: async u => u }
+  const dream = { dreamId: 'd1', transcript: 'The lamp was still on.' }
+  assert.equal(await run(imageHandler, 'tester', dream, picture), 200)
+  assert.equal(await run(imageHandler, 'premium', dream, picture), 429)
+  assert.equal(await run(transcribeHandler, 'tester', Buffer.alloc(500), { transcribe: async () => 'ok' }), 200)
+  assert.equal(await run(transcribeHandler, null, Buffer.alloc(500), { transcribe: async () => 'ok' }), 429)
+})
+
+test('past the day’s pictures, one from inviting is used, and comes back if none was made', async () => {
+  let left = 1, given = 0
+  const go = async generate => {
+    let status = 200
+    await imageHandler({ configured: () => true, verifyToken: async () => ({ uid: 'u1' }), getUsage: async () => 5, addUsage: async () => {}, takeExtra: async () => left > 0 && Boolean(left--), returnExtra: async () => { left++; given++ }, generate, keep: async u => u })(
+      { headers: { authorization: 'Bearer t' }, body: { dreamId: 'd1', transcript: 'The lamp was still on.' } }, { status(s) { status = s; return this }, json() { return this } })
+    return status
+  }
+  assert.equal(await go(async () => { throw new Error('down') }), 500)
+  assert.deepEqual([left, given], [1, 1])
+  assert.equal(await go(async () => 'https://x/y.jpg'), 200)
+  assert.equal(await go(async () => 'https://x/y.jpg'), 429)
 })

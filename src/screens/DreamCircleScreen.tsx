@@ -22,6 +22,7 @@ interface DreamCircleScreenProps {
   currentUid?: string
   currentName?: string
   onFollowUser?: (uid: string, name: string) => void
+  onOpenProfile?: (uid: string) => void
   onUpdate: (circle: DreamCircle) => void
   onBack: () => void
 }
@@ -30,7 +31,7 @@ const CIRCLE_COLORS = [
   '#f1e3cc', '#7bb3f4', '#c97bf4', '#f4c97b', '#7bf4c4',
 ]
 
-export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentName, onUpdate, onBack }: DreamCircleScreenProps) {
+export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentName, onOpenProfile, onUpdate, onBack }: DreamCircleScreenProps) {
   const [showAdd,       setShowAdd]       = useState(false)
   const [showColors,    setShowColors]    = useState(false)
   const [emailInput,      setEmailInput]      = useState('')
@@ -201,12 +202,12 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
         <div className="circle-stats">
           <span className="circle-stat">
             <span className="circle-stat-val">{memberProfiles.length}</span>
-            <span className="circle-stat-label">members</span>
+            <span className="circle-stat-label">{memberProfiles.length === 1 ? 'member' : 'members'}</span>
           </span>
           <span className="circle-stat-dot" />
           <span className="circle-stat">
             <span className="circle-stat-val">{circleDreams.length}</span>
-            <span className="circle-stat-label">dreams shared</span>
+            <span className="circle-stat-label">{circleDreams.length === 1 ? 'dream shared' : 'dreams shared'}</span>
           </span>
         </div>
 
@@ -215,7 +216,6 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
         </p>
       </div>
 
-      <div className="circle-divider" />
 
       {/* ── Received invitations ─────────────────────────── */}
       {receivedInvites.length > 0 && (
@@ -238,7 +238,6 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
               </div>
             ))}
           </div>
-          <div className="circle-divider" />
         </div>
       )}
 
@@ -281,16 +280,18 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
               const initials = m.name.slice(0, 2).toUpperCase()
               return (
                 <div key={m.uid} className="circle-member-row">
-                  <div className="circle-member-avatar">
-                    {m.photoURL
-                      ? <img src={m.photoURL} alt={m.name} className="circle-member-img" />
-                      : <span>{initials}</span>
-                    }
-                  </div>
-                  <div className="circle-member-info">
-                    <span className="circle-member-name">{m.name}</span>
-                    <span className="circle-member-zodiac">{m.zodiacSign ?? ''} Member</span>
-                  </div>
+                  <button className="circle-member-open" onClick={() => onOpenProfile?.(m.uid)}>
+                    <div className="circle-member-avatar">
+                      {m.photoURL
+                        ? <img src={m.photoURL} alt={m.name} className="circle-member-img" />
+                        : <span>{initials}</span>
+                      }
+                    </div>
+                    <div className="circle-member-info">
+                      <span className="circle-member-name">{m.name}</span>
+                      <span className="circle-member-zodiac">{m.zodiacSign ?? ''} Member</span>
+                    </div>
+                  </button>
                   <button className="circle-member-remove" onClick={e => { e.stopPropagation(); toggleMember(m.uid) }} aria-label="Remove">
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                       <line x1="3" y1="3" x2="11" y2="11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>

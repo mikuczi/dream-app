@@ -25,5 +25,11 @@ export function wallBackground(imageUrl: string | undefined, mood: DreamMood | u
   return MOOD_ARTWORK[mood ?? 'strange']
 }
 
+/** CSS background for my own dream in stories and lists: its picture, else its gradient. */
+export const dreamBackground = (dream: Dream): string => {
+  const pic = dreamPicture(dream)
+  return pic || !dream.artwork ? wallBackground(pic, dream.mood) : dream.artwork
+}
+
 /** Whether a card's background is a picture, which gets the tall 4:5 shape, or only the feeling's gradient. */
 export const hasPicture = (visual: string): boolean => visual.includes('url(')

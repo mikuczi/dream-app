@@ -1,34 +1,43 @@
 import { useState, useEffect } from 'react'
 import './UserProfileScreen.css'
-import { fetchPublicProfile, fetchPublicFeed, subscribeFollowCounts } from '../lib/firestore'
+import { fetchPublicProfile, fetchPublicFeed, subscribeFollowers, subscribeFollowing } from '../lib/firestore'
 import { canFollow, followerLabel } from '../lib/followGraph'
 import type { FeedPost } from '../types/dream'
 import { MoodMark } from '../components/MoodMark'
 import { SafetyMenu } from '../components/SafetyMenu'
 import { hasPicture, wallBackground } from '../lib/feedPicture'
 import '../components/DreamPost.css'
+import { PeopleScreen, type PeopleTab } from './PeopleScreen'
 
 interface UserProfileScreenProps {
   targetUid: string
   currentUserId?: string
   followingSet?: Set<string>
   onFollow?: (uid: string, name: string, username: string) => void
+  /** Opens the profile of somebody in this person's lists */
+  onOpenProfile: (uid: string) => void
   onBack: () => void
   blocked?: boolean
   onBlock?: (uid: string, name: string) => void
   onUnblock?: (uid: string) => void
 }
 
-export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFollow, onBack, blocked = false, onBlock, onUnblock }: UserProfileScreenProps) {
+export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFollow, onOpenProfile, onBack, blocked = false, onBlock, onUnblock }: UserProfileScreenProps) {
   const [profile, setProfile] = useState<{ name: string; username: string; photoURL?: string; zodiacSign?: string } | null>(null)
   const [dreams,  setDreams]  = useState<FeedPost[]>([])
   const [loading, setLoading] = useState(true)
 
   const isFollowing = followingSet?.has(targetUid) ?? false
-  const [counts, setCounts] = useState<{ followers: number; following: number } | null>(null)
+  const [followers, setFollowers] = useState<string[]>([])
+  const [following, setFollowing] = useState<string[]>([])
+  const [list, setList] = useState<PeopleTab | null>(null)
 
   // Live, so a follow shows up on this profile the moment it is saved
-  useEffect(() => subscribeFollowCounts(targetUid, setCounts), [targetUid])
+  useEffect(() => {
+    const stopFollowers = subscribeFollowers(targetUid, setFollowers)
+    const stopFollowing = subscribeFollowing(targetUid, uids => setFollowing(uids.filter(u => u !== targetUid)))
+    return () => { stopFollowers(); stopFollowing() }
+  }, [targetUid])
 
   useEffect(() => {
     Promise.all([
@@ -85,12 +94,10 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
                 <p className="userprofile-zodiac">{profile.zodiacSign}</p>
               )}
 
-              {counts && (
-                <div className="userprofile-counts">
-                  <span><b>{counts.followers}</b>{followerLabel(counts.followers)}</span>
-                  <span><b>{counts.following}</b>Following</span>
-                </div>
-              )}
+              <div className="userprofile-counts">
+                <button onClick={() => setList('followers')}><b>{followers.length}</b>{followerLabel(followers.length)}</button>
+                <button onClick={() => setList('following')}><b>{following.length}</b>Following</button>
+              </div>
 
               {canFollow(currentUserId, targetUid) && (
                 <button
@@ -139,6 +146,26 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
           </div>
         )}
       </div>
+
+      {list && profile && (
+        <div className="overlay-screen screen-enter">
+          <PeopleScreen
+            tab={list}
+            onTab={setList}
+            of={profile.name}
+            me={currentUserId}
+            iFollow={followingSet}
+            hasAccount
+            following={following}
+            followers={followers}
+            onFollow={(uid, name, username) => onFollow?.(uid, name, username)}
+            onOpen={onOpenProfile}
+            onInvite={() => {}}
+            onSignIn={() => {}}
+            onBack={() => setList(null)}
+          />
+        </div>
+      )}
     </div>
   )
 }

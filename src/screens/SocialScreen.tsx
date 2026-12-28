@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import './SocialScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import type { CommunityDream, CommunityUser } from '../data/mockCommunity'
@@ -6,14 +6,13 @@ import { COMMUNITY_USERS, DEMO, STORY_DREAMS } from '../data/mockCommunity'
 import type { Dream, Comment, AppNotification, FeedPost } from '../types/dream'
 import { getSharedPatterns } from '../utils/dreamConnections'
 import type { DreamCircle } from './DreamCircleScreen'
-import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchCircleFeed } from '../lib/firestore'
-import { buildStoryStrip, type StoryAuthor } from '../lib/storyStrip'
+import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed } from '../lib/firestore'
+import { buildStoryStrip } from '../lib/storyStrip'
 import { DreamPost, PostActions, PostAvatar } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
 import { SafetyMenu } from '../components/SafetyMenu'
 import { okToShare } from '../lib/safety'
-import { dreamPicture } from '../lib/analyze'
-import { hasPicture, wallBackground } from '../lib/feedPicture'
+import { dreamBackground, hasPicture, wallBackground } from '../lib/feedPicture'
 
 interface SocialScreenProps {
   onOpenStory: (index: number) => void
@@ -28,6 +27,8 @@ interface SocialScreenProps {
   currentUserId?: string
   currentUserName?: string
   followingSet?: Set<string>
+  /** People who follow me */
+  followers?: string[]
   onFollow?: (targetUid: string, targetName: string, targetUsername: string) => void
   onViewProfile?: (uid: string) => void
   /** Opens other people's live stories in the story viewer */
@@ -39,7 +40,6 @@ interface SocialScreenProps {
 
 const NOBODY = new Set<string>()
 
-type FeedSort  = 'recent' | 'top'
 type SocialTab = 'community' | 'circle'
 
 function feedPostToCommunityDream(p: FeedPost): CommunityDream {
@@ -61,10 +61,9 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
   }
 }
 
-export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock }: SocialScreenProps) {
+export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, followers = [], onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock }: SocialScreenProps) {
   const [viewedSet,       setViewedSet]       = useState<Set<string>>(new Set())
   const [socialTab,       setSocialTab]       = useState<SocialTab>('community')
-  const [sort,            setSort]            = useState<FeedSort>('recent')
   // My taps on hearts, with the number they left. The saved number goes up a moment later, so adding to it would count twice.
   const [liked,           setLiked]           = useState<Record<string, { on: boolean; count: number }>>({})
   const [saved,           setSaved]           = useState<Record<string, boolean>>({})
@@ -77,10 +76,16 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   const [localComments,   setLocalComments]   = useState<{ text: string; time: string }[]>([])
   const [allFeed,         setLiveFeed]        = useState<CommunityDream[]>([])
   const [feedLoading,     setFeedLoading]     = useState(true)
-  // Real people with a live story: people you follow first
-  const [liveStoryUsers,  setLiveStoryUsers]  = useState<StoryAuthor[]>([])
+  // The same posts as they are saved: people on the wall without a story show up in the strip with these
+  const [wallPosts,       setWallPosts]       = useState<FeedPost[]>([])
+  const [storyPosts,      setStoryPosts]      = useState<FeedPost[]>([])
+  // Latest shared dreams of people I follow and people who follow me, also when they are no longer on the wall
+  const [theirPosts,      setTheirPosts]      = useState<FeedPost[]>([])
+  const [circlePeople,    setCirclePeople]    = useState<Record<string, { name: string; photoURL?: string }>>({})
   const [allCircleFeed,   setCircleLiveFeed]  = useState<CommunityDream[]>([])
 
+  // Blocked people come from App (lib/safety), so blocking from a post or a story hides them everywhere at once
+  const blockedSet = blocked
   const liveFeed = allFeed.filter(d => !blocked.has(d.userId))
   const circleLiveFeed = allCircleFeed.filter(d => !blocked.has(d.userId))
 
@@ -88,6 +93,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     return subscribePublicFeed(30, posts => {
       // Real posts only; an empty feed shows the "No dreams shared yet" message
       setLiveFeed(posts.map(feedPostToCommunityDream))
+      setWallPosts(posts)
       setFeedLoading(false)
     })
   }, [])
@@ -95,24 +101,40 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   // Real story strip from Firestore only (mock users shown separately). Everybody you follow
   // is asked for on their own, so their stories show however many other stories are out.
   const followingKey = [...(followingSet ?? [])].sort().join(',')
-  const blockedKey   = [...blocked].sort().join(',')
+  const followersKey = [...followers].sort().join(',')
+  const circleKey    = (circle?.memberIds ?? []).join(',')
   useEffect(() => {
     let cancelled = false
-    const following = [...(followingSet ?? [])]
+    const known = [...new Set([...(followingSet ?? []), ...followers])]
     Promise.all([
       fetchActiveStories(currentUserId, 40).catch(() => [] as FeedPost[]),
-      fetchFollowedStories(following).catch(() => [] as FeedPost[]),
-    ]).then(([everyone, followed]) => {
+      fetchFollowedStories(known.slice(0, 90)).catch(() => [] as FeedPost[]),
+      fetchFollowingFeed(known, 60).catch(() => [] as FeedPost[]),
+    ]).then(([everyone, stories, shared]) => {
       if (cancelled) return
-      setLiveStoryUsers(buildStoryStrip([...followed, ...everyone], {
-        me: currentUserId,
-        following: new Set(following),
-        blocked,
-        skip: new Set(COMMUNITY_USERS.map(u => u.id)),
-      }))
+      setStoryPosts([...stories, ...everyone])
+      setTheirPosts(shared)
     })
     return () => { cancelled = true }
-  }, [currentUserId, followingKey, blockedKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentUserId, followingKey, followersKey, circleKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Who is in the strip and in what order: lib/storyStrip.ts
+  const liveStoryUsers = useMemo(() => buildStoryStrip(storyPosts, {
+    me: currentUserId,
+    following: new Set(followingSet ?? []),
+    followers: new Set(followers),
+    blocked: blockedSet,
+    skip: new Set(COMMUNITY_USERS.map(u => u.id)),
+  }, [...wallPosts, ...theirPosts]), [storyPosts, wallPosts, theirPosts, currentUserId, followingKey, followersKey, circleKey, blockedSet]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Names and photos of the circle, also of members who haven't shared anything yet
+  useEffect(() => {
+    let live = true
+    ;(circle?.memberIds ?? []).forEach(uid => {
+      fetchPublicProfile(uid).then(p => { if (live && p) setCirclePeople(all => ({ ...all, [uid]: p })) }).catch(() => {})
+    })
+    return () => { live = false }
+  }, [circleKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Plays this person's stories, then the next people's in the strip */
   function openLiveStories(uid: string) {
@@ -170,7 +192,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     userId: 'me',
     title: d.title,
     text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
-    visual: (pic => pic ? `center / cover no-repeat url("${pic}")` : (d.artwork ?? '#1a2230'))(dreamPicture(d)),
+    visual: dreamBackground(d),
     mood: d.mood,
     tags: d.tags.slice(0, 3),
     likes: 0, comments: 0, saves: 0,
@@ -182,9 +204,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
 
   // My own post, once it's on the wall, replaces the local copy
   const liveIds = new Set(liveFeed.map(d => d.id))
-  const sortedFeed: CommunityDream[] = [...myFeedItems.filter(d => !liveIds.has(d.id)), ...liveFeed].sort((a, b) =>
-    sort === 'top' ? b.likes - a.likes : 0
-  )
+  const feed: CommunityDream[] = [...myFeedItems.filter(d => !liveIds.has(d.id)), ...liveFeed]
 
   // Circle feed — merge Firestore live posts with local circle dreams as fallback
   const localCircleDreams: CommunityDream[] = dreams
@@ -192,7 +212,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     .map(d => ({
       id: d.id, userId: 'me', title: d.title,
       text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
-      visual: (pic => pic ? `center / cover no-repeat url("${pic}")` : (d.artwork ?? '#1a2230'))(dreamPicture(d)),
+      visual: dreamBackground(d),
       mood: d.mood, tags: d.tags.slice(0, 3),
       likes: 0, comments: 0, saves: 0,
       timeAgo: 'Just now', liked: false, saved: false,
@@ -201,9 +221,9 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   const mergedCircleFeed = [...circleLiveFeed, ...localCircleDreams.filter(d => !liveCircleIds.has(d.id))]
   const circleMembers = circle
     ? circle.memberIds.map(uid => {
-        const live = circleLiveFeed.find(d => d.userId === uid)
-        if (live) return { id: uid, name: live.authorName ?? uid, initials: (live.authorName ?? uid).slice(0,2).toUpperCase(), avatar: live.authorPhoto }
-        return { id: uid, name: uid.slice(0, 8), initials: uid.slice(0,2).toUpperCase(), avatar: undefined }
+        const post = circleLiveFeed.find(d => d.userId === uid)
+        const name = circlePeople[uid]?.name ?? post?.authorName ?? 'Dreamer'
+        return { id: uid, name, initials: name.slice(0, 2).toUpperCase(), avatar: circlePeople[uid]?.photoURL ?? post?.authorPhoto }
       })
     : []
 
@@ -362,14 +382,6 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             </div>
           )}
 
-          {/* Feed header */}
-          <div className="social-feed-header">
-            <div className="social-sort-tabs">
-              <button className={`social-sort-btn ${sort === 'recent' ? 'active' : ''}`} onClick={() => setSort('recent')}>Recent</button>
-              <button className={`social-sort-btn ${sort === 'top'    ? 'active' : ''}`} onClick={() => setSort('top')}>Top</button>
-            </div>
-          </div>
-
           {/* Feed cards */}
           <div className="social-feed">
             {feedLoading && liveFeed.length === 0 && (
@@ -377,14 +389,14 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 {[0,1,2].map(i => <div key={i} className="feed-skeleton" />)}
               </div>
             )}
-            {!feedLoading && sortedFeed.length === 0 && (
+            {!feedLoading && feed.length === 0 && (
               <div className="circle-feed-empty">
                 <div className="circle-feed-empty-icon"><DoorMark size={64} lit={false} /></div>
                 <p className="circle-feed-empty-title">No dreams shared yet</p>
                 <p className="circle-feed-empty-sub">Dreams are private until someone opens the door. When they do, you'll see them here.</p>
               </div>
             )}
-            {sortedFeed.filter(d => d.userId === 'me' || d.userId === currentUserId || d.authorName).map(renderPost)}
+            {feed.filter(d => !blockedSet.has(d.userId)).filter(d => d.userId === 'me' || d.userId === currentUserId || d.authorName).map(renderPost)}
           </div>
         </>
       )}
@@ -425,12 +437,12 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
           {circleMembers.length > 0 && (
             <div className="circle-members-strip">
               {circleMembers.map(m => (
-                <div key={m.id} className="circle-strip-img" title={m.name}>
+                <button key={m.id} className="circle-strip-img" aria-label={`Open ${m.name}’s profile`} onClick={() => onViewProfile?.(m.id)}>
                   {m.avatar
                     ? <img src={m.avatar} alt={m.name} />
                     : <span>{m.initials}</span>
                   }
-                </div>
+                </button>
               ))}
             </div>
           )}

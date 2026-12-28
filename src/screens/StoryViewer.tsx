@@ -15,11 +15,13 @@ interface StoryViewerProps {
   onBlock?: (uid: string, name: string) => void
   onLike?: (story: CommunityDream, liked: boolean) => void
   onReply?: (story: CommunityDream, text: string) => Promise<boolean>
+  /** Opens the profile of the person whose story is playing */
+  onOpenProfile?: (uid: string) => void
 }
 
 const STORY_DURATION = 6000 // ms per story
 
-export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me, onBlock, onLike, onReply }: StoryViewerProps) {
+export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me, onBlock, onLike, onReply, onOpenProfile }: StoryViewerProps) {
   const [current, setCurrent] = useState(startIndex)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -173,7 +175,8 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
 
       {/* Header */}
       <div className="story-header">
-        <div className="story-user-row">
+        {/* Its own touches: otherwise a tap here also skips to another story */}
+        <button className="story-user-row" disabled={!onOpenProfile} onClick={() => onOpenProfile?.(user.id)} onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
           <div className="story-avatar-sm">
           {user.avatar
             ? <img src={user.avatar} alt={user.name} className="story-avatar-img" />
@@ -185,9 +188,8 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
               <span className="story-username">{user.name}</span>
               <span className="story-time">· {dream.timeAgo}</span>
             </div>
-            <span className="story-subtitle">Dream story preview</span>
           </div>
-        </div>
+        </button>
         <div className="story-header-actions">
           {me && onBlock && (
             // The story waits while the menu is open: a tap inside it must not turn the page

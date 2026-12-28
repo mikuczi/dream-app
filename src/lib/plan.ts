@@ -20,7 +20,10 @@ export const PAYMENTS_OPEN = import.meta.env.VITE_PAYMENTS_OPEN === 'true'
   && (!Capacitor.isNativePlatform() || Boolean(import.meta.env.VITE_BACKEND_URL))
 
 /** 'ai' was a second paid plan before there was one plan */
-export const isPaid = (tier: string | null | undefined) => tier === 'premium' || tier === 'ai'
+export const isPaid = (tier: string | null | undefined) => tier === 'premium' || tier === 'ai' || isTester(tier)
+
+/** Testers have no limits. Set by the server (Admin → People), never by the app. */
+export function isTester(tier: string | null | undefined) { return tier === 'tester' }
 
 /** The dreams that patterns are made from: all of them when paid, the last 30 days when free */
 export function dreamsForPatterns(dreams: Dream[], paid: boolean, now = Date.now()): Dream[] {

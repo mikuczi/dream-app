@@ -1,3 +1,5 @@
+import type { Theme } from './themes'
+
 /**
  * The looks a dream picture can have. People choose one in onboarding and can change it in Settings.
  * The words that make each look are on the server (backend/pictureStyles.js); the ids must match.
@@ -19,3 +21,10 @@ export const PICTURE_STYLES: PictureStyle[] = [
 ]
 
 export const canChooseStyle = PICTURE_STYLES.length > 1
+
+/** The look for somebody who hasn't chosen one. The server uses the same (FALLBACK in backend/pictureStyles.js). */
+export const DEFAULT_STYLE = 'grain'
+
+/** A picture that comes with the app for something people dream about, in the look this person chose. */
+export const nightPicture = (name: Theme['picture'], style?: string): string =>
+  `/photos/night/${PICTURE_STYLES.some(s => s.id === style) ? style : DEFAULT_STYLE}/${name}.jpg`

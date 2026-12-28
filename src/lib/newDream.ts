@@ -98,20 +98,9 @@ function generateTitle(transcript: string): string {
   return transcript.trim().slice(0, 40)
 }
 
-const DREAM_THUMBNAILS = [
-  '/photos/Dream1.jpg', '/photos/Dream2.jpg', '/photos/Dream3.jpg',
-  '/photos/Dream4.jpg', '/photos/Dream5.jpg', '/photos/Dream6.jpg',
-  '/photos/Dream7.jpg', '/photos/Dream8.jpg',
-  '/photos/dream9.jpg', '/photos/dream10.jpg', '/photos/dream11.jpg',
-]
-
 // Two dreams saved in the same moment still get an id each
 let lastId = 0
 const newId = () => String(lastId = Math.max(Date.now(), lastId + 1))
-
-function pickThumbnail(): string {
-  return DREAM_THUMBNAILS[Math.floor(Math.random() * DREAM_THUMBNAILS.length)]
-}
 
 /** A dream straight from a voice note: titled, tagged and private. The feeling is only set if it was said. */
 export function newDream(transcript: string, at = new Date()): Dream {
@@ -130,6 +119,5 @@ export function newDream(transcript: string, at = new Date()): Dream {
     visibility: 'private',
     inStory: false,
     inFeed: false,
-    thumbnailUrl: pickThumbnail(),
   }
 }

@@ -4,7 +4,6 @@
   background: var(--bg);
   display: flex;
   flex-direction: column;
-  z-index: 50;
 }
 
 .userprofile-header {
@@ -128,7 +127,7 @@
 }
 
 .userprofile-counts { display: flex; gap: 22px; margin-top: 6px; font-family: var(--font-ui); font-size: 15px; color: var(--text-secondary); }
-.userprofile-counts span { display: flex; align-items: baseline; gap: 6px; }
+.userprofile-counts button { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .userprofile-counts b { font-weight: 600; color: var(--text-primary); }
 
 /* The bell belongs to the wall. On a profile it would sit under the top bar. */

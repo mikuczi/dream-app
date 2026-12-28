@@ -13,6 +13,8 @@ interface TwinScreenProps {
   on: boolean
   /** The words others would see. Only from dreams they shared. */
   pictures: string[]
+  /** The look they chose for their dream pictures */
+  pictureStyle?: string
   found: Twin | null
   /** Says yes (if they hadn't yet) and looks. Throws when it can't look right now. */
   onFind: () => Promise<Twin | null>
@@ -22,7 +24,7 @@ interface TwinScreenProps {
   onBack: () => void
 }
 
-export function TwinScreen({ hasAccount, askAge, on, pictures, found, onFind, onStop, onOpen, onSignIn, onBack }: TwinScreenProps) {
+export function TwinScreen({ hasAccount, askAge, on, pictures, pictureStyle, found, onFind, onStop, onOpen, onSignIn, onBack }: TwinScreenProps) {
   const [looking, setLooking] = useState(false)
   const [adult, setAdult] = useState(false)
   const [problem, setProblem] = useState('')
@@ -56,7 +58,7 @@ export function TwinScreen({ hasAccount, askAge, on, pictures, found, onFind, on
     <div className="twin">
       <button className="twin-back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
 
-      <div className="twin-stage"><TwinDoors height={216} state={looking ? 'looking' : met ? 'met' : 'alone'} shows={met ? found.shared[0] : pictures[0]} /></div>
+      <div className="twin-stage"><TwinDoors height={216} pictureStyle={pictureStyle} state={looking ? 'looking' : met ? 'met' : 'alone'} shows={met ? found.shared[0] : pictures[0]} /></div>
 
       <div className="twin-say" aria-live="polite">
         <h1 key={title}><Words text={title} /></h1>

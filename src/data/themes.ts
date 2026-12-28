@@ -14,7 +14,7 @@ export interface Theme {
   ask: string
   take: string
   leave: string
-  /** File in /photos/night */
+  /** File in /photos/night/<style> (nightPicture) */
   picture: 'water' | 'house' | 'papers' | 'flying' | 'forest' | 'grass' | 'horses' | 'mist' | 'bed' | 'city'
   /** Never part of what a dream twin can see */
   personal?: true

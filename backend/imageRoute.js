@@ -7,6 +7,7 @@
  */
 import { ImageError } from './higgsfield.js'
 import { isStyle } from './pictureStyles.js'
+import { isTester } from './analyzeRoute.js'
 
 const MAX_CHARS = 20000
 const PER_DAY = Number(process.env.DREAM_IMAGES_PER_DAY ?? 5)
@@ -15,13 +16,16 @@ const STATUS = { config: 503, busy: 503, upstream: 502, bad_output: 502, timeout
 /**
  * @param {object} deps
  * @param {(token: string) => Promise<{uid: string}>} deps.verifyToken
+ * @param {(uid: string) => Promise<string|null>} [deps.getTier]
  * @param {(uid: string, day: string) => Promise<number>} deps.getUsage
  * @param {(uid: string, day: string) => Promise<void>} deps.addUsage
+ * @param {(uid: string) => Promise<boolean>} [deps.takeExtra]  uses one picture from inviting friends, false when there is none
+ * @param {(uid: string) => Promise<void>} [deps.returnExtra]  gives it back when the picture didn't come out
  * @param {(dream: {transcript: string, title?: string, dreamId: string}) => Promise<string>} deps.generate  URL of the new picture
  * @param {(url: string, uid: string, dreamId: string) => Promise<string>} deps.keep  copies it to lasting storage, returns that URL
  * @param {() => boolean} deps.configured
  */
-export function imageHandler({ verifyToken, getUsage, addUsage, generate, keep, configured }) {
+export function imageHandler({ verifyToken, getTier = async () => null, getUsage, addUsage, takeExtra = async () => false, returnExtra = async () => {}, generate, keep, configured }) {
   return async (req, res) => {
     if (!configured()) return res.status(503).json({ error: 'image_not_connected' })
 
@@ -38,7 +42,9 @@ export function imageHandler({ verifyToken, getUsage, addUsage, generate, keep, 
     if (!id) return res.status(400).json({ error: 'no_dream' })
 
     const day = new Date().toISOString().slice(0, 10)
-    if ((await getUsage(uid, day)) >= PER_DAY) return res.status(429).json({ error: 'image_daily_limit' })
+    // Past today's pictures: a tester goes on, others use the ones they got for inviting friends
+    const past = (await getUsage(uid, day)) >= PER_DAY && !isTester(await getTier(uid).catch(() => null))
+    if (past && !(await takeExtra(uid).catch(() => false))) return res.status(429).json({ error: 'image_daily_limit' })
 
     try {
       const made = await generate({ transcript: transcript.trim(), title: typeof title === 'string' ? title.slice(0, 120) : undefined, dreamId: `${uid}:${id}`, ...(isStyle(style) && { style }) })
@@ -50,6 +56,7 @@ export function imageHandler({ verifyToken, getUsage, addUsage, generate, keep, 
       })
       return res.json({ imageUrl })
     } catch (err) {
+      if (past) await returnExtra(uid).catch(() => {})
       if (err instanceof ImageError) {
         console.warn(`[dream-image] ${uid}: ${err.code} ${err.message}`)
         return res.status(STATUS[err.code] ?? 500).json({ error: `image_${err.code}` })

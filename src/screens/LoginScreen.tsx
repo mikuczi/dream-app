@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './LoginScreen.css'
-import { DoorMark } from '../components/DoorMark'
+import { DoorLogo } from '../components/DoorLogo'
 import { SITE } from '../lib/site'
 import { signInOptions } from '../lib/nativeSignIn'
 
@@ -86,7 +86,7 @@ export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, d
 
       {/* ── Wordmark ───────────────────────────────────────── */}
       <div className="login-top">
-        <DoorMark size={168} />
+        <DoorLogo size={168} />
         <h1 className="login-wordmark">Speak with Dreams</h1>
         <p className="login-tagline">Last night you were somewhere.</p>
       </div>

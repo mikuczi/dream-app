@@ -9,11 +9,14 @@
   padding-bottom: 90px;
 }
 
+/* Home starts right under the clock, so the first dream comes sooner */
+.app-shell:has(.social-screen) { --home-top: max(calc(var(--safe-area-top) - 6px), 8px); }
+
 /* ── Main tabs: Everyone / Circle. Words only: the bright one is where you are ── */
 .social-main-tabs {
   position: sticky; top: 0; z-index: 5; flex-shrink: 0;
   display: flex; justify-content: center; gap: 8px;
-  padding: var(--top) 60px 4px;
+  padding: var(--home-top) 60px 0;
   background: var(--bg);
 }
 .social-main-tab {
@@ -25,16 +28,16 @@
 .social-main-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lamp); }
 
 /* The bell is a plain icon next to the tabs, without its circle */
-.app-shell:has(.social-screen) .app-bell-btn.glass { width: 44px; height: 44px; right: 8px; background: none; border: none; }
+.app-shell:has(.social-screen) .app-bell-btn.glass { top: var(--home-top); width: 44px; height: 44px; right: 8px; background: none; border: none; }
 
 /* ── Stories strip ───────────────────────────────────────── */
-.social-stories-wrap { padding: 4px 0 10px; flex-shrink: 0; }
+.social-stories-wrap { padding: 0 0 2px; flex-shrink: 0; }
 
 .social-stories-row {
   display: flex;
   gap: 16px;
   overflow-x: auto;
-  padding: 6px 16px 4px;
+  padding: 2px 16px 0;
   scrollbar-width: none;
 }
 .social-stories-row::-webkit-scrollbar { display: none; }
@@ -43,7 +46,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
   background: transparent;
   border: none;
@@ -124,11 +127,7 @@
   white-space: nowrap;
 }
 
-/* ── Feed: Recent or Top, then the posts (components/DreamPost) ── */
-.social-feed-header { flex-shrink: 0; padding: 0 6px; }
-.social-sort-tabs { display: flex; }
-.social-sort-btn { height: 44px; padding: 0 10px; font-size: 15px; font-weight: 500; color: var(--text-tertiary); transition: color 0.15s; -webkit-tap-highlight-color: transparent; }
-.social-sort-btn.active { color: var(--text-primary); }
+/* ── The posts, newest first (components/DreamPost) ── */
 .social-feed { display: flex; flex-direction: column; gap: 28px; }
 
 /* ── Shared Dreams section ───────────────────────────────── */
@@ -274,7 +273,7 @@
 .circle-members-strip::-webkit-scrollbar { display: none; }
 
 .circle-strip-img {
-  width: 32px; height: 32px;
+  flex: none; width: 44px; height: 44px;
   border-radius: 50%;
   background: var(--bg-card);
   display: flex;

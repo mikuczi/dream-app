@@ -10,12 +10,12 @@ import {
   saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, setFeedPostPicture,
   fetchMyStories, addComment, setLike,
 } from './lib/firestore'
-import { feedPicture } from './lib/feedPicture'
+import { dreamBackground, feedPicture } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
-import type { AppNotification } from './types/dream'
+import { forgetPatterns, noticeFrom, patternNotices, rememberPatterns, type Notice } from './lib/notices'
 import { newDream } from './lib/newDream'
 import { takeFromSite, waitingFromSite } from './lib/fromSite'
-import { dreamsForPatterns, isPaid, PAYMENTS_OPEN } from './lib/plan'
+import { dreamsForPatterns, isPaid, isTester, PAYMENTS_OPEN } from './lib/plan'
 import { twinPictures } from './lib/reading'
 import { findTwin, forgetTwin, keptTwin, oldEnough, setFindable, stillTwin, TWIN_PREVIEW, type Twin } from './lib/twin'
 import type { DreamTab } from './screens/DreamDetailScreen'
@@ -23,7 +23,7 @@ import { useDeviceAccount } from './hooks/useDeviceAccount'
 import { dreamStage } from './utils/dreamStatus'
 import { block, NOT_SHARED, okToShare, subscribeBlocked, unblock } from './lib/safety'
 import { useStorePlan } from './lib/store'
-import { requestReading, requestDreamImage, forgetDreamImage, readingToDreamPatch, readingMessage, ReadingError, dreamPicture } from './lib/analyze'
+import { requestReading, requestDreamImage, forgetDreamImage, readingToDreamPatch, readingMessage, ReadingError } from './lib/analyze'
 import { analyzeConnections } from './utils/dreamConnections'
 import { applyReminders, markDreamLogged, lastLoggedAt, onReminderOpened, storeReminderPrefs } from './lib/reminders'
 import {
@@ -42,6 +42,8 @@ const TwinScreen             = lazy(() => import('./screens/TwinScreen').then(m 
 const PaywallScreen          = lazy(() => import('./screens/PaywallScreen').then(m => ({ default: m.PaywallScreen })))
 const RecordingScreen        = lazy(() => import('./screens/RecordingScreen').then(m => ({ default: m.RecordingScreen })))
 const LogScreen              = lazy(() => import('./screens/LogScreen').then(m => ({ default: m.LogScreen })))
+const InviteScreen           = lazy(() => import('./screens/InviteScreen').then(m => ({ default: m.InviteScreen })))
+const NotificationsScreen    = lazy(() => import('./screens/NotificationsScreen').then(m => ({ default: m.NotificationsScreen })))
 const PeopleScreen           = lazy(() => import('./screens/PeopleScreen').then(m => ({ default: m.PeopleScreen })))
 const GalleryScreen          = lazy(() => import('./screens/GalleryScreen').then(m => ({ default: m.GalleryScreen })))
 const MySymbolsScreen        = lazy(() => import('./screens/MySymbolsScreen').then(m => ({ default: m.MySymbolsScreen })))
@@ -62,7 +64,6 @@ const DreamDetailScreen      = lazy(() => import('./screens/DreamDetailScreen').
 const WhatsAppScreen         = lazy(() => import('./screens/WhatsAppScreen').then(m => ({ default: m.WhatsAppScreen })))
 const SettingsScreen         = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
 const AddDreamsScreen        = lazy(() => import('./screens/AddDreamsScreen').then(m => ({ default: m.AddDreamsScreen })))
-const InviteScreen           = lazy(() => import('./screens/InviteScreen').then(m => ({ default: m.InviteScreen })))
 const StoryViewer            = lazy(() => import('./screens/StoryViewer').then(m => ({ default: m.StoryViewer })))
 const SearchScreen           = lazy(() => import('./screens/SearchScreen').then(m => ({ default: m.SearchScreen })))
 const WrappedScreen          = lazy(() => import('./screens/WrappedScreen').then(m => ({ default: m.WrappedScreen })))
@@ -101,11 +102,6 @@ function loadUser(): User | null {
   catch { return null }
 }
 
-/** A dream's background in stories: its picture, else its artwork */
-function storyVisual(d: Dream): string {
-  const pic = dreamPicture(d)
-  return pic ? `center / cover no-repeat url("${pic}")` : (d.artwork ?? '#1a2230')
-}
 
 // Screens opened from Patterns get a back button that returns there
 const SUB_PARENT: Partial<Record<ActiveView, ActiveView>> = {
@@ -223,12 +219,14 @@ export function App() {
   const [inviteFrom,        setInviteFrom]        = useState<string | null>(readInviteFrom)
   const [searchOpen,        setSearchOpen]        = useState(false)
   const [notifOpen,         setNotifOpen]         = useState(false)
-  const [notifications,     setNotifications]     = useState<{ id: string; text: string; time: string; read: boolean; dreamId?: string; from?: string }[]>([])
+  const [notifications,     setNotifications]     = useState<Notice[]>([])
+  const [freshNotices,      setFreshNotices]      = useState<Set<string>>(new Set())
   const [saveToast,         setSaveToast]         = useState('')
   const [followingSet,      setFollowingSet]      = useState<Set<string>>(new Set())
   const [followers,         setFollowers]         = useState<string[]>([])
   const [peopleTab,         setPeopleTab]         = useState<PeopleTab | null>(null)
-  const [profileUid,        setProfileUid]        = useState<string | null>(null)
+  // Opened profiles, the last one on top: from a profile you can go on to the people in its lists, and back
+  const [profiles,          setProfiles]          = useState<string[]>([])
   const [wrappedOpen,       setWrappedOpen]       = useState(false)
   const [twinOpen,          setTwinOpen]          = useState(false)
   const [blocked,           setBlocked]           = useState<Set<string>>(new Set())
@@ -264,7 +262,7 @@ export function App() {
       sessionStorage.removeItem('dj_open_profile')
       window.history.replaceState(null, '', IS_NATIVE ? '/' : '/app')
       setInviteFrom(null)
-      if (uid && uid !== fbUser.uid) { setActiveView('social'); setProfileUid(uid) }
+      if (uid && uid !== fbUser.uid) { setActiveView('social'); setProfiles([uid]) }
       // The server only counts it for somebody new
       if (HAS_SERVER && uid && uid !== fbUser.uid) sayInvitedBy(inviteFrom).catch(() => {})
     })()
@@ -294,14 +292,7 @@ export function App() {
         const prevIds = new Set(prev.map(n => n.id))
         const incoming = fsNotifs
           .filter(n => !prevIds.has(n.id))
-          .map(n => ({
-            id: n.id,
-            text: buildNotifText(n),
-            time: formatNotifTime(n.createdAt),
-            read: n.read,
-            dreamId: n.dreamId,
-            from: n.fromUserId,
-          }))
+          .map(noticeFrom)
         return incoming.length ? [...incoming, ...prev] : prev
       })
     })
@@ -358,12 +349,7 @@ export function App() {
     if (!newOnes.length) return
     newOnes.forEach(c => seenConnectionIds.current.add(c.id))
     setNotifications(prev => [
-      ...newOnes.map(c => ({
-        id: c.id,
-        text: c.notifText,
-        time: 'Just now',
-        read: false,
-      })),
+      ...patternNotices(newOnes),
       ...prev,
     ])
   }, [dreams])
@@ -484,24 +470,23 @@ export function App() {
   }, [fbUser, fbStatus])
 
 
-  function buildNotifText(n: AppNotification): string {
-    switch (n.type) {
-      case 'comment': return `${n.fromUserName} commented on your dream${n.dreamTitle ? ` "${n.dreamTitle}"` : ''}`
-      case 'like':    return `${n.fromUserName} liked your dream${n.dreamTitle ? ` "${n.dreamTitle}"` : ''}`
-      case 'follow':  return `${n.fromUserName} started following you`
-      case 'invite_done': return `${n.fromUserName} saved a first dream. You both have ${REWARD} more readings`
-      case 'circle_invite': return `${n.fromUserName} invited you to ${n.circleName ?? 'a circle'}`
-      default: return n.fromUserName
+  /** Opens someone's profile on top of whatever is open. Your own is the You tab. */
+  function openProfile(uid: string) {
+    setStoryDeck(null)
+    if (uid === fbUser?.uid) {
+      setProfiles([]); setPeopleTab(null); setTwinOpen(false); setNotifOpen(false)
+      setActiveView('me')
+      return
     }
+    setProfiles(open => open[open.length - 1] === uid ? open : [...open, uid])
   }
 
-  function formatNotifTime(isoDate: string): string {
-    const mins = Math.floor((Date.now() - new Date(isoDate).getTime()) / 60000)
-    if (mins < 1)  return 'Just now'
-    if (mins < 60) return `${mins}m ago`
-    const hours = Math.floor(mins / 60)
-    if (hours < 24) return `${hours}h ago`
-    return `${Math.floor(hours / 24)}d ago`
+  function openNotifications() {
+    setFreshNotices(new Set(notifications.filter(n => !n.read).map(n => n.id)))
+    rememberPatterns(notifications, { read: true })
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+    if (fbUser) markAllNotificationsRead(fbUser.uid).catch(() => {})
+    setNotifOpen(true)
   }
 
   function handleFollow(targetUid: string, targetName: string, targetUsername: string) {
@@ -626,7 +611,7 @@ export function App() {
       setCircle(without)
       saveDefaultCircle(fbUser.uid, without).catch(() => {})
     }
-    setProfileUid(null)
+    setProfiles(open => open.filter(id => id !== uid))
     try {
       await block(fbUser.uid, uid)
       setSaveToast(`${name} is blocked`)
@@ -784,13 +769,13 @@ export function App() {
     }
   }
 
-  /** Whoever was invited has saved a dream: a moment later, once it has arrived, both get their readings */
+  /** Whoever was invited has saved a dream: a moment later, once it has arrived, both get their reward */
   function thankInviter() {
     if (!HAS_SERVER || !fbUser) return
     setTimeout(async () => {
       const friend = await firstDreamDone()
       if (!friend) return
-      setSaveToast(`You and ${friend} each got ${REWARD} readings`)
+      setSaveToast(`You and ${friend} each got ${REWARD} readings and ${REWARD} pictures`)
       setTimeout(() => setSaveToast(''), 5000)
     }, 4000)
   }
@@ -824,15 +809,16 @@ export function App() {
     if (settings.autoRead) void mayUseAI(false).then(yes => {
       if (!yes) return
       void runReading(dream, { toast: true })
-      // The picture is made at the same time; the stock photo stays until it arrives
+      // The picture is made at the same time; the door stays until it arrives
       if (HAS_SERVER) void runImage(dream)
     })
     setOverlay(null)
     setActiveView('me')
     setNotifications(prev => [{
       id: Date.now().toString(),
-      text: `"${dream.title}" was saved`,
-      time: 'Just now',
+      kind: 'saved',
+      text: `“${dream.title}” was saved.`,
+      at: new Date().toISOString(),
       read: false,
       dreamId: dream.id,
     }, ...prev])
@@ -986,7 +972,9 @@ export function App() {
     setStoryIndex(null)
     setFocusDream(null)
     setOverlay(null)
-    setProfileUid(null)
+    setProfiles([])
+    setNotifOpen(false)
+    forgetPatterns()
     setPeopleTab(null)
     setTwinOpen(false)
     setFollowingSet(new Set())
@@ -1024,7 +1012,7 @@ export function App() {
   }
 
   const subParent = SUB_PARENT[activeView]
-  const heard = notifications.filter(n => !n.from || !blocked.has(n.from))
+  const heard = notifications.filter(n => !n.uid || !blocked.has(n.uid))
 
   // ── Render ────────────────────────────────────────────
   if (appState === 'blocked') {
@@ -1094,7 +1082,7 @@ export function App() {
       <Suspense fallback={<div className="app-lazy-fallback" />}>
       <div className={`tab-content ${subParent ? 'is-sub' : ''}`}>
         <div className="tab-view" key={activeView}>
-        {activeView === 'patterns'    && <PatternsScreen dreams={patternDreams} older={dreams.length - patternDreams.length} onPlan={SHOW_PLAN ? () => setPaywallOpen(true) : undefined} twin={adult ? { found: settings.twin ? twin : null, on: Boolean(settings.twin), pictures } : null} onTwin={() => setTwinOpen(true)} onOpenDream={handleOpenDream} onOpen={v => setActiveView(v)} onSearch={() => setSearchOpen(true)} onRecord={openRecording} />}
+        {activeView === 'patterns'    && <PatternsScreen dreams={patternDreams} pictureStyle={settings.imageStyle} older={dreams.length - patternDreams.length} onPlan={SHOW_PLAN ? () => setPaywallOpen(true) : undefined} twin={adult ? { found: settings.twin ? twin : null, on: Boolean(settings.twin), pictures } : null} onTwin={() => setTwinOpen(true)} onOpenDream={handleOpenDream} onOpen={v => setActiveView(v)} onSearch={() => setSearchOpen(true)} onRecord={openRecording} />}
         {activeView === 'gallery'     && <GalleryScreen dreams={dreams} onOpenDream={handleOpenDream} />}
         {activeView === 'symbols'     && <MySymbolsScreen dreams={patternDreams} />}
         {activeView === 'characters'  && <MyCharactersScreen dreams={patternDreams} />}
@@ -1128,12 +1116,13 @@ export function App() {
           currentUserName={user?.name}
           followingSet={followingSet}
           onFollow={handleFollow}
-          onViewProfile={uid => setProfileUid(uid)}
+          followers={followers}
+          onViewProfile={openProfile}
           onOpenStoryDeck={setStoryDeck}
           blocked={blocked}
           onBlock={(uid, name) => void handleBlock(uid, name)}
         />}
-        {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
+        {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onOpenProfile={openProfile} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
         {activeView === 'me'          && (
           <MeScreen
             user={user && { ...user, photoURL: avatarUrl ?? user.photoURL }}
@@ -1174,6 +1163,34 @@ export function App() {
         onRecord={openRecording}
       />
 
+      {/* Before the other overlays, so a dream or a profile opened from here lies on top and Back returns to it */}
+      {notifOpen && (
+        <div className="overlay-screen screen-enter">
+          <NotificationsScreen
+            notices={heard}
+            fresh={freshNotices}
+            dreams={dreams}
+            followingSet={followingSet}
+            onFollow={handleFollow}
+            onOpenProfile={openProfile}
+            onOpenDream={d => handleOpenDream(d)}
+            onClear={() => {
+              rememberPatterns(notifications, { cleared: true })
+              setNotifications([])
+              if (fbUser) clearNotificationsCollection(fbUser.uid).catch(() => {})
+            }}
+            onBack={() => setNotifOpen(false)}
+          />
+        </div>
+      )}
+
+      {overlay === 'invite' && (
+        <div className="overlay-screen screen-enter">
+          <InviteScreen hasAccount={Boolean(fbUser)} rewards={HAS_SERVER} link={inviteLink()} onShare={handleInvite}
+            onSignIn={() => { setOverlay(null); setAppState('login') }} onBack={() => setOverlay(null)} />
+        </div>
+      )}
+
       {overlay === 'recording' && (
         <div className="overlay-screen screen-enter">
           <RecordingScreen onDone={handleRecordingDone} onCancel={() => setOverlay(null)}
@@ -1183,12 +1200,6 @@ export function App() {
       {overlay === 'several' && (
         <div className="overlay-screen screen-enter">
           <AddDreamsScreen onSave={handleSeveralDone} onBack={() => setOverlay(null)} />
-        </div>
-      )}
-      {overlay === 'invite' && (
-        <div className="overlay-screen screen-enter">
-          <InviteScreen hasAccount={Boolean(fbUser)} rewards={HAS_SERVER} link={inviteLink()} onShare={handleInvite}
-            onSignIn={() => { setOverlay(null); setAppState('login') }} onBack={() => setOverlay(null)} />
         </div>
       )}
       {overlay === 'log' && focusDream && (
@@ -1227,6 +1238,7 @@ export function App() {
             settings={settings}
             hasAccount={Boolean(fbUser)}
             paid={paid}
+            tester={isTester(tier)}
             onChangeSettings={next => {
               const signChanged = next.showSign !== settings.showSign
               updateSettings(next)
@@ -1294,8 +1306,9 @@ export function App() {
             hasAccount={Boolean(fbUser)}
             following={[...followingSet]}
             followers={followers.filter(uid => !blocked.has(uid))}
+            me={fbUser?.uid}
             onFollow={handleFollow}
-            onOpen={setProfileUid}
+            onOpen={openProfile}
             onInvite={() => { setPeopleTab(null); setOverlay('invite') }}
             onSignIn={() => { setPeopleTab(null); setAppState('login') }}
             onBack={() => setPeopleTab(null)}
@@ -1310,10 +1323,11 @@ export function App() {
             askAge={!user?.dob}
             on={Boolean(settings.twin)}
             pictures={pictures}
+            pictureStyle={settings.imageStyle}
             found={settings.twin ? twin : null}
             onFind={handleFindTwin}
             onStop={handleStopTwin}
-            onOpen={setProfileUid}
+            onOpen={openProfile}
             onSignIn={() => { setTwinOpen(false); setAppState('login') }}
             onBack={() => setTwinOpen(false)}
           />
@@ -1323,23 +1337,26 @@ export function App() {
       {wrappedOpen && (
         <WrappedScreen
           dreams={dreams}
+          pictureStyle={settings.imageStyle}
           onRecord={() => { setWrappedOpen(false); openRecording() }}
           onBack={() => setWrappedOpen(false)}
         />
       )}
 
-      {profileUid && (
+      {profiles.map((uid, i) => (
         <UserProfileScreen
-          targetUid={profileUid}
+          key={`${i}-${uid}`}
+          targetUid={uid}
           currentUserId={fbUser?.uid}
           followingSet={followingSet}
           onFollow={handleFollow}
-          onBack={() => setProfileUid(null)}
-          blocked={blocked.has(profileUid)}
+          onOpenProfile={openProfile}
+          onBack={() => setProfiles(open => open.slice(0, i))}
+          blocked={blocked.has(uid)}
           onBlock={(uid, name) => void handleBlock(uid, name)}
           onUnblock={handleUnblock}
         />
-      )}
+      ))}
 
       {storyIndex !== null && (() => {
         // Build a CommunityUser entry for the current user so StoryViewer can render their name/avatar
@@ -1358,7 +1375,7 @@ export function App() {
           userId: myUserId,
           title: d.title,
           text: d.transcript.slice(0, 180) + (d.transcript.length > 180 ? '…' : ''),
-          visual: storyVisual(d),
+          visual: dreamBackground(d),
           mood: d.mood,
           tags: d.tags.slice(0, 3),
           likes: 0, comments: 0, saves: 0,
@@ -1383,6 +1400,7 @@ export function App() {
           stories={storyDeck.stories}
           users={storyDeck.users}
           startIndex={storyDeck.startIndex}
+          onOpenProfile={openProfile}
           onClose={() => setStoryDeck(null)}
           onViewed={() => {}}
           me={fbUser?.uid}
@@ -1392,14 +1410,10 @@ export function App() {
         />
       )}
 
-      {/* ── Bell notification panel ──────────────────── */}
+      {/* ── Bell: opens the notifications screen ─────── */}
       <button
         className={`app-bell-btn glass glass-circle ${heard.some(n => !n.read) ? 'has-unread' : ''}`}
-        onClick={() => {
-          setNotifOpen(v => !v)
-          setNotifications(prev => prev.map(n => ({ ...n, read: true })))
-          if (fbUser) markAllNotificationsRead(fbUser.uid).catch(() => {})
-        }}
+        onClick={openNotifications}
         aria-label="Notifications"
       >
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -1409,42 +1423,6 @@ export function App() {
         {heard.some(n => !n.read) && <span className="app-bell-dot" />}
       </button>
 
-      {notifOpen && (
-        <>
-          <div className="app-notif-scrim" onClick={() => setNotifOpen(false)} />
-          <div className="app-notif-panel">
-            <div className="app-notif-header">
-              <span className="app-notif-title">Notifications</span>
-              {heard.length > 0 && (
-                <button className="app-notif-clear" onClick={() => {
-                  setNotifications([])
-                  if (fbUser) clearNotificationsCollection(fbUser.uid).catch(() => {})
-                }}>Clear all</button>
-              )}
-            </div>
-            {heard.length === 0 ? (
-              <p className="app-notif-empty">No notifications yet.</p>
-            ) : (
-              heard.map(n => (
-                <div key={n.id} className={`app-notif-item ${n.dreamId ? 'app-notif-item-link' : ''}`} onClick={() => {
-                  if (n.dreamId) {
-                    const dream = dreams.find(d => d.id === n.dreamId)
-                    if (dream) { handleOpenDream(dream); setNotifOpen(false) }
-                  }
-                }}>
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                    <path d="M8 1.5L9.5 6H14l-3.7 2.7 1.4 4.3L8 10.3l-3.7 2.7 1.4-4.3L2 6h4.5z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"/>
-                  </svg>
-                  <div className="app-notif-body">
-                    <p className="app-notif-text">{n.text}</p>
-                    <span className="app-notif-time">{n.time}</span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </>
-      )}
 
       {/* ── Just saved: that's it, unless they want to add something ── */}
 

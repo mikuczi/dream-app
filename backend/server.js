@@ -104,16 +104,18 @@ const verifyToken = token => {
   if (!adminAuth) throw new Error('Firebase Admin not configured')
   return adminAuth.verifyIdToken(token)
 }
+const tierOf = async uid => (await db.collection('users').doc(uid).get()).data()?.tier ?? null
 
-// ── Bring a friend (backend/invites.js) ────────────────────
+// ── Invite a friend (backend/invites.js) ───────────────────
 const invites = db && createInvites({
   db,
   verifyToken: async token => verifyToken(token),
   joinedAt: async uid => Date.parse((await adminAuth.getUser(uid)).metadata.creationTime),
   getUsage: readingDays,
 })
-app.get('/invites', (req, res) => invites ? invites.show(req, res) : res.status(503).json({ error: 'try_again' }))
-app.post('/invites', (req, res) => invites ? invites.say(req, res) : res.status(503).json({ error: 'try_again' }))
+for (const [method, path, work] of [['get', '/invites', 'show'], ['post', '/invites', 'say'], ['post', '/invites/forget', 'forget']]) {
+  app[method](path, (req, res) => invites ? invites[work](req, res) : res.status(503).json({ error: 'try_again' }))
+}
 
 /** Every picture made from this person's dreams. Without the picture store there are none to delete. */
 const forgetPictures = async uid => process.env.BLOB_READ_WRITE_TOKEN ? forgetDreamImages(uid) : 0
@@ -161,8 +163,7 @@ const whatsapp = createPipeline({
     return dreams
   },
   canRead: async uid => {
-    const tier = (await db.collection('users').doc(uid).get()).data()?.tier ?? null
-    return readingsLeft(tier, await readingDays(uid), today(), await invites.extra(uid)) > 0
+    return readingsLeft(await tierOf(uid), await readingDays(uid), today(), await invites.extra(uid)) > 0
   },
   countRead: uid => usageDoc(uid, today()).set({ uid, day: today(), count: FieldValue.increment(1) }, { merge: true }),
 })
@@ -252,10 +253,9 @@ app.post('/analyze', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY
     return adminAuth.verifyIdToken(token)
   },
   getTier: async uid => {
-    const tier = async () => (await db.collection('users').doc(uid).get()).data()?.tier ?? null
     // Apple says when a plan ends, but a message can get lost
-    if (await tier()) await apple?.sync(uid)
-    return tier()
+    if (await tierOf(uid)) await apple?.sync(uid)
+    return tierOf(uid)
   },
   getUsage: readingDays,
   getExtra: uid => invites.extra(uid),
@@ -271,6 +271,7 @@ app.post('/transcribe', needs(accounts, () => Boolean(process.env.OPENAI_API_KEY
     if (!adminAuth) throw new Error('Firebase Admin not configured')
     return adminAuth.verifyIdToken(token)
   },
+  getTier: tierOf,
   getUsage: async (uid, day) => (await spokenDoc(uid, day).get()).data()?.count ?? 0,
   addUsage: (uid, day) => spokenDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   transcribe: transcribeAudio,
@@ -281,6 +282,9 @@ const imageDoc = (uid, day) => db.collection('image_usage').doc(`${uid}_${day}`)
 app.post('/dream-image', imageHandler({
   configured: () => imageConfigured() && Boolean(adminAuth),
   verifyToken: token => adminAuth.verifyIdToken(token),
+  getTier: tierOf,
+  takeExtra: uid => invites.takePicture(uid),
+  returnExtra: uid => invites.returnPicture(uid),
   getUsage: async (uid, day) => (await imageDoc(uid, day).get()).data()?.count ?? 0,
   addUsage: (uid, day) => imageDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   generate: dream => generateDreamImage(dream),

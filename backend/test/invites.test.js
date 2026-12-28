@@ -124,6 +124,35 @@ test('deleting an account takes its invites along', async () => {
   assert.equal((await show('miki')).body.extra, REWARD)
 })
 
+test('the reward is 10 readings and 10 pictures, for each of the two', async () => {
+  assert.equal(REWARD, 10)
+  await say('ola', 'miki')
+  await dream('ola')
+  await show('ola')
+  for (const who of ['ola', 'miki']) assert.deepEqual([(await show(who)).body.extra, (await show(who)).body.pictures], [10, 10], who)
+})
+
+test('extra pictures are used one by one, come back when nothing was made, and run out', async () => {
+  assert.equal(await invites.takePicture('miki'), false)
+  await say('ola', 'miki')
+  await dream('ola')
+  await show('ola')
+  assert.equal(await invites.takePicture('miki'), true)
+  await invites.returnPicture('miki')
+  for (let i = 0; i < REWARD; i++) assert.equal(await invites.takePicture('miki'), true)
+  assert.equal(await invites.takePicture('miki'), false)
+  assert.equal((await show('miki')).body.friends, 1)
+})
+
+test('forgetting is only for yourself', async () => {
+  await say('ola', 'miki')
+  assert.equal((await call(invites.forget, null)).code, 401)
+  await call(invites.forget, 'bo', { uid: 'ola' })
+  assert.equal((await db.collection('invites').doc('ola').get()).exists, true)
+  await call(invites.forget, 'ola')
+  assert.equal((await db.collection('invites').doc('ola').get()).exists, false)
+})
+
 test('deleting your own account needs a fresh sign-in and only ever deletes yourself', async () => {
   const gone = []
   const s = NOW / 1000

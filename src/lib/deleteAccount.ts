@@ -11,6 +11,7 @@ import {
 import { Capacitor } from '@capacitor/core'
 import { auth, db } from './firebase'
 import { confirmNative } from './nativeSignIn'
+import { forgetMyInvites } from './invites'
 
 /** Every subcollection the app writes under users/{uid}. */
 const OWN = ['dreams', 'chatHistory', 'patterns', 'symbols', 'notifications', 'invitations',
@@ -113,6 +114,7 @@ export async function deleteMyAccount(): Promise<DeleteResult> {
   }
 
   try {
+    if (!user.isAnonymous) await forgetMyInvites().catch(err => console.warn('[delete account] invites:', err))
     if (db) await wipeData(db, user)
     await deleteUser(user)
     return 'deleted'
