@@ -11,6 +11,7 @@ import { haptic } from '../lib/haptics'
 import { savedLanguage, saveLanguage, voiceLanguages, type VoiceLanguage } from '../lib/voice'
 import { canTranscribe } from '../lib/transcribe'
 import { FREE_PATTERN_DAYS, FREE_READINGS } from '../lib/plan'
+import type { DeleteResult } from '../lib/deleteAccount'
 
 type ProfileResult = 'ok' | 'taken' | 'invalid' | 'offline'
 
@@ -27,9 +28,15 @@ interface SettingsScreenProps {
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
+  /** Deletes the account and everything in it. Resolves only when it did not work. */
+  onDeleteAccount: () => Promise<DeleteResult>
 }
 
 const NATIVE = Capacitor.isNativePlatform()
+
+// The legal pages live on the website. The iPhone app opens them there.
+const SITE = NATIVE ? ((import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app').replace(/\/$/, '') : ''
+const openPage = (path: string) => window.open(`${SITE}${path}`, '_blank', 'noopener')
 
 const FREQ: { id: ReminderFrequency; label: string }[] = [
   { id: 'daily', label: 'Every morning' },
@@ -71,13 +78,14 @@ function Row({ label, sub, children, onClick, danger }: { label: string; sub?: R
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onSignOut, onBack, onClearDreams,
+  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onSignOut, onBack, onClearDreams, onDeleteAccount,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
   const [nameState, setNameState] = useState<'idle' | 'saving' | 'saved' | ProfileResult>('idle')
   const [dob, setDob] = useState(user?.dob ?? settings.dob ?? '')
   const [clearConfirm, setClearConfirm] = useState(false)
+  const [deleting, setDeleting] = useState<'closed' | 'ask' | 'working' | DeleteResult>('closed')
   const [languages, setLanguages] = useState<VoiceLanguage[]>([])
   const [language, setLanguage] = useState(savedLanguage() ?? '')
 
@@ -104,6 +112,12 @@ export function SettingsScreen({
     const r = await onChangeProfile({ username })
     setNameState(r === 'ok' ? 'saved' : r)
     if (r === 'ok') haptic('success')
+  }
+
+  async function deleteAccount() {
+    setDeleting('working')
+    const r = await onDeleteAccount()
+    setDeleting(r === 'cancelled' ? 'ask' : r)
   }
 
   function saveDob(value: string) {
@@ -252,13 +266,54 @@ export function SettingsScreen({
             onClick={() => { if (!clearConfirm) { setClearConfirm(true); return } onClearDreams() }} />
         </Group>
 
+        <Group title="About" delay={460}>
+          <Row label="Privacy policy" onClick={() => openPage('/privacy')} />
+          <Row label="Terms of use" onClick={() => openPage('/terms')} />
+          <Row label="Help and contact" onClick={() => openPage('/support')} />
+        </Group>
+
         <Group delay={480}>
           {user?.email && <Row label="Signed in as" sub={user.email} />}
           <Row label={hasAccount ? 'Sign out' : 'Leave this phone-only journal'} danger onClick={onSignOut} />
         </Group>
 
+        <Group delay={520} note="Deletes your dreams, readings, posts, circle and profile for good, and closes your account.">
+          <Row label="Delete my account" danger onClick={() => setDeleting('ask')} />
+        </Group>
+
         <p className="st-foot eyebrow">Speak with Dreams 0.2.0</p>
       </div>
+
+      {deleting !== 'closed' && (
+        <div className="sheet-scrim st-sheet-scrim" onClick={() => { if (deleting !== 'working') setDeleting('closed') }}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="st-delete-title" onClick={e => e.stopPropagation()}>
+            <h2 className="sheet-title" id="st-delete-title">
+              {deleting === 'failed' ? 'That didn’t work' : deleting === 'sign-in-again' ? 'Sign in once more' : 'Delete your account?'}
+            </h2>
+            <p className="sheet-sub">
+              {deleting === 'failed'
+                ? 'Nothing more was deleted. Check your connection and try again, or write to us from Help and contact.'
+                : deleting === 'sign-in-again'
+                  ? 'To keep your account safe, Google has to confirm it’s you. Sign out, sign in again, then delete.'
+                  : `Every dream, reading, post and your profile${hasAccount && user?.username ? ` @${user.username}` : ''} go for good, on every phone. This can’t be undone.`}
+            </p>
+            {(deleting === 'ask' || deleting === 'working') && (
+              <button className="btn-quiet is-danger" disabled={deleting === 'working'} onClick={() => void deleteAccount()}>
+                {deleting === 'working' ? 'Deleting…' : 'Delete everything'}
+              </button>
+            )}
+            {deleting === 'failed' && (
+              <button className="btn-quiet is-danger" onClick={() => void deleteAccount()}>Try again</button>
+            )}
+            {deleting === 'sign-in-again' && (
+              <button className="btn-quiet" onClick={onSignOut}>Sign out</button>
+            )}
+            <button className="btn-primary" disabled={deleting === 'working'} onClick={() => setDeleting('closed')}>
+              {deleting === 'ask' || deleting === 'working' ? 'Keep my account' : 'Close'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

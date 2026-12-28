@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { LESSONS, ACADEMY, COURSE, SAMPLE } from './content.mjs'
+import { PRIVACY, TERMS, SUPPORT, UPDATED } from './legal.mjs'
 
 const HOME = 'https://speakwithdreams.vercel.app', DAY = '2026-12-23', OUT = 'dist'
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -18,7 +19,7 @@ const MENU = `<!--menu--><details class="learn"><summary>Learn</summary><nav ari
     <div>${LESSONS.map(l => `<a href="/learn/${l.slug}">${l.nav}</a>`).join('')}</div>
     <div><a href="/academy">The Academy <small>Eight schools of dream reading</small></a><a href="/reading">Free reading <small>One dream, read for you</small></a><a href="/course">The course <small>Not open yet</small></a><a href="/learn">All lessons</a></div>
   </nav></details><!--/menu-->`
-const FOOT = `<footer class="site-foot"><a href="/">Speak with Dreams</a><nav aria-label="Pages"><a href="/learn">Learn</a><a href="/academy">Academy</a><a href="/reading">Free reading</a><a href="/course">Course</a><a href="/app">Open the app</a></nav></footer>`
+const FOOT = `<footer class="site-foot"><a href="/">Speak with Dreams</a><nav aria-label="Pages"><a href="/learn">Learn</a><a href="/academy">Academy</a><a href="/reading">Free reading</a><a href="/course">Course</a><a href="/app">Open the app</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Help</a></nav></footer>`
 const LOGO = `<a class="logo" href="/" aria-label="Speak with Dreams, home"><svg viewBox="0 0 20 40" fill="currentColor" aria-hidden="true"><path d="M5 0h10v25H5z"/><path d="M5 27h10v2H5zM6 31h8v1.6H6zM7.2 34.6h5.6v1.2H7.2zM8.4 38h3.2v1H8.4z" opacity=".7"/></svg><span>Speak with Dreams</span></a>`
 
 const pages = []
@@ -182,6 +183,23 @@ page({
 ${part('While you wait', `<dl><div><dt><a href="/learn">The lessons</a></dt><dd>Five of them, free to read.</dd></div><div><dt><a href="/academy">The Academy</a></dt><dd>Eight schools, one page each.</dd></div><div><dt><a href="/app">Your journal</a></dt><dd>Start now and you’ll have dreams to work with on the first day. It’s free, with as many dreams as you like.</dd></div></dl>`)}`,
   end: `<section class="end"><h2>Be there on the first day.</h2><p>One email when it opens. You can switch it off in Settings.</p><a class="get" href="/app" data-course>Tell me when it opens</a></section>`,
 })
+
+/* ── Privacy, terms, help ── */
+const legal = (path, title, desc, h1, lede, parts, end = `<section class="end"><h2>Questions?</h2><p>Write to us. A person reads every message.</p><a class="get" href="/support">Help and contact</a></section>`) => page({
+  path, title, desc, data: [crumbs([h1, path])],
+  body: `<article class="legal">
+<header class="open-hub"><h1>${h1}</h1><p>${lede}</p></header>
+${parts.map(([h, html, id]) => part(h, html, id)).join('\n')}
+</article>`,
+  end,
+})
+legal('/privacy', 'Privacy policy | Speak with Dreams', 'What Speak with Dreams keeps, who handles it, and how to delete your account and dreams.',
+  'Privacy policy', `Your dreams are yours. Here is what we keep, who helps us run the app, and how to take it all back. Updated ${UPDATED}.`, PRIVACY)
+legal('/terms', 'Terms of use | Speak with Dreams', 'The terms for using Speak with Dreams: the paid plan, cancelling, refunds, AI readings and fair use.',
+  'Terms of use', `The rules for using Speak with Dreams, in plain words. Updated ${UPDATED}.`, TERMS)
+legal('/support', 'Help and contact | Speak with Dreams', 'Get help with Speak with Dreams: contact, deleting your account, cancelling, privacy.',
+  'Help and contact', 'Stuck, or something not right? Here’s how to reach us.', SUPPORT,
+  `<section class="end"><h2>Back to your dreams.</h2><p>Your journal is where you left it.</p><a class="get" href="/app">Open the app</a></section>`)
 
 /* ── The landing page gets the same menu; search engines get a list ── */
 const home = readFileSync(`${OUT}/index.html`, 'utf8')

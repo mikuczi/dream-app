@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { useState } from 'react'
 import './LoginScreen.css'
 import { DoorMark } from '../components/DoorMark'
@@ -22,6 +23,9 @@ function isStandalone() {
 
 const isIOS     = /iphone|ipad|ipod/i.test(navigator.userAgent.toLowerCase())
 const isAndroid = /android/i.test(navigator.userAgent.toLowerCase())
+
+// The iPhone app opens the legal pages on the website.
+const LEGAL_SITE = Capacitor.isNativePlatform() ? ((import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app').replace(/\/$/, '') : ''
 
 export function LoginScreen({ onGoogleSignIn, googleConfigured, deferredPrompt, onInstallSkipped, authError, onStartWithoutAccount, nativeApp }: LoginScreenProps) {
   const [googleLoading,   setGoogleLoading]   = useState(false)
@@ -92,6 +96,9 @@ export function LoginScreen({ onGoogleSignIn, googleConfigured, deferredPrompt, 
         ) : (
           <p className="login-no-auth">Sign-in not configured.</p>
         )}
+        <p className="login-legal">
+          By continuing you agree to our <a href={`${LEGAL_SITE}/terms`} target="_blank" rel="noopener">Terms</a> and <a href={`${LEGAL_SITE}/privacy`} target="_blank" rel="noopener">Privacy policy</a>.
+        </p>
       </div>
 
       {/* ── Install PWA banner ─────────────────────────────── */}

@@ -175,3 +175,10 @@ p.when{font-size:17px;margin-bottom:10px}
 }
 @media(max-width:400px){.parts ol{grid-template-columns:minmax(0,1fr);gap:32px}}
 @media(prefers-reduced-motion:reduce){.hero .door,.readings .door,.mic i{animation:none!important}}
+
+/* Privacy, terms, help */
+.legal .part dl div{margin-bottom:14px}
+.legal .part a{text-decoration:underline;text-underline-offset:3px}
+mark.fill{background:#f1e3cc;color:#14171c;padding:0 5px;border-radius:4px}
+.legal .part{margin-top:clamp(48px,6vw,84px)}
+.legal .part ul{list-style:disc;padding-left:1.2em;display:grid;gap:8px}
