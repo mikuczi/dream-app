@@ -92,7 +92,7 @@ function show(pictures) {
   fill(pictures); ask.hidden = true; back.hidden = false; back.classList.add('opened')
   scrollTo({ top: 0, behavior: 'instant' }); back.focus({ preventScroll: true })
 }
-$('#keep').addEventListener('click', () => { try { localStorage.setItem('dj_from_site', JSON.stringify({ dream: said, at: Date.now() })) } catch { /* private window: the app opens empty */ } })
+$('#keep').addEventListener('click', e => takeToApp(e.currentTarget, { dream: said })) // site/learn.js
 $('#again').addEventListener('click', () => {
   said = ''; typed.value = ''; chosen = new Set(); picks.forEach(b => b.setAttribute('aria-pressed', false)); open.hidden = true
   tell(FIRST); back.hidden = true; ask.hidden = false; scrollTo({ top: 0, behavior: 'instant' }); talk.focus()

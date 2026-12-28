@@ -30,14 +30,20 @@ export interface CommunityDream {
   authorPhoto?: string
 }
 
-export const COMMUNITY_USERS: CommunityUser[] = [
+// Invented people and dreams, only for looking at the design: they show only in a build made with
+// VITE_DEMO=1. Real users see real people (from the database) or an empty state, never these.
+export const DEMO = import.meta.env.VITE_DEMO === '1'
+
+const DEMO_USERS: CommunityUser[] = [
   { id: 'u1', name: 'Alicja',  initials: 'Al', zodiac: '♓', viewed: false, avatar: '/photos/Alicja.png',   email: 'alicja@example.com'  },
   { id: 'u2', name: 'Sofia',   initials: 'So', zodiac: '♏', viewed: false, avatar: '/photos/Sofia.png',    email: 'sofia@example.com'   },
   { id: 'u3', name: 'Justyna', initials: 'Ju', zodiac: '♊', viewed: true,  avatar: '/photos/Justyna.png',  email: 'justyna@example.com' },
   { id: 'u4', name: 'Karlina', initials: 'Ka', zodiac: '♌', viewed: false, avatar: '/photos/Karolina.png', email: 'karlina@example.com' },
 ]
 
-export const STORY_DREAMS: CommunityDream[] = [
+export const COMMUNITY_USERS: CommunityUser[] = DEMO ? DEMO_USERS : []
+
+const DEMO_STORIES: CommunityDream[] = [
   {
     id: 's1', userId: 'u1',
     title: 'Childhood House Restored',
@@ -76,8 +82,10 @@ export const STORY_DREAMS: CommunityDream[] = [
   },
 ]
 
-export const FEED_DREAMS: CommunityDream[] = [
-  ...STORY_DREAMS,
+export const STORY_DREAMS: CommunityDream[] = DEMO ? DEMO_STORIES : []
+
+export const FEED_DREAMS: CommunityDream[] = !DEMO ? [] : [
+  ...DEMO_STORIES,
   {
     id: 'f9', userId: 'u2',
     title: 'My Grandmother\'s Garden',

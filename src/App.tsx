@@ -430,15 +430,19 @@ export function App() {
       unfollowUser(fbUser.uid, targetUid).catch(() => {})
     } else {
       setFollowingSet(prev => new Set([...prev, targetUid]))
-      followUser(fbUser.uid, user.name, { uid: targetUid, name: targetName, username: targetUsername }).catch(() => {})
+      const now = new Date().toISOString()
+      followUser(fbUser.uid, user.name, { uid: targetUid, name: targetName, username: targetUsername })
+        .catch(err => console.error('[follow] could not save:', err.code ?? err))
       createNotification(targetUid, {
-        id: `follow_from_${fbUser.uid}`,  // stable ID — overwrites on re-follow
+        // One alert per person per day. Only its owner may change an alert, so a fixed id would be
+        // refused when somebody follows again.
+        id: `follow_from_${fbUser.uid}_${now.slice(0, 10)}`,
         type: 'follow',
         fromUserId: fbUser.uid,
         fromUserName: user.name,
         fromUserPhoto: avatarUrl ?? fbUser.photoURL ?? undefined,
         read: false,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
       }).catch(() => {})
     }
   }
@@ -492,7 +496,7 @@ export function App() {
 
   /** Share a link that brings friends in (to your profile when you have one) */
   async function handleInvite() {
-    const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app'
+    const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com'
     const link = fbUser && user?.username ? profileLink(user.username) : base
     const text = 'Keep a dream journal with me '
     if (navigator.share) {

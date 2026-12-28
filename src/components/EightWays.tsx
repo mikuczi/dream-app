@@ -19,7 +19,7 @@ export function EightWays({ said }: { said: string }) {
         <p className="eight-name">{school.name}</p>
         <p className="eight-question">{school.question}</p>
         <p className="eight-text">{text}</p>
-        <a className="eight-more" href={`https://speakwithdreams.vercel.app/academy/${school.id}`} target="_blank" rel="noopener">How this school reads dreams</a>
+        <a className="eight-more" href={`https://speakwithdreams.com/academy/${school.id}`} target="_blank" rel="noopener">How this school reads dreams</a>
       </div>
     </section>
   )

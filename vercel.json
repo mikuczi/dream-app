@@ -1,7 +1,78 @@
 {
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/app",
+      "has": [
+        {
+          "type": "host",
+          "value": "speakwithdreams.com"
+        }
+      ],
+      "destination": "https://app.speakwithdreams.com/",
+      "permanent": false
+    },
+    {
+      "source": "/app/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "speakwithdreams.com"
+        }
+      ],
+      "destination": "https://app.speakwithdreams.com/",
+      "permanent": false
+    },
+    {
+      "source": "/u/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "speakwithdreams.com"
+        }
+      ],
+      "destination": "https://app.speakwithdreams.com/u/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/:page(learn|blog|dreams|academy|reading|course|privacy|terms|support)",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.speakwithdreams.com"
+        }
+      ],
+      "destination": "https://speakwithdreams.com/:page",
+      "permanent": false
+    },
+    {
+      "source": "/:page(learn|blog|dreams|academy|reading|course|privacy|terms|support)/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.speakwithdreams.com"
+        }
+      ],
+      "destination": "https://speakwithdreams.com/:page/:path*",
+      "permanent": false
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.speakwithdreams.com"
+        }
+      ],
+      "destination": "/app.html"
+    },
+    {
+      "source": "/",
+      "destination": "/home.html"
+    },
     {
       "source": "/__/auth/:path*",
       "destination": "https://dream-app-42fba.firebaseapp.com/__/auth/:path*"

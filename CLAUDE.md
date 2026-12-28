@@ -1,7 +1,7 @@
 # Dream Journal – Claude Code Rules
 
 This is a React 18 + TypeScript PWA — a dark-mode dream journaling app with voice recording, AI interpretation, social features, and badge system.
-Deployment: Vercel at `speakwithdreams.vercel.app` (frontend) + Railway (backend).
+Deployment: Vercel, one project for two addresses: `speakwithdreams.com` (website) and `app.speakwithdreams.com` (app). `speakwithdreams.vercel.app` still serves both, the app under /app. Backend: Vercel, `speakwithdreams-api.vercel.app`.
 
 ---
 

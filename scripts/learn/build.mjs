@@ -6,7 +6,7 @@ import { ARTICLES, TOPICS } from './articles/index.mjs'
 import { SYMBOLS, STEPS } from './symbols.mjs'
 import { PRIVACY, TERMS, SUPPORT, UPDATED } from './legal.mjs'
 
-const HOME = 'https://speakwithdreams.vercel.app', DAY = '2026-12-23', OUT = 'dist'
+const HOME = 'https://speakwithdreams.com', DAY = '2026-12-23', OUT = 'dist'
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 const pic = f => `/site/media/learn/${f}`
 const shot = (slug, small) => `/site/media/blog/${slug}${small ? '-s' : ''}.jpg`

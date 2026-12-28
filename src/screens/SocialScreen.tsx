@@ -211,7 +211,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 <span className="story-avatar-name">You</span>
               </button>
 
-              {/* Mock community users — always shown, open StoryViewer */}
+              {/* Example people: only in a demo build (VITE_DEMO=1), empty for real users */}
               {COMMUNITY_USERS.map(u => {
                 const storyIdx = STORY_DREAMS.findIndex(s => s.userId === u.id)
                 if (storyIdx === -1) return null

@@ -6,10 +6,14 @@
     addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus() } })
   }
 
-  // The app picks this up after sign-in (src/lib/fromSite.ts)
-  document.querySelectorAll('[data-course]').forEach(a => a.addEventListener('click', () => {
-    try { localStorage.setItem('dj_from_site', JSON.stringify({ course: true, at: Date.now() })) } catch { /* private window: they can still switch it on in Settings */ }
-  }))
+  // What somebody did here, for the app to pick up after sign-in (src/lib/fromSite.ts).
+  // The app has its own address, where it can't read what this one saved, so there it travels in the link.
+  // Behind the # because browsers never send that part to a server.
+  window.takeToApp = (link, what) => {
+    if (location.hostname === 'speakwithdreams.com') { link.href = `https://app.speakwithdreams.com/#from-site=${encodeURIComponent(JSON.stringify(what))}`; return }
+    try { localStorage.setItem('dj_from_site', JSON.stringify({ ...what, at: Date.now() })) } catch { /* private window: the app opens empty */ }
+  }
+  document.querySelectorAll('[data-course]').forEach(a => a.addEventListener('click', () => takeToApp(a, { course: true })))
 
   const day = document.querySelector('.close')
   if (day) { const look = () => document.body.classList.toggle('morning', day.getBoundingClientRect().top < 44); addEventListener('scroll', look, { passive: true }); addEventListener('resize', look); look() }

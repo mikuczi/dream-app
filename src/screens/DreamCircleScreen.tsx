@@ -350,7 +350,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
                   <p className="circle-email-error">No account found for {inviteEmail}.</p>
                   <a
                     className="circle-invite-app-btn"
-                    href={`mailto:${inviteEmail}?subject=Join me on Speak with Dreams&body=Hey! I've been using Speak with Dreams to record and share my dreams. Come join me — download it at https://speakwithdreams.vercel.app`}
+                    href={`mailto:${inviteEmail}?subject=Join me on Speak with Dreams&body=Hey! I've been using Speak with Dreams to record and share my dreams. Come join me — download it at https://speakwithdreams.com`}
                   >
                     Send app invite to {inviteEmail}
                   </a>

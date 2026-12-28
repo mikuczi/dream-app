@@ -102,6 +102,6 @@ export async function resolveUsername(name: string): Promise<string | null> {
 
 /** Public link to a profile, for sharing */
 export function profileLink(username: string): string {
-  const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app'
+  const base = (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com'
   return `${base.replace(/\/$/, '')}/u/${username}`
 }

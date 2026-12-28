@@ -35,7 +35,7 @@ interface SettingsScreenProps {
 const NATIVE = Capacitor.isNativePlatform()
 
 // The legal pages live on the website. The iPhone app opens them there.
-const SITE = NATIVE ? ((import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app').replace(/\/$/, '') : ''
+const SITE = NATIVE ? ((import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com').replace(/\/$/, '') : ''
 const openPage = (path: string) => window.open(`${SITE}${path}`, '_blank', 'noopener')
 
 const FREQ: { id: ReminderFrequency; label: string }[] = [

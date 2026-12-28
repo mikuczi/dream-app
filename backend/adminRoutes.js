@@ -274,6 +274,11 @@ export async function deleteAccount({ db, adminAuth, FieldValue }, uid, { hasAut
   }
   await deleteRefs(db, [...links.docs, ...codes.docs, ...usage.docs, ...legacy.docs].map(d => d.ref))
 
+  // Follow alerts have the day in their id, so look them up by who sent them.
+  const alerts = await Promise.all(following.docs.map(d =>
+    orNull(() => users.doc(d.id).collection('notifications').where('fromUserId', '==', uid).select().get())))
+  await deleteRefs(db, alerts.flatMap(snap => snap?.docs.map(d => d.ref) ?? []))
+
   await deleteRefs(db, [
     ...following.docs.flatMap(d => [
       users.doc(d.id).collection('followers').doc(uid),

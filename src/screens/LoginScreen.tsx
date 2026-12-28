@@ -43,7 +43,7 @@ const AppleMark = () => (
 )
 
 // The iPhone app opens the legal pages on the website.
-const LEGAL_SITE = Capacitor.isNativePlatform() ? ((import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.vercel.app').replace(/\/$/, '') : ''
+const LEGAL_SITE = Capacitor.isNativePlatform() ? ((import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com').replace(/\/$/, '') : ''
 
 export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, deferredPrompt, onInstallSkipped, authError, onStartWithoutAccount, nativeApp }: LoginScreenProps) {
   const [googleLoading,   setGoogleLoading]   = useState(false)

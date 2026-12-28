@@ -7,7 +7,7 @@ export const OPERATOR = FILL('[your full name or company, and postal address]')
 export const UPDATED = '23 December 2026'
 
 export const PRIVACY = [
-  ['Who we are', `<p>Speak with Dreams is a dream journal on the web at speakwithdreams.vercel.app and as an iPhone app. It is run by ${OPERATOR}, who is responsible for your data (the “controller” under the GDPR). Write to ${CONTACT} about anything on this page.</p>`],
+  ['Who we are', `<p>Speak with Dreams is a dream journal on the web at speakwithdreams.com and as an iPhone app. It is run by ${OPERATOR}, who is responsible for your data (the “controller” under the GDPR). Write to ${CONTACT} about anything on this page.</p>`],
   ['The short version', `<ul>
 <li>Your dreams are private until you share one yourself.</li>
 <li>We don’t sell your data and we don’t show ads.</li>

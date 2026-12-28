@@ -7,7 +7,7 @@ A dark-mode PWA for voice-recorded dream journaling with AI interpretation, soci
 - **Frontend**: React 18 + TypeScript, Vite, plain colocated CSS
 - **Auth**: Firebase Authentication (Google OAuth, popup-first)
 - **Database**: Firebase Firestore (per-user isolated subcollections)
-- **Frontend Deploy**: Vercel — `speakwithdreams.vercel.app`
+- **Frontend Deploy**: Vercel — `speakwithdreams.com` (website) and `app.speakwithdreams.com` (app)
 - **Backend Deploy**: Railway — WhatsApp webhook server (Express + Node)
 
 ## Project Structure
@@ -109,5 +109,5 @@ npm run preview   # Preview production build
 ## Firebase Setup
 
 1. Firebase Console → Authentication → Sign-in method → enable Google
-2. Authentication → Settings → Authorized domains → add `speakwithdreams.vercel.app`
+2. Authentication → Settings → Authorized domains → add `app.speakwithdreams.com`
 3. Firestore → create database in production mode
