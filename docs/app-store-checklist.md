@@ -62,7 +62,13 @@ In the Firebase console, project `dream-app-42fba`:
    npm run build:ios
    ```
 
-4. **(you)** Open `ios/App/App.xcodeproj` in Xcode, choose your team (`X948C4H6L9`, no longer called "Personal Team") under Signing & Capabilities, pick "Any iOS Device", then Product > Archive > Distribute App > TestFlight.
+4. Upload. Version 1.0 (1) was built, signed and checked on 28 December 2026. It is in Xcode under Window > Organizer, and it was made from commit 3ce507c. The first upload was refused only because the app didn't exist in App Store Connect yet (step 1). Once it does:
+
+   ```bash
+   xcodebuild -exportArchive -archivePath ~/"Library/Developer/Xcode/Archives/2026-12-28/Speak with Dreams 1.0 (1).xcarchive" -exportPath /tmp/dreams-upload -exportOptionsPlist docs/testflight-upload.plist -allowProvisioningUpdates
+   ```
+
+   For a newer version, first make a new archive in Xcode: Product > Archive.
 5. On a real iPhone, check what the simulator can't: sign in with Apple and with Google, tell a dream out loud (once with Bluetooth headphones on), buy Premium (free in TestFlight), restore it, delete the account.
 
 Raise the build number (`CURRENT_PROJECT_VERSION`) for every upload.
