@@ -13,6 +13,9 @@ interface MeScreenProps {
   hasAccount: boolean
   dreams: Dream[]
   readingIds?: Set<string>
+  /** Dreams whose picture is being made, and those where it didn't come through */
+  imagingIds?: Set<string>
+  imageErrors?: Record<string, string>
   followingCount: number
   followerCount: number
   onPeople: (tab: 'following' | 'followers') => void
@@ -70,7 +73,7 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount, followerCount, onPeople, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
   const [tab, setTab] = useState<'journal' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
 
@@ -126,7 +129,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, followingCount,
 
         {tab === 'journal' && (
           <section ref={journal}>
-            <Journal dreams={dreams} readingIds={readingIds} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} />
+            <Journal dreams={dreams} readingIds={readingIds} imagingIds={imagingIds} imageErrors={imageErrors} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} />
           </section>
         )}
 

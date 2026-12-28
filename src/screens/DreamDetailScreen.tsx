@@ -3,6 +3,7 @@ import { dreamStage, STAGE_LABEL } from '../utils/dreamStatus'
 import './DreamDetailScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
+import { DoorMark } from '../components/DoorMark'
 import type { Dream, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { DREAM_SYMBOLS } from '../data/symbols'
 import { ShareDreamSheet } from './ShareDreamSheet'
@@ -206,7 +207,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           {!dream.imageUrl && onRequestImage && (
             <div className="dd-image-status" role="status">
               {imaging
-                ? <span className="dd-image-making">Painting your dream…</span>
+                ? <span className="dd-image-making"><DoorMark size={96} /><span>Making your picture. It lands here when it’s ready.</span></span>
                 : (
                   <>
                     {imageError && <span className="dd-image-error">{imageError}</span>}

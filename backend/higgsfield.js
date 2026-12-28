@@ -57,7 +57,7 @@ export async function generateDreamImage({ transcript, title, dreamId }, { fetch
     throw new ImageError('upstream', `Higgsfield unreachable: ${err.message}`)
   }
   const queued = await submit.json().catch(() => ({}))
-  if (submit.status === 401 || submit.status === 403) throw new ImageError('config', 'Higgsfield refused the key')
+  if (submit.status === 401 || submit.status === 403) throw new ImageError('config', `Higgsfield refused the ${submit.status === 403 ? 'request (403: balance or key switched off)' : 'key (401)'}`)
   if (submit.status === 429) throw new ImageError('busy', 'Higgsfield rate limit')
   if (!submit.ok || !queued.request_id) throw new ImageError('upstream', `Higgsfield submit ${submit.status}: ${JSON.stringify(queued).slice(0, 200)}`)
 

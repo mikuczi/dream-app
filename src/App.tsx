@@ -931,6 +931,8 @@ export function App() {
             hasAccount={Boolean(fbUser)}
             dreams={dreams}
             readingIds={readingIds}
+            imagingIds={imageIds}
+            imageErrors={imageErrors}
             followingCount={followingSet.size}
             followerCount={followers.length}
             onPeople={setPeopleTab}
