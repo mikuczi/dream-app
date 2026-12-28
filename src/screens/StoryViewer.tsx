@@ -12,13 +12,28 @@ interface StoryViewerProps {
 }
 
 const STORY_DURATION = 6000 // ms per story
+const LIKES_KEY = 'swd.storyLikes'
+const SAVES_KEY = 'swd.storySaves'
+
+function loadFlags(key: string): Record<string, boolean> {
+  try { return JSON.parse(localStorage.getItem(key) ?? '{}') ?? {} } catch { return {} }
+}
+function storeFlags(key: string, flags: Record<string, boolean>) {
+  try { localStorage.setItem(key, JSON.stringify(flags)) } catch { /* private mode */ }
+}
+
+// Touches that start on the card, the reply bar or the header are for those
+// controls, not for the story's tap-to-advance / hold-to-pause gestures.
+function isControlTouch(target: EventTarget | null) {
+  return target instanceof Element && !!target.closest('.story-bottom, .story-header')
+}
 
 export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: StoryViewerProps) {
   const [current, setCurrent] = useState(startIndex)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
-  const [liked, setLiked] = useState<Record<string, boolean>>({})
-  const [saved, setSaved] = useState<Record<string, boolean>>({})
+  const [liked, setLiked] = useState<Record<string, boolean>>(() => loadFlags(LIKES_KEY))
+  const [saved, setSaved] = useState<Record<string, boolean>>(() => loadFlags(SAVES_KEY))
   const [replyText, setReplyText] = useState('')
   const [replySent, setReplySent] = useState(false)
   const [inputFocused, setInputFocused] = useState(false)
@@ -27,6 +42,11 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
   const pausedAt   = useRef(0)
   const touchStartX = useRef(0)
   const touchStartY = useRef(0)
+  const touchActive = useRef(false)
+  const suppressClick = useRef(false)
+
+  useEffect(() => { storeFlags(LIKES_KEY, liked) }, [liked])
+  useEffect(() => { storeFlags(SAVES_KEY, saved) }, [saved])
 
   const dream = stories[current]
   const user  = users.find(u => u.id === dream?.userId)
@@ -83,6 +103,9 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
   }, [goNext, goPrev, onClose])
 
   function handleTouchStart(e: React.TouchEvent) {
+    suppressClick.current = false
+    touchActive.current = !isControlTouch(e.target)
+    if (!touchActive.current) return
     touchStartX.current = e.touches[0].clientX
     touchStartY.current = e.touches[0].clientY
     setPaused(true)
@@ -90,23 +113,24 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
   }
 
   function handleTouchEnd(e: React.TouchEvent) {
+    if (!touchActive.current) return
+    touchActive.current = false
     const dx = e.changedTouches[0].clientX - touchStartX.current
     const dy = e.changedTouches[0].clientY - touchStartY.current
     const held = performance.now() - pausedAt.current
 
     if (Math.abs(dy) > 80 && dy > 0) { onClose(); return }
-    if (Math.abs(dx) > 50) { dx < 0 ? goNext() : goPrev(); setPaused(false); return }
-    if (held < 200) {
-      // tap: right half = next, left half = prev
-      if (touchStartX.current > window.innerWidth / 2) goNext()
-      else goPrev()
-    }
+    if (Math.abs(dx) > 50) { suppressClick.current = true; dx < 0 ? goNext() : goPrev(); setPaused(false); return }
+    // A quick tap is handled by the tap zone's click (so it advances once, not
+    // twice); a hold only pauses, so its trailing click must not advance.
+    if (held >= 200) suppressClick.current = true
     // resume timer from where we paused
     startRef.current += performance.now() - pausedAt.current
     setPaused(false)
   }
 
   function handleTap(e: React.MouseEvent) {
+    if (suppressClick.current) { suppressClick.current = false; return }
     const x = e.clientX
     if (x > window.innerWidth / 2) goNext()
     else goPrev()
@@ -186,11 +210,12 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
         </div>
       </div>
 
-      {/* Tap zones (on top of content, no pointer events on card) */}
+      {/* Tap zones (under the card and reply bar, which sit above them) */}
       <div className="story-tap-zone story-tap-left"  onClick={handleTap} />
       <div className="story-tap-zone story-tap-right" onClick={handleTap} />
 
-      {/* Content card */}
+      {/* Card + reply bar stacked, so the bar can never cover the card's buttons */}
+      <div className="story-bottom">
       <div className="story-card-area">
         <div className="story-content-card">
           {/* Tags */}
@@ -243,12 +268,12 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
       )}
 
       {/* Bottom reply bar */}
-      <div className="story-reply-bar" onClick={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
+      <div className="story-reply-bar" onClick={e => e.stopPropagation()}>
         <div className="story-reply-input-wrap">
           <VoiceInput value={replyText} onChange={setReplyText} label="Reply" placeholder={`Reply to ${user.name}`} maxLength={300}
             onListening={on => { setInputFocused(on); setPaused(on); if (!on) startRef.current = performance.now() }} />
         </div>
-        <button className="story-reply-action" onClick={e => { e.stopPropagation(); setLiked(l => ({ ...l, [dream.id]: !l[dream.id] })) }}>
+        <button className={`story-reply-action ${isLiked ? 'active' : ''}`} aria-label={isLiked ? 'Unlike' : 'Like'} aria-pressed={!!isLiked} onClick={e => { e.stopPropagation(); setLiked(l => ({ ...l, [dream.id]: !l[dream.id] })) }}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill={isLiked ? 'currentColor' : 'none'}>
             <path d="M9 15S3 11 3 6.5a3.5 3.5 0 017 0 3.5 3.5 0 017 0C17 11 9 15 9 15z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
           </svg>
@@ -262,6 +287,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed }: S
             <path d="M16 2L2 7l6 4 4 6 4-15z" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
+      </div>
       </div>
     </div>
   )
