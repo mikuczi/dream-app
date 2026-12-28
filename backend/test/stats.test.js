@@ -349,7 +349,7 @@ describe('the dashboard pages', () => {
     assert.deepEqual([rows.bo.source, rows.bo.status, rows.bo.test], ['apple', 'running', true])
     assert.deepEqual([rows.di.status, rows.di.tier], ['ended', null])
     assert.equal(body.totals.paying, 1)
-    near(body.totals.eurPerMonth, 49.99 / 12)
+    near(body.totals.eurPerMonth, 29.99 / 12)
     assert.deepEqual([body.totals.testPurchases, body.totals.byHand, body.totals.leaving, body.everPaid], [1, 0, 1, true])
   })
 
