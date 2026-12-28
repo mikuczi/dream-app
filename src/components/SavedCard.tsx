@@ -7,11 +7,13 @@ interface Props {
   dream: Dream
   onOpen: () => void
   onAddMore: () => void
+  /** Most mornings there was more than one */
+  onAnother: () => void
   onClose: () => void
 }
 
 /** The dream is in the journal. The card leaves by itself; adding more is only an offer. */
-export function SavedCard({ dream, onOpen, onAddMore, onClose }: Props) {
+export function SavedCard({ dream, onOpen, onAddMore, onAnother, onClose }: Props) {
   const [held, setHeld] = useState(false)
   useEffect(() => {
     if (held) return
@@ -28,7 +30,10 @@ export function SavedCard({ dream, onOpen, onAddMore, onClose }: Props) {
           <small>Saved. Only you can see it.</small>
         </span>
       </button>
-      <button className="saved-card-more" onClick={onAddMore}>Add more</button>
+      <div className="saved-card-next">
+        <button className="saved-card-more" onClick={onAnother}>Another dream</button>
+        <button className="saved-card-more" onClick={onAddMore}>Add details</button>
+      </div>
     </div>
   )
 }

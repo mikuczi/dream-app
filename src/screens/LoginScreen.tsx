@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './LoginScreen.css'
 import { DoorMark } from '../components/DoorMark'
+import { SITE } from '../lib/site'
 import { signInOptions } from '../lib/nativeSignIn'
 
 interface LoginScreenProps {
@@ -124,6 +125,9 @@ export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, d
         ) : (
           <p className="login-no-auth">Sign-in not configured.</p>
         )}
+        <p className="login-legal">
+          By continuing you agree to our <a href={`${SITE}/terms`} target="_blank" rel="noopener">Terms</a> and <a href={`${SITE}/privacy`} target="_blank" rel="noopener">Privacy policy</a>.
+        </p>
       </div>
 
       {/* ── Install PWA banner ─────────────────────────────── */}

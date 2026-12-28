@@ -1,0 +1,18 @@
+.invite { height: 100%; overflow-y: auto; background: var(--bg); padding: calc(var(--top) + 56px) 20px calc(env(safe-area-inset-bottom, 0px) + 32px); }
+.invite-back { position: absolute; top: var(--top); left: 16px; z-index: 3; }
+.invite h1 { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.035em; }
+.invite-sub { margin: 14px 0 26px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+.invite-link { margin-bottom: 12px; padding: 17px 20px; border-radius: var(--radius-lg); background: var(--bg-elevated); font-size: 16px; overflow-wrap: anywhere; }
+.invite-plain { margin-top: 10px; }
+.invite-doors { margin-top: 40px; }
+.invite-doors > div { display: flex; gap: 6px; margin-bottom: 14px; color: var(--lamp); }
+.invite-doors p { font-size: 17px; line-height: 1.5; }
+.invite-doors small { display: block; margin-top: 4px; font-size: 15px; color: var(--text-secondary); }
+.invite-by { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--border); font-size: 17px; line-height: 1.5; }
+.invite-say { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--border); }
+.invite-say label { font-size: 17px; }
+.invite-say > div { display: flex; gap: 10px; margin-top: 12px; }
+.invite-say input { flex: 1; min-width: 0; min-height: 52px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--bg-elevated); color: var(--text-primary); font: inherit; font-size: 17px; }
+.invite-say input::placeholder { color: var(--text-secondary); }
+.invite-say .btn-quiet { width: auto; }
+.invite-problem { margin-top: 14px; font-size: 15px; color: var(--text-secondary); }

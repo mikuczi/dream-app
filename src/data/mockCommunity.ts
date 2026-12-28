@@ -1,3 +1,8 @@
+import { Capacitor } from '@capacitor/core'
+
+/** Invented people and dreams, to show how sharing looks. Never in the iPhone app, where they would pass for real people. */
+export const SAMPLES = !Capacitor.isNativePlatform()
+
 export interface CommunityUser {
   id: string
   name: string
@@ -30,14 +35,14 @@ export interface CommunityDream {
   authorPhoto?: string
 }
 
-export const COMMUNITY_USERS: CommunityUser[] = [
+export const COMMUNITY_USERS: CommunityUser[] = !SAMPLES ? [] : [
   { id: 'u1', name: 'Alicja',  initials: 'Al', zodiac: '♓', viewed: false, avatar: '/photos/Alicja.png',   email: 'alicja@example.com'  },
   { id: 'u2', name: 'Sofia',   initials: 'So', zodiac: '♏', viewed: false, avatar: '/photos/Sofia.png',    email: 'sofia@example.com'   },
   { id: 'u3', name: 'Justyna', initials: 'Ju', zodiac: '♊', viewed: true,  avatar: '/photos/Justyna.png',  email: 'justyna@example.com' },
   { id: 'u4', name: 'Karlina', initials: 'Ka', zodiac: '♌', viewed: false, avatar: '/photos/Karolina.png', email: 'karlina@example.com' },
 ]
 
-export const STORY_DREAMS: CommunityDream[] = [
+export const STORY_DREAMS: CommunityDream[] = !SAMPLES ? [] : [
   {
     id: 's1', userId: 'u1',
     title: 'Childhood House Restored',
