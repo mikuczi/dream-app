@@ -42,9 +42,10 @@ export function imageHandler({ verifyToken, getTier = async () => null, getUsage
     if (!id) return res.status(400).json({ error: 'no_dream' })
 
     const day = new Date().toISOString().slice(0, 10)
-    const tester = isTester(await getTier(uid).catch(() => null))
+    const [tier, used] = await Promise.all([getTier(uid).catch(() => null), getUsage(uid, day)])
+    const tester = isTester(tier)
     // Past today's pictures: a tester goes on, others use the ones they got for inviting friends
-    const past = (await getUsage(uid, day)) >= PER_DAY && !tester
+    const past = used >= PER_DAY && !tester
     if (past && !(await takeExtra(uid).catch(() => false))) return res.status(429).json({ error: 'image_daily_limit' })
 
     try {

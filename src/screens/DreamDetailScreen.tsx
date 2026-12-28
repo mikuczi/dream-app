@@ -8,6 +8,7 @@ import type { Dream, DreamMood, DreamInterpretation, DreamVisibility } from '../
 import { DREAM_SYMBOLS } from '../data/symbols'
 import { ShareDreamSheet } from './ShareDreamSheet'
 import { EightWays } from '../components/EightWays'
+import { useLiveReading } from '../lib/liveReading'
 
 interface DreamDetailScreenProps {
   dream: Dream
@@ -74,6 +75,8 @@ const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle
 export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother }: DreamDetailScreenProps) {
   const [tab,           setTab]           = useState<DreamTab>(openOn)
   const interpretations = dream.interpretations ?? []
+  const live = useLiveReading(dream.id)
+  const writing = interpretations.length === 0 ? live : undefined
   const [requesting,    setRequesting]    = useState(false)
   const [ownReadingError, setReadingError] = useState<string | null>(null)
   const readingError = ownReadingError ?? autoReadingError
@@ -108,10 +111,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     setReadingError(error)
   }
 
-  // Show the lenses in the app's usual order
-  const orderedInterpretations = [...interpretations].sort(
-    (a, b) => FRAMEWORKS.indexOf(a.framework) - FRAMEWORKS.indexOf(b.framework),
-  )
+  // Show the lenses in the app's usual order; while the reading is being written, the words so far
+  const orderedInterpretations = writing
+    ? FRAMEWORKS.filter(f => writing.lenses[f]).map(f => ({ id: `${dream.id}-${f}`, framework: f, text: writing.lenses[f] }))
+    : [...interpretations].sort((a, b) => FRAMEWORKS.indexOf(a.framework) - FRAMEWORKS.indexOf(b.framework))
+  const supportNote = writing ? writing.supportNote : dream.supportNote
 
   function saveNotes(text: string) {
     setNotes(text)
@@ -292,7 +296,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         {/* ── INTERPRETATIONS tab ─────────────────────── */}
         {tab === 'interpretations' && (
           <div className="dd-tab-content">
-            {interpretations.length === 0 ? (CAN_READ &&
+            {interpretations.length === 0 && !writing ? (CAN_READ &&
               <div className="dd-interpret-idle">
                 <p className="dd-interpret-hint">
                   Read this dream through five lenses: Jungian, Freudian, symbolic, neuroscience and narrative. Written by AI, for reflection, not advice.
@@ -310,12 +314,15 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 </button>
               </div>
             ) : (
-              <div className="dd-interpretations">
-                {dream.supportNote && <p className="dd-support-note">{dream.supportNote}</p>}
-                {dream.reflection && (
+              <div className="dd-interpretations" aria-busy={Boolean(writing)}>
+                {supportNote && <p className="dd-support-note">{supportNote}</p>}
+                {(writing || dream.reflection) && (
                   <div className="dd-reflection">
                     <p className="dd-interp-framework">TO CARRY WITH YOU TODAY</p>
-                    <p className="dd-reflection-text">{dream.reflection}</p>
+                    {/* Written last. Its place is kept, so the page doesn't move under somebody who is reading */}
+                    {writing
+                      ? <p className="dd-reflection-text is-coming" role="status">Reading your dream…</p>
+                      : <p className="dd-reflection-text">{dream.reflection}</p>}
                   </div>
                 )}
                 {orderedInterpretations.map(interp => (

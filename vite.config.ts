@@ -28,6 +28,18 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_BACKEND_URL': JSON.stringify(serverAddress(env.VITE_BACKEND_URL)),
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion(mode)),
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Kept apart from our own code: they rarely change, so after an update people only fetch what is new
+          manualChunks: id =>
+            /node_modules\/(react|react-dom|scheduler)\//.test(id) ? 'react'
+            // Not the part for notifications: src/lib/firebase.ts fetches that one only when it is needed
+            : /node_modules\/(@firebase|firebase|idb)\/(?!messaging|installations)/.test(id) ? 'firebase'
+            : undefined,
+        },
+      },
+    },
     // Listen on IPv4 and IPv6 so http://127.0.0.1 also answers; src/main.tsx then moves it to
     // localhost, the only local name Firebase Auth allows for Google sign-in.
     server: { host: true },

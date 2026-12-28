@@ -1,5 +1,6 @@
 import type { CommunityDream } from '../data/mockCommunity'
-import { hasPicture } from '../lib/feedPicture'
+import { behindPicture, pictureIn } from '../lib/feedPicture'
+import { LazyPicture } from './LazyPicture'
 import { MoodMark } from './MoodMark'
 import './DreamPost.css'
 
@@ -55,7 +56,7 @@ interface DreamPostProps extends Pick<PostActionsProps, 'liked' | 'likes' | 'sav
 
 /** One shared dream on the wall: the person, the picture from edge to edge, then the words. No box around it. */
 export function DreamPost({ dream, name, photo, onOpen, onProfile, ...actions }: DreamPostProps) {
-  const picture = hasPicture(dream.visual)
+  const picture = pictureIn(dream.visual)
   const words = (
     <div className="post-words">
       <h3 className="post-title">{dream.title}</h3>
@@ -72,7 +73,7 @@ export function DreamPost({ dream, name, photo, onOpen, onProfile, ...actions }:
         <span className="post-time">{dream.timeAgo}</span>
         <span className="post-mood"><MoodMark mood={dream.mood} size={20} /></span>
       </header>
-      {picture ? <div className="post-picture" style={{ background: dream.visual }} /> : words}
+      {picture ? <div className="post-picture" style={{ background: behindPicture(dream.visual) }}><LazyPicture src={picture} /></div> : words}
       <PostActions {...actions} comments={dream.comments} onComment={onOpen} />
       {picture && words}
     </article>

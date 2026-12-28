@@ -5,7 +5,8 @@ import { dreamStage, STAGE_LABEL, type DreamStage } from '../utils/dreamStatus'
 import { VisibilityMark } from '../components/MoodMark'
 import { NightDoors } from '../components/NightDoors'
 import { DoorLogo } from '../components/DoorLogo'
-import { dreamPicture } from '../lib/analyze'
+import { dreamPicture, smallPicture } from '../lib/analyze'
+import { LazyPicture } from '../components/LazyPicture'
 
 const VIEW_MODE_KEY = 'dj_journal_view'
 
@@ -44,7 +45,7 @@ function Picture({ dream, stage, picture }: { dream: Dream; stage: DreamStage | 
   // Without its own picture a dream shows the moving door: lit while the picture is being made, quiet otherwise
   const coming = stage && stage !== 'reading' ? stage !== 'failed' : picture === 'making'
   const pic = coming || picture === 'missing' ? undefined : dreamPicture(dream)
-  if (pic) return <span className="jn-pic" style={{ backgroundImage: `url("${pic}")` }} aria-hidden="true" />
+  if (pic) return <span className="jn-pic" aria-hidden="true"><LazyPicture src={smallPicture(pic)} /></span>
   return <span className={`jn-pic is-door ${coming ? 'is-making' : ''}`} aria-hidden="true"><DoorLogo size={52} /></span>
 }
 

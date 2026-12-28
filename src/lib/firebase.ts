@@ -7,7 +7,6 @@ import { initializeApp } from 'firebase/app'
 import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut, onAuthStateChanged, type User as FBUser } from 'firebase/auth'
 // signInWithPopup kept for potential future use
 import { initializeFirestore, getFirestore, doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion, writeBatch } from 'firebase/firestore'
-import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/messaging'
 
 // Google sign-in runs on our own domain: vercel.json proxies /__/auth/* to
 // dream-app-42fba.firebaseapp.com. With the default firebaseapp.com authDomain the
@@ -56,26 +55,20 @@ try {
   console.error('[firebase] Firestore failed to initialise — running localStorage-only:', err)
 }
 
-// FCM is optional — only available in secure contexts with a valid vapid key
-let messaging: Messaging | null = null
-try {
-  if (app && 'serviceWorker' in navigator) messaging = getMessaging(app)
-} catch { /* FCM not available */ }
-
 const VAPID_KEY = import.meta.env.VITE_FB_VAPID_KEY ?? ''
 
+/** This browser's address for notifications. The code for it is only fetched here, because few people need it. */
 export async function getFcmToken(): Promise<string | null> {
-  if (!messaging || !VAPID_KEY) return null
+  if (!app || !VAPID_KEY || !('serviceWorker' in navigator)) return null
   try {
-    const sw = await navigator.serviceWorker.ready
-    return await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw })
+    const [{ getMessaging, getToken }, sw] = await Promise.all([import('firebase/messaging'), navigator.serviceWorker.ready])
+    return await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw })
   } catch {
-    return null
+    return null // not on this browser
   }
 }
 
-export { onMessage }
-export { auth, db, messaging, CONFIGURED }
+export { auth, db, CONFIGURED }
 export type { FBUser }
 export { signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, fbSignOut, onAuthStateChanged }
 export { doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion, writeBatch }

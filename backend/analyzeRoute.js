@@ -5,8 +5,10 @@
  *         (Google sign-in, or an anonymous account for people using the app without one)
  * Body:   { transcript, dreamDate?, mood?, lucid?, dob? }
  * Reply:  { title, tags, interpretations: [{framework, text}], reflection, supportNote, remaining }
+ *         With `Accept: text/event-stream` the words come while they are written (liveReading.js).
  */
 import { InterpretError } from './interpret.js'
+import { liveReading } from './liveReading.js'
 
 const MAX_CHARS = 20000
 export const FREE_READINGS = 3 // the app says the same number, in src/lib/plan.ts
@@ -42,7 +44,7 @@ const STATUS = { busy: 503, config: 503, upstream: 502, refusal: 422, bad_output
  * @param {(uid: string) => Promise<{day: string, count: number}[]>} deps.getUsage
  * @param {(uid: string) => Promise<number>} [deps.getExtra]
  * @param {(uid: string, day: string) => Promise<void>} deps.addUsage
- * @param {(dream: object) => Promise<object>} deps.interpret
+ * @param {(dream: object, live?: {onWords: Function, onAgain: Function}) => Promise<object>} deps.interpret
  */
 export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = async () => 0, addUsage, interpret }) {
   return async (req, res) => {
@@ -66,13 +68,13 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = asyn
     }
 
     const day = new Date().toISOString().slice(0, 10)
-    const tier = await getTier(uid).catch(() => null)
-    const used = await getUsage(uid)
-    const extra = await getExtra(uid).catch(() => 0)
+    const [tier, used, extra] = await Promise.all([getTier(uid).catch(() => null), getUsage(uid), getExtra(uid).catch(() => 0)])
     if (!readingsLeft(tier, used, day, extra)) {
       return res.status(429).json({ error: PAID_TIERS.has(tier) ? 'daily_limit' : 'free_limit' })
     }
 
+    const live = req.headers.accept?.includes('text/event-stream') ? liveReading(res) : null
+    const fail = (status, body) => (live?.begun() ? live.end(body) : res.status(status).json(body))
     try {
       const reading = await interpret({
         transcript: transcript.trim(),
@@ -80,17 +82,18 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = asyn
         mood: typeof mood === 'string' ? mood.slice(0, 20) : undefined,
         lucid: typeof lucid === 'boolean' ? lucid : undefined,
         dob: typeof dob === 'string' ? dob.slice(0, 10) : undefined,
-      })
+      }, live ?? undefined)
       // Count only readings that succeeded.
       await addUsage(uid, day)
-      return res.json({ ...reading, remaining: readingsLeft(tier, [...used, { day, count: 1 }], day, extra) })
+      const whole = { ...reading, remaining: readingsLeft(tier, [...used, { day, count: 1 }], day, extra) }
+      return live ? live.end({ reading: whole }) : res.json(whole)
     } catch (err) {
       if (err instanceof InterpretError) {
         console.warn(`[analyze] ${uid}: ${err.code} ${err.message}`)
-        return res.status(STATUS[err.code] ?? 500).json({ error: err.code, message: err.message })
+        return fail(STATUS[err.code] ?? 500, { error: err.code, message: err.message })
       }
       console.error('[analyze] unexpected error:', err)
-      return res.status(500).json({ error: 'server_error' })
+      return fail(500, { error: 'server_error' })
     }
   }
 }
