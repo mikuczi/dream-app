@@ -36,6 +36,17 @@ const cases = [
   C('author marks her public post as not matchable', 'ALLOW', who('a'), 'update', '/feed/p1', { authorId: 'a', visibility: 'public', noMatch: true }, { authorId: 'a', visibility: 'public' }),
   C('someone else cannot mark a post not matchable', 'DENY', who('c'), 'update', '/feed/p1', { authorId: 'a', visibility: 'public', noMatch: true }, { authorId: 'a', visibility: 'public' }),
   C('a member reads the public wall (where matches come from)', 'ALLOW', who('c'), 'list', '/feed/any'),
+  // People search: public cards
+  C('a saves her own search card', 'ALLOW', who('a'), 'create', '/profiles/a', { name: 'Ada', username: 'ada', photoURL: null, findable: ['a', 'ad', 'ada'], dreams: 2, themes: ['water'], updatedAt: 1 }),
+  C('a cannot write b’s card', 'DENY', who('a'), 'create', '/profiles/b', { name: 'Ada', username: 'ada', photoURL: null, findable: ['a', 'ad', 'ada'], dreams: 2, themes: ['water'], updatedAt: 1 }),
+  C('no email on a card', 'DENY', who('a'), 'create', '/profiles/a', { ...{ name: 'Ada', username: 'ada', photoURL: null, findable: ['a', 'ad', 'ada'], dreams: 2, themes: ['water'], updatedAt: 1 }, email: 'a@x.com' }),
+  C('no birthday on a card', 'DENY', who('a'), 'create', '/profiles/a', { ...{ name: 'Ada', username: 'ada', photoURL: null, findable: ['a', 'ad', 'ada'], dreams: 2, themes: ['water'], updatedAt: 1 }, dob: '1990-01-01' }),
+  C('no dream text on a card', 'DENY', who('a'), 'create', '/profiles/a', { ...{ name: 'Ada', username: 'ada', photoURL: null, findable: ['a', 'ad', 'ada'], dreams: 2, themes: ['water'], updatedAt: 1 }, transcript: 'x' }),
+  C('no in-app photo on a card', 'DENY', who('a'), 'create', '/profiles/a', { ...{ name: 'Ada', username: 'ada', photoURL: null, findable: ['a', 'ad', 'ada'], dreams: 2, themes: ['water'], updatedAt: 1 }, photoURL: 'data:image/png;base64,x' }),
+  C('a member reads b’s card', 'ALLOW', who('a'), 'get', '/profiles/b'),
+  C('anonymous phone account cannot search people', 'DENY', who('x', 'anonymous'), 'get', '/profiles/b'),
+  C('a removes her card (not findable)', 'ALLOW', who('a'), 'delete', '/profiles/a'),
+  C('a cannot remove b’s card', 'DENY', who('a'), 'delete', '/profiles/b'),
 ];
 (async () => {
   await requireAuth({ user: acc.user, tokens: acc.tokens });

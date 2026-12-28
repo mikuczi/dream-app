@@ -37,6 +37,8 @@ interface SettingsScreenProps {
   /** People they blocked */
   blocked?: string[]
   onUnblock?: (uid: string) => void
+  /** People search, like on Instagram */
+  onFindPeople?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -96,7 +98,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -287,6 +289,11 @@ export function SettingsScreen({
               <Toggle label="Dream matches" on={settings.matches !== false} onChange={v => onChangeSettings({ ...settings, matches: v })} />
             </Row>
           )}
+          {hasAccount && (
+            <Row label="Let people find me" sub={settings.findable !== false ? 'Your name and the dreams you share with everyone show up in search' : 'Nobody can find you in search'}>
+              <Toggle label="Let people find me" on={settings.findable !== false} onChange={v => onChangeSettings({ ...settings, findable: v })} />
+            </Row>
+          )}
           {/* Turned on from Patterns, where it says what others see. Here it can only be turned off. */}
           {settings.twin && (
             <Row label="Dream twin" sub="Others looking for a twin can find you">
@@ -296,6 +303,7 @@ export function SettingsScreen({
         </Group>
 
         <Group title="Friends" delay={360}>
+          {onFindPeople && <Row label="Find people" sub="Search by name, or meet people who dream like you" onClick={onFindPeople} />}
           <Row label="Invite a friend" sub="10 more readings and pictures for you both" onClick={onInvite} />
           {onWhatsApp && <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />}
           {onWrapped && <Row label="Dreams wrapped" sub="Your year in dreams" onClick={onWrapped} />}

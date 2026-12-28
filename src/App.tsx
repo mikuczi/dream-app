@@ -18,6 +18,7 @@ import { newDream } from './lib/newDream'
 import { takeFromSite, waitingFromSite } from './lib/fromSite'
 import { dreamsForPatterns, isPaid, isTester, PAYMENTS_OPEN } from './lib/plan'
 import { twinPictures } from './lib/reading'
+import { PEOPLE_PREVIEW, removePublicCard, savePublicCard } from './lib/peopleSearch'
 import { findTwin, forgetTwin, keptTwin, oldEnough, setFindable, stillTwin, TWIN_PREVIEW, type Twin } from './lib/twin'
 import type { DreamTab } from './screens/DreamDetailScreen'
 import { useDeviceAccount } from './hooks/useDeviceAccount'
@@ -53,7 +54,7 @@ import {
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
   SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
   AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
-  DreamCircleScreen, PatternsScreen, DreamMatchesScreen,
+  DreamCircleScreen, PatternsScreen, DreamMatchesScreen, PeopleSearchScreen,
 } from './screens/lazyScreens'
 import { BottomBar }            from './components/BottomBar'
 import { DoorMark } from './components/DoorMark'
@@ -223,6 +224,7 @@ export function App() {
   const [peopleTab,         setPeopleTab]         = useState<PeopleTab | null>(null)
   // Opened profiles, the last one on top: from a profile you can go on to the people in its lists, and back
   const [profiles,          setProfiles]          = useState<string[]>([])
+  const [peopleSearchOpen,  setPeopleSearchOpen]  = useState(false)
   const [wrappedOpen,       setWrappedOpen]       = useState(false)
   const [twinOpen,          setTwinOpen]          = useState(false)
   const [giftOpen,          setGiftOpen]          = useState<Gift | null>(null)
@@ -471,7 +473,7 @@ export function App() {
   function openProfile(uid: string) {
     setStoryDeck(null)
     if (uid === fbUser?.uid) {
-      setProfiles([]); setPeopleTab(null); setTwinOpen(false); setNotifOpen(false)
+      setProfiles([]); setPeopleTab(null); setTwinOpen(false); setNotifOpen(false); setPeopleSearchOpen(false)
       setActiveView('me')
       return
     }
@@ -487,6 +489,10 @@ export function App() {
   }
 
   function handleFollow(targetUid: string, targetName: string, targetUsername: string) {
+    if (PEOPLE_PREVIEW && !fbUser) { // the preview build has no database: following only shows on the screen
+      setFollowingSet(prev => { const s = new Set(prev); if (!s.delete(targetUid)) s.add(targetUid); return s })
+      return
+    }
     if (!fbUser || !user) return
     if (!canFollow(fbUser.uid, targetUid)) return
     if (followingSet.has(targetUid)) {
@@ -705,6 +711,20 @@ export function App() {
     if (settings.twin && !hadDreams.current) return // the journal is still loading
     setFindable(twinUid, shown ? shown.split(' ') : null).catch(err => console.error('[twin] could not update what others see:', err))
   }, [twinUid, settings.twin, shown, dreams.length > 0])
+
+  // ── People search: my public card ─────────────────────
+  // What people search can find about me: name, username, photo, and the count and pictures of the dreams
+  // I shared with everyone (lib/people.ts). Rewritten only when one of those changes; gone when I turn it off.
+  const findable = settings.findable !== false
+  const cardDreams = useMemo(() => dreams.filter(d => d.visibility === 'public'), [dreams])
+  const cardKey = `${user?.name}|${user?.username}|${avatarUrl ?? user?.photoURL ?? ''}|${cardDreams.map(d => d.id).join(',')}`
+  useEffect(() => {
+    if (!fbUser || !user || appState !== 'app') return
+    if (!findable) { removePublicCard(fbUser.uid).catch(err => console.warn('[people] could not remove card:', err?.code ?? err)); return }
+    savePublicCard(fbUser.uid, { name: user.name, username: user.username, photoURL: avatarUrl ?? user.photoURL }, cardDreams)
+      .catch(err => console.warn('[people] could not save card:', err?.code ?? err))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fbUser?.uid, appState, findable, cardKey])
 
   useEffect(() => {
     setTwin(twinUid ? keptTwin(twinUid).twin : null)
@@ -1031,6 +1051,7 @@ export function App() {
     setNotifOpen(false)
     forgetPatterns()
     setPeopleTab(null)
+    setPeopleSearchOpen(false)
     setTwinOpen(false)
     setFollowingSet(new Set())
     setFollowers([])
@@ -1176,7 +1197,7 @@ export function App() {
           onOpenStoryDeck={setStoryDeck}
           blocked={blocked}
           onBlock={(uid, name) => void handleBlock(uid, name)}
-          onFindPeople={() => setPeopleTab('find')}
+          onFindPeople={() => setPeopleSearchOpen(true)}
         />}
         {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onOpenProfile={openProfile} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
         {activeView === 'me'          && (
@@ -1326,6 +1347,7 @@ export function App() {
             storePlan={storePlan.active}
             blocked={[...blocked]}
             onUnblock={handleUnblock}
+            onFindPeople={() => { setOverlay(null); setPeopleSearchOpen(true) }}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}
             onDeleteAccount={async () => {
@@ -1444,11 +1466,26 @@ export function App() {
         />
       )}
 
+      {peopleSearchOpen && (
+        <div className="overlay-screen screen-enter">
+          <PeopleSearchScreen
+            me={fbUser?.uid ?? (PEOPLE_PREVIEW ? 'preview-me' : undefined)}
+            dreams={dreams}
+            blocked={blocked}
+            followingSet={followingSet}
+            onFollow={handleFollow}
+            onOpen={openProfile}
+            onSignIn={() => { setPeopleSearchOpen(false); setAppState('login') }}
+            onBack={() => setPeopleSearchOpen(false)}
+          />
+        </div>
+      )}
+
       {profiles.map((uid, i) => (
         <UserProfileScreen
           key={`${i}-${uid}`}
           targetUid={uid}
-          currentUserId={fbUser?.uid}
+          currentUserId={fbUser?.uid ?? (PEOPLE_PREVIEW ? 'preview-me' : undefined)}
           followingSet={followingSet}
           onFollow={handleFollow}
           onOpenProfile={openProfile}

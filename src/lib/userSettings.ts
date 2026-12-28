@@ -31,6 +31,8 @@ export interface UserSettings {
   courseNews?: string | null
   /** They asked for a dream twin, so others can be matched with them too. Off unless they say so. */
   twin?: boolean
+  /** Others can find me in people search and in "people who dream like you". Missing = yes, like Instagram. */
+  findable?: boolean
   updatedAt?: number
   /** Set once onboarding is finished, so a second device skips it */
   onboardedAt?: number

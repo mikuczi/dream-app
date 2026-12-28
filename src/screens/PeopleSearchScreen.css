@@ -1,0 +1,58 @@
+.psearch { height: 100%; overflow-y: auto; background: var(--bg); padding-bottom: 80px; }
+
+.psearch-head {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: center; gap: 4px;
+  padding: max(var(--safe-area-top), 8px) 16px 8px 0;
+  background: var(--bg);
+}
+.psearch-back { flex: none; width: 52px; height: 48px; display: grid; place-items: center; }
+.psearch-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.psearch-field {
+  flex: 1; min-width: 0; height: 44px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.psearch-field > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--text-tertiary); stroke-width: 2; stroke-linecap: round; }
+.psearch-field input {
+  flex: 1; min-width: 0; height: 100%;
+  background: none; border: 0; outline: none;
+  font: inherit; font-size: 17px; color: var(--text-primary);
+}
+.psearch-field input::placeholder { color: var(--text-tertiary); }
+.psearch-field input::-webkit-search-cancel-button { display: none; }
+.psearch-field:focus-within { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.psearch-clear { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: var(--text-secondary); }
+.psearch-clear svg, .psearch-remove svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+.psearch-section { padding-top: 8px; }
+.psearch-section-head { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 20px 0; }
+.psearch-section-head h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.psearch-section-head button { font-size: 15px; font-weight: 500; color: var(--text-secondary); padding: 6px 0 6px 12px; }
+
+.psearch-list { list-style: none; padding: 6px 20px; }
+.psearch-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.psearch-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; -webkit-tap-highlight-color: transparent; }
+.psearch-who:active { opacity: 0.7; }
+.psearch-list .post-avatar { width: 52px; height: 52px; font-size: 16px; }
+.psearch-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.psearch-name b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.psearch-name small { font-size: 14px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.psearch-name small.is-why { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+.psearch-tag { flex: none; font-size: 14px; color: var(--text-tertiary); }
+.psearch-remove { flex: none; width: 36px; height: 36px; display: grid; place-items: center; color: var(--text-tertiary); }
+
+.psearch-list .is-loading .post-avatar { background: var(--bg-card); }
+.psearch-list .is-loading .psearch-name b { display: block; width: 120px; height: 14px; border-radius: 4px; background: var(--bg-card); }
+.psearch-list .is-loading .psearch-name small { display: block; width: 180px; height: 12px; margin-top: 6px; border-radius: 4px; background: var(--bg-elevated); }
+
+.psearch-none { justify-content: center; padding: 40px 0 !important; font-size: 16px; color: var(--text-secondary); text-align: center; }
+.psearch-hint { padding: 10px 20px; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.psearch-note { padding: 12px 20px 0; font-size: 14px; line-height: 1.45; color: var(--text-tertiary); }
+
+@media (min-width: 700px) {
+  .psearch-head, .psearch-section, .psearch > .psearch-list, .psearch > .jn-empty { max-width: 560px; margin-left: auto; margin-right: auto; }
+}
