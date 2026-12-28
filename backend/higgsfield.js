@@ -6,7 +6,7 @@
  * The key stays on this server; the app never sees it.
  */
 import crypto from 'crypto'
-import { isStaged, lookFor } from './pictureStyles.js'
+import { lookFor } from './pictureStyles.js'
 
 const API = 'https://api.higgsfield.ai'
 const MODEL = process.env.HF_IMAGE_MODEL || 'meta/muse-image-2.0/text-to-image'
@@ -22,17 +22,13 @@ const auth = () => ({ Authorization: `Key ${process.env.HF_API_KEY_ID}:${process
 /** The picture prompt: the dream's own words, with the look the dreamer chose (pictureStyles.js). */
 export function dreamImagePrompt({ transcript, title, style }) {
   const words = transcript.replace(/\s+/g, ' ').trim().slice(0, 1200)
-  const staged = isStaged(style)
   return [
-    `${staged ? 'A single still frame' : 'One abstract picture made'} from somebody's dream${title ? `, "${title}"` : ''}.`,
+    `One abstract picture made from somebody's dream${title ? `, "${title}"` : ''}.`,
     `The dream, in the dreamer's words: ${words}`,
-    ...(staged
-      ? ['Show the one moment of this dream that is easiest to picture, as if a camera had been standing inside it:',
-         'the place, the objects and, only if the dream names them, the people, seen from a little distance, nobody looking into the lens.']
-      : ['Do not illustrate the scene. Take only the one or two things that carry this dream and reduce each to a single large, plain shape; leave out the room, the furniture, the scenery, every other object and every small detail.',
-         'The picture works through shape, weight and empty space. One of the shapes can still be recognised after a moment; use nothing the dream does not name.']),
+    'Do not illustrate the scene. Take only the one or two things that carry this dream and reduce each to a single large, plain shape; leave out the room, the furniture, the scenery, every other object and every small detail.',
+    'The picture works through shape, weight and empty space. One of the shapes can still be recognised after a moment; use nothing the dream does not name.',
     lookFor(style),
-    ...(staged ? [] : ['Never a photograph, never realistic, never a 3D render.']),
+    'Never a photograph, never realistic, never a 3D render.',
     'No text, letters, captions, logos or watermarks anywhere in the picture.',
   ].join(' ')
 }
@@ -53,8 +49,8 @@ export async function generateDreamImage({ transcript, title, dreamId, style }, 
       headers: {
         ...auth(),
         'Content-Type': 'application/json',
-        // Same dream in the same style, same request: a retry never pays twice.
-        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}${style ? `:${style}` : ''}`).digest('hex').slice(0, 40) }),
+        // Same dream in the same look, same request: a retry never pays twice. When we rewrite a look, a retry gets the new one.
+        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}:${lookFor(style)}`).digest('hex').slice(0, 40) }),
       },
       body: JSON.stringify({ prompt: dreamImagePrompt({ transcript, title, style }), resolution: '1k', aspect_ratio: '4:5' }),
     })
