@@ -2,7 +2,8 @@
 // the right 150 px and the bottom 400 px (where Instagram puts its own buttons).
 
 import type { Wrapped } from './wrapped'
-import { num } from './wrapped'
+import { num, themePicture } from './wrapped'
+import { DOOR_LOGO_DOOR, DOOR_LOGO_STILL } from '../components/doorLogoShape'
 
 const W = 1080, H = 1920, SIDE = 84
 const NIGHT = '#07090c', PAPER = '#f3ece1', SOFT = 'rgba(243, 236, 225, 0.66)', LAMP = '#f1e3cc', CARD = '#141a22'
@@ -11,6 +12,7 @@ const FONT = '"Albert Sans", -apple-system, system-ui, sans-serif'
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise(resolve => {
     const img = new Image()
+    if (/^https?:/.test(src)) img.crossOrigin = 'anonymous' // without it the finished picture can't be saved
     img.onload = () => resolve(img)
     img.onerror = () => resolve(null)
     img.src = src
@@ -25,22 +27,23 @@ function cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, 
 }
 
 function door(ctx: CanvasRenderingContext2D, x: number, y: number, h: number) {
-  // The logo: a lit door and its light on the floor (same shapes as DoorMark, 20 × 40 units)
-  const u = h / 40
+  // The logo: a lit door over three slices of water (components/DoorLogo)
+  const d = DOOR_LOGO_DOOR
+  ctx.save()
   ctx.fillStyle = LAMP
-  ctx.fillRect(x + 5 * u, y, 10 * u, 25 * u)
-  ctx.globalAlpha = 0.7
-  ctx.fillRect(x + 5 * u, y + 27 * u, 10 * u, 2 * u)
-  ctx.fillRect(x + 6 * u, y + 31 * u, 8 * u, 1.6 * u)
-  ctx.fillRect(x + 7.2 * u, y + 34.6 * u, 5.6 * u, 1.2 * u)
-  ctx.globalAlpha = 1
+  ctx.translate(x, y)
+  ctx.scale(h / 70, h / 70)
+  ctx.translate(-d.x, -d.y)
+  ctx.fillRect(d.x, d.y, d.w, d.h)
+  DOOR_LOGO_STILL.forEach(p => ctx.fill(new Path2D(p)))
+  ctx.restore()
 }
 
 export function wrappedTitle(w: Wrapped): string {
   return w.year ? `My ${w.year} in dreams` : 'My dreams, so far'
 }
 
-export async function renderWrappedImage(w: Wrapped): Promise<Blob> {
+export async function renderWrappedImage(w: Wrapped, style?: string): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = W; canvas.height = H
   const ctx = canvas.getContext('2d')
@@ -51,15 +54,15 @@ export async function renderWrappedImage(w: Wrapped): Promise<Blob> {
   ctx.fillRect(0, 0, W, H)
 
   // Brand line
-  door(ctx, SIDE - 10, 132, 64)
+  door(ctx, SIDE, 124, 84)
   ctx.fillStyle = PAPER
   ctx.font = `400 38px ${FONT}`
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText('Speak with Dreams', SIDE + 30, 182)
+  ctx.fillText('Speak with Dreams', SIDE + 48, 172)
 
   // One door with the picture of what came back most
-  const picture = w.themes[0]?.item.picture ?? 'bed'
-  const img = await loadImage(`/photos/night/${picture}.jpg`)
+  const [lead] = w.themes
+  const img = await loadImage(themePicture(lead, style)) ?? await loadImage(themePicture(lead && { ...lead, picture: undefined }, style))
   const dx = SIDE, dy = 260, dw = 460, dh = 700
   ctx.fillStyle = CARD
   ctx.fillRect(dx, dy, dw, dh)

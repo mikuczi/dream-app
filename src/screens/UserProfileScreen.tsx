@@ -1,28 +1,39 @@
 import { useState, useEffect } from 'react'
 import './UserProfileScreen.css'
-import { fetchPublicProfile, fetchPublicFeed, subscribeFollowCounts } from '../lib/firestore'
+import { fetchPublicProfile, fetchPublicFeed, subscribeFollowers, subscribeFollowing } from '../lib/firestore'
 import { canFollow, followerLabel } from '../lib/followGraph'
 import type { FeedPost } from '../types/dream'
 import { MoodMark } from '../components/MoodMark'
+import { hasPicture, wallBackground } from '../lib/feedPicture'
+import '../components/DreamPost.css'
+import { PeopleScreen, type PeopleTab } from './PeopleScreen'
 
 interface UserProfileScreenProps {
   targetUid: string
   currentUserId?: string
   followingSet?: Set<string>
   onFollow?: (uid: string, name: string, username: string) => void
+  /** Opens the profile of somebody in this person's lists */
+  onOpenProfile: (uid: string) => void
   onBack: () => void
 }
 
-export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFollow, onBack }: UserProfileScreenProps) {
+export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFollow, onOpenProfile, onBack }: UserProfileScreenProps) {
   const [profile, setProfile] = useState<{ name: string; username: string; photoURL?: string; zodiacSign?: string } | null>(null)
   const [dreams,  setDreams]  = useState<FeedPost[]>([])
   const [loading, setLoading] = useState(true)
 
   const isFollowing = followingSet?.has(targetUid) ?? false
-  const [counts, setCounts] = useState<{ followers: number; following: number } | null>(null)
+  const [followers, setFollowers] = useState<string[]>([])
+  const [following, setFollowing] = useState<string[]>([])
+  const [list, setList] = useState<PeopleTab | null>(null)
 
   // Live, so a follow shows up on this profile the moment it is saved
-  useEffect(() => subscribeFollowCounts(targetUid, setCounts), [targetUid])
+  useEffect(() => {
+    const stopFollowers = subscribeFollowers(targetUid, setFollowers)
+    const stopFollowing = subscribeFollowing(targetUid, uids => setFollowing(uids.filter(u => u !== targetUid)))
+    return () => { stopFollowers(); stopFollowing() }
+  }, [targetUid])
 
   useEffect(() => {
     Promise.all([
@@ -72,12 +83,10 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
                 <p className="userprofile-zodiac">{profile.zodiacSign}</p>
               )}
 
-              {counts && (
-                <div className="userprofile-counts">
-                  <span><b>{counts.followers}</b>{followerLabel(counts.followers)}</span>
-                  <span><b>{counts.following}</b>Following</span>
-                </div>
-              )}
+              <div className="userprofile-counts">
+                <button onClick={() => setList('followers')}><b>{followers.length}</b>{followerLabel(followers.length)}</button>
+                <button onClick={() => setList('following')}><b>{following.length}</b>Following</button>
+              </div>
 
               {canFollow(currentUserId, targetUid) && (
                 <button
@@ -88,8 +97,6 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
                 </button>
               )}
             </div>
-
-            <div className="userprofile-divider" />
 
             {/* Public dreams */}
             <div className="userprofile-dreams-header">
@@ -103,20 +110,20 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
               </div>
             ) : (
               <div className="userprofile-dreams">
-                {dreams.map(d => (
-                  <div key={d.id} className="userprofile-dream-card">
-                    <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={22} /></span>
-                    <div className="userprofile-dream-body">
-                      <h3 className="userprofile-dream-title">{d.title}</h3>
-                      <p className="userprofile-dream-text">
-                        {d.transcript.slice(0, 100)}{d.transcript.length > 100 ? '…' : ''}
-                      </p>
-                      <div className="userprofile-dream-tags">
-                        {d.tags.slice(0, 3).map(t => <span key={t} className="userprofile-dream-tag">{t}</span>)}
+                {dreams.map(d => {
+                  const visual = wallBackground(d.imageUrl, d.mood)
+                  const picture = hasPicture(visual)
+                  return (
+                    <article key={d.id} className={`userprofile-dream ${picture ? '' : 'is-words'}`}>
+                      {picture && <div className="post-picture" style={{ background: visual }} />}
+                      <div className="userprofile-dream-body">
+                        <h3 className="post-title">{d.title}</h3>
+                        <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={20} /></span>
+                        <p className="post-text">{d.transcript.slice(0, 160)}{d.transcript.length > 160 ? '…' : ''}</p>
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    </article>
+                  )
+                })}
               </div>
             )}
 
@@ -128,6 +135,26 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
           </div>
         )}
       </div>
+
+      {list && profile && (
+        <div className="overlay-screen screen-enter">
+          <PeopleScreen
+            tab={list}
+            onTab={setList}
+            of={profile.name}
+            me={currentUserId}
+            iFollow={followingSet}
+            hasAccount
+            following={following}
+            followers={followers}
+            onFollow={(uid, name, username) => onFollow?.(uid, name, username)}
+            onOpen={onOpenProfile}
+            onInvite={() => {}}
+            onSignIn={() => {}}
+            onBack={() => setList(null)}
+          />
+        </div>
+      )}
     </div>
   )
 }

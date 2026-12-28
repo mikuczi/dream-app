@@ -3,6 +3,7 @@
 
 import type { Dream, DreamMood } from '../types/dream'
 import { themesIn, type Theme } from '../data/themes.ts'
+import { nightPicture } from '../data/pictureStyles.ts'
 import { isBeing, isPlace } from '../data/tagKinds.ts'
 
 /** Words a minute when a dream is said out loud at an easy pace */
@@ -26,7 +27,12 @@ export interface Wrapped {
   longest: { id: string; title: string; words: number } | null
   /** The clearest dream, only when clarity was really set (not every dream on the same default) */
   clearest: { id: string; title: string; clarity: number } | null
-  themes: Counted<Theme>[]
+  /** The latest dreams in the order they were told, the longest one always among them */
+  lines: { title: string; words: number; longest: boolean }[]
+  /** Pictures made from the dreams themselves, oldest first */
+  pictures: { url: string; title: string }[]
+  /** With the picture of the latest dream it was in, when there is one */
+  themes: (Counted<Theme> & { picture?: string })[]
   people: Counted<string>[]
   places: Counted<string>[]
   moods: Counted<DreamMood>[]
@@ -38,6 +44,9 @@ export interface Wrapped {
   lucid: number
   personality: Personality
 }
+
+const LINES = 11
+const PICTURES = 9
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -133,6 +142,15 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
     ? [...dreams].sort((a, b) => (b.clarity ?? 0) - (a.clarity ?? 0) || wordCount(b.transcript) - wordCount(a.transcript))[0]
     : null
 
+  const inOrder = [...dreams].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const spoken = inOrder.filter(d => wordCount(d.transcript) > 0)
+  const latest = spoken.slice(-LINES)
+  if (longest && !latest.some(d => d.id === longest.id)) latest[0] = spoken.find(d => d.id === longest.id) ?? latest[0]
+  const lines = latest.map(d => ({ title: d.title || 'Untitled dream', words: wordCount(d.transcript), longest: d.id === longest?.id }))
+
+  // Only pictures made from the dream. One about something personal stays out, like its theme below.
+  const pictured = inOrder.filter(d => d.imageUrl && !themesIn(d.transcript, d.tags).some(f => f.theme.personal))
+
   // Themes: each counted once per dream. Personal ones (someone who died, being seen...) stay out
   // of a card made to be shared; scenery only leads when nothing else came back as often.
   const themeCount = new Map<string, number>()
@@ -145,6 +163,7 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
     .map(([id, count]) => ({ item: themeById.get(id)!, count }))
     .sort((a, b) => b.count - a.count || Number(Boolean(a.item.quiet)) - Number(Boolean(b.item.quiet)))
     .slice(0, 3)
+    .map(t => ({ ...t, picture: [...pictured].reverse().find(d => themesIn(d.transcript, d.tags).some(f => f.theme.id === t.item.id))?.imageUrl }))
 
   const people = new Map<string, number>(), places = new Map<string, number>()
   dreams.forEach(d => new Set((d.tags ?? []).map(t => t.trim()).filter(Boolean)).forEach(tag => {
@@ -173,6 +192,8 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
     busiestMonth: month && dreams.length >= 3 ? { month: MONTHS[month.item], dreams: month.count } : null,
     longest: longest && longest.words > 0 ? longest : null,
     clearest: clearestDream ? { id: clearestDream.id, title: clearestDream.title || 'Untitled dream', clarity: clearestDream.clarity } : null,
+    lines,
+    pictures: pictured.slice(pictured.length === 7 ? -6 : -PICTURES).map(d => ({ url: d.imageUrl!, title: d.title || 'Untitled dream' })),
     themes,
     people: top(people, 3),
     places: top(places, 3),
@@ -185,13 +206,14 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
   }
 }
 
-export type CardId = 'intro' | 'count' | 'words' | 'themes' | 'cast' | 'moods' | 'again' | 'streak' | 'type' | 'summary'
+export type CardId = 'intro' | 'count' | 'words' | 'pictures' | 'themes' | 'cast' | 'moods' | 'again' | 'streak' | 'type' | 'summary'
 
 /** Which cards to show: only the ones with something true to say */
 export function cardsFor(w: Wrapped): CardId[] {
   if (w.dreams === 0) return ['intro']
   const cards: CardId[] = ['intro', 'count']
   if (w.words > 0) cards.push('words')
+  if (w.pictures.length >= 2) cards.push('pictures')
   if (w.themes.length) cards.push('themes')
   if (w.people.length || w.places.length) cards.push('cast')
   if (w.withMood) cards.push('moods')
@@ -201,6 +223,9 @@ export function cardsFor(w: Wrapped): CardId[] {
   cards.push('summary')
   return cards
 }
+
+/** The picture for what came back: from the person's own dream, else the one that comes with the app, in their look */
+export const themePicture = (t?: Wrapped['themes'][number], style?: string): string => t?.picture ?? nightPicture(t?.item.picture ?? 'bed', style)
 
 /** 12345 → "12,345" */
 export function num(n: number): string {

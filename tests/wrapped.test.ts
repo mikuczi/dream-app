@@ -96,3 +96,24 @@ test('dream personality: lucid wins when a third were lucid, else the top theme,
   assert.equal(personalityOf({ dreams: 2, lucid: 0, themes: [] }).id, 'keeper')
   assert.equal(personalityOf({ dreams: 12, lucid: 0, themes: [] }).id, 'teller')
 })
+
+test('own pictures: from real dreams only, never a personal one, and a card once there are two', () => {
+  const w = buildWrapped([
+    dream({ createdAt: '2026-02-03T07:00:00', transcript: 'A flood again in the street', imageUrl: 'b.jpg' }),
+    dream({ createdAt: '2026-02-01T07:00:00', transcript: 'I was swimming in a lake', imageUrl: 'a.jpg' }),
+    dream({ createdAt: '2026-04-01T07:00:00', transcript: 'My grandmother who died was in the water', imageUrl: 'private.jpg' }),
+    dream({ createdAt: '2026-04-02T07:00:00', transcript: 'The sea', thumbnailUrl: 'stock.jpg' }),
+  ], NOW)
+  assert.deepEqual(w.pictures.map(p => p.url), ['a.jpg', 'b.jpg'])
+  assert.equal(w.themes[0].item.id, 'water')
+  assert.equal(w.themes[0].picture, 'b.jpg')
+  assert.ok(cardsFor(w).includes('pictures'))
+})
+
+test('the lines always hold the longest dream, in the order they were told', () => {
+  const ds = Array.from({ length: 20 }, (_, i) => dream({ createdAt: `2026-03-${String(i + 1).padStart(2, '0')}T07:00:00`, transcript: i === 2 ? 'a very long dream about a train' : 'short one' }))
+  const w = buildWrapped(ds, NOW)
+  assert.equal(w.lines.length, 11)
+  assert.deepEqual(w.lines.map(l => l.longest).indexOf(true), 0)
+  assert.equal(w.lines.filter(l => l.longest).length, 1)
+})

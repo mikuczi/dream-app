@@ -14,10 +14,9 @@
 .me-counts b { font-weight: 600; color: var(--text-primary); }
 
 /* Stays at the top while the journal scrolls under it */
-.me-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 24px; padding: calc(var(--top) - 34px) 20px 0; margin-top: -8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.me-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 24px; padding: calc(var(--top) - 34px) 20px 0; margin-top: -8px; background: var(--bg); }
 .me-tabs button { position: relative; height: 48px; font-size: 17px; font-weight: 500; color: var(--text-tertiary); }
 .me-tabs button[aria-selected=true] { color: var(--text-primary); }
-.me-tabs button[aria-selected=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--lamp); }
 
 .me-profile section { padding: 28px 20px 0; }
 .me-profile h2 { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }

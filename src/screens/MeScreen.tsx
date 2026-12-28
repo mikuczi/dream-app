@@ -186,7 +186,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
             <section className="me-rows">
               {whatsappReady && <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />}
               <Row label="Dreams wrapped" detail="Your year in dreams, to look back on and share" onClick={onWrapped} />
-              <Row label="Invite a friend" onClick={onInvite} />
+              <Row label="Invite a friend" detail="10 more readings and pictures for you both" onClick={onInvite} />
               <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />
               {dreams.length > 0 && <Row label="Export my dreams" onClick={() => exportDreams(dreams, user.name)} />}
               <Row label="Settings" onClick={onSettings} />

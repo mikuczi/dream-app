@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import './InstallScreen.css'
-import { DoorMark } from '../components/DoorMark'
+import { DoorLogo } from '../components/DoorLogo'
 
 const BENEFITS = [
   {
@@ -48,7 +48,7 @@ export function InstallScreen({ deferredPrompt, onInstalled, onSkip }: InstallSc
 
       {/* ── Top: visual + wordmark ────────────────────────── */}
       <div className="install-top">
-        <DoorMark size={120} />
+        <DoorLogo size={120} />
         <h1 className="install-wordmark">Speak with Dreams</h1>
         <p className="install-subtitle">Your dream journal, always within reach.</p>
       </div>

@@ -344,19 +344,6 @@ export async function repairFollowGraph(myUid: string, myName: string, following
   }
 }
 
-/** Live follower and following counts of anybody (members can read the follow graph). */
-export function subscribeFollowCounts(uid: string, onUpdate: (c: { followers: number; following: number }) => void): Unsubscribe {
-  if (!db) return () => {}
-  const counts = { followers: 0, following: 0 }
-  const a = onSnapshot(collection(db, 'users', uid, 'followers'), snap => {
-    counts.followers = snap.docs.filter(d => d.id !== uid).length; onUpdate({ ...counts })
-  }, err => console.warn('[followers] could not load:', err.code))
-  const b = onSnapshot(collection(db, 'users', uid, 'following'), snap => {
-    counts.following = snap.docs.filter(d => d.id !== uid).length; onUpdate({ ...counts })
-  }, err => console.warn('[following] could not load:', err.code))
-  return () => { a(); b() }
-}
-
 export async function fetchFollowing(uid: string): Promise<Follow[]> {
   if (!db) return []
   const snap = await getDocs(collection(db, 'users', uid, 'following'))
@@ -523,7 +510,7 @@ export async function fetchPublicProfile(
   const snap = await getDoc(doc(db, 'users', uid))
   if (!snap.exists()) return null
   const d = snap.data()
-  return { name: d.name, username: d.username ?? '', photoURL: d.photoURL, zodiacSign: d.zodiacSign, tier: d.tier }
+  return { name: d.name || 'Dreamer', username: d.username ?? '', photoURL: d.photoURL, zodiacSign: d.zodiacSign, tier: d.tier }
 }
 
 // ── Circle invitations ────────────────────────────────────

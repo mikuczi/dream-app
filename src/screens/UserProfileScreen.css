@@ -4,36 +4,19 @@
   background: var(--bg);
   display: flex;
   flex-direction: column;
-  z-index: 50;
 }
 
 .userprofile-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  padding-top: calc(16px + var(--safe-area-top));
-  border-bottom: 1px solid var(--border);
+  padding: calc(8px + var(--safe-area-top)) 8px 4px;
   flex-shrink: 0;
 }
 
-.userprofile-back {
-  background: none;
-  border: none;
-  color: var(--text-primary);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+.userprofile-back { display: grid; place-items: center; width: 44px; height: 44px; color: var(--text-primary); -webkit-tap-highlight-color: transparent; }
 
-.userprofile-header-title {
-  font-family: var(--font-ui);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
+.userprofile-header-title { font-size: 17px; font-weight: 600; color: var(--text-primary); }
 
 .userprofile-scroll {
   flex: 1;
@@ -46,16 +29,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 32px 24px 24px;
+  padding: 12px 24px 24px;
   gap: 8px;
 }
 
 .userprofile-avatar {
-  width: 72px;
-  height: 72px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -76,151 +58,42 @@
   color: var(--text-secondary);
 }
 
-.userprofile-name {
-  font-family: var(--font-display);
-  font-size: 24px;
-  color: var(--text-primary);
-  margin: 0;
-}
+.userprofile-name { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; color: var(--text-primary); }
 
-.userprofile-username {
-  font-family: var(--font-ui);
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin: 0;
-}
+.userprofile-username { font-size: 15px; color: var(--text-secondary); }
 
-.userprofile-zodiac {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  text-transform: capitalize;
-  margin: 0;
-}
+.userprofile-zodiac { font-size: 15px; color: var(--text-secondary); text-transform: capitalize; }
 
-.userprofile-follow-btn {
-  margin-top: 8px;
-  padding: 10px 28px;
-  border-radius: 24px;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s, background 0.15s;
-  background: rgba(241, 227, 204, 0.15);
-  border: 1px solid rgba(241, 227, 204, 0.35);
-  color: var(--accent);
-}
+.userprofile-follow-btn { margin-top: 10px; height: 44px; padding: 0 28px; border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font-size: 15px; font-weight: 500; transition: opacity 0.15s; -webkit-tap-highlight-color: transparent; }
 
-.userprofile-follow-btn.following {
-  background: transparent;
-  border: 1px solid var(--border-strong);
-  color: var(--text-secondary);
-}
+.userprofile-follow-btn.following { color: var(--text-secondary); }
 
 .userprofile-follow-btn:active { opacity: 0.7; }
 
-/* ── Divider ──────────────────────────────────────────── */
-.userprofile-divider {
-  height: 1px;
-  background: var(--border);
-  margin: 0 20px;
-}
-
 /* ── Dreams list ──────────────────────────────────────── */
-.userprofile-dreams-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 20px 12px;
-}
+.userprofile-dreams-header { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px; }
 
-.userprofile-dreams-title {
-  font-family: var(--font-display);
-  font-size: 18px;
-  color: var(--text-primary);
-}
+.userprofile-dreams-title { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; color: var(--text-primary); }
 
-.userprofile-dreams-count {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
+.userprofile-dreams-count { font-size: 15px; color: var(--text-secondary); }
 
-.userprofile-dreams {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 0 16px;
-}
+.userprofile-dreams { display: flex; flex-direction: column; gap: 32px; }
 
-.userprofile-dream-card {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
+.userprofile-dream-body .post-text { grid-column: 1 / -1; }
+.userprofile-dream.is-words .userprofile-dream-body { padding-top: 0; }
+.userprofile-dream.is-words .post-title { font-size: 26px; font-weight: 300; line-height: 1.12; letter-spacing: -0.025em; }
+.userprofile-dream.is-words .post-text { margin-top: 10px; font-size: 17px; line-height: 1.5; -webkit-line-clamp: 6; }
+.userprofile-dream-mood { display: flex; padding-top: 1px; color: var(--text-secondary); }
 
-.userprofile-dream-mood {
-  font-size: 20px;
-  flex-shrink: 0;
-  line-height: 1;
-  margin-top: 2px;
-}
-
-.userprofile-dream-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.userprofile-dream-title {
-  font-family: var(--font-display);
-  font-size: 15px;
-  color: var(--text-primary);
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.userprofile-dream-text {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin: 0;
-  line-height: 1.5;
-}
-
-.userprofile-dream-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
-}
-
-.userprofile-dream-tag {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 2px 6px;
-}
+.userprofile-dream-body { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 12px 16px 0; }
 
 /* ── Empty / loading ──────────────────────────────────── */
 .userprofile-empty {
   text-align: center;
   padding: 48px 24px;
   font-family: var(--font-ui);
-  font-size: 14px;
-  color: var(--text-tertiary);
+  font-size: 17px;
+  color: var(--text-secondary);
 }
 
 .userprofile-loading {
@@ -238,8 +111,8 @@
 }
 
 .userprofile-avatar-skel {
-  width: 72px;
-  height: 72px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   background: var(--bg-elevated);
   animation: upSkel 1.4s ease-in-out infinite;
@@ -254,5 +127,5 @@
 }
 
 .userprofile-counts { display: flex; gap: 22px; margin-top: 6px; font-family: var(--font-ui); font-size: 15px; color: var(--text-secondary); }
-.userprofile-counts span { display: flex; align-items: baseline; gap: 6px; }
+.userprofile-counts button { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .userprofile-counts b { font-weight: 600; color: var(--text-primary); }

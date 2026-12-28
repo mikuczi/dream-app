@@ -19,7 +19,7 @@ const MESSAGES: Record<string, string> = {
   not_connected: 'Dream reading isn\'t connected yet.',
   sign_in_required: 'Sign in to have your dreams read.',
   daily_limit: 'You\'ve used today\'s dream readings. More tomorrow.',
-  free_limit: 'You\'ve used your free readings. You get one more at the start of each month.',
+  free_limit: 'You’ve used your free readings. One more comes each month, or invite a friend and you both get 10.',
   dream_too_long: 'This dream is too long to read in one go.',
   empty_dream: 'There\'s nothing to read yet.',
   refusal: 'This dream couldn\'t be read.',
@@ -27,7 +27,7 @@ const MESSAGES: Record<string, string> = {
   offline: 'No connection. Your dream is saved; try the reading again later.',
   server_error: 'The reading didn’t come through. Your dream is saved; try again.',
   image_not_connected: 'Dream pictures aren’t switched on yet.',
-  image_daily_limit: 'That’s today’s dream pictures. More tomorrow.',
+  image_daily_limit: 'That’s today’s dream pictures. More tomorrow, or invite a friend and you both get 10.',
   image_refusal: 'This dream couldn’t be pictured.',
   image_timeout: 'The picture took too long. Try again.',
   image_busy: 'Lots of pictures being made right now. Try again in a minute.',
@@ -96,7 +96,7 @@ export async function requestDreamImage(dream: Dream, style?: string): Promise<s
   return body.imageUrl
 }
 
-/** The dream's picture: the one made from it, else the stock photo it got on saving. */
+/** The dream's picture: the one made from it. Older dreams may still have the stock photo they got on saving. */
 export const dreamPicture = (dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'>) => dream.imageUrl || dream.thumbnailUrl
 
 /** The fields a reading adds to a saved dream. Keeps the dreamer's own title and tags first. */

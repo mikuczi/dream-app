@@ -19,7 +19,7 @@ export function categoryOf(action: string): Category {
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
 const num = (v: unknown) => (typeof v === 'number' ? v : 0)
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
-const tier = (v: unknown) => TIER_LABEL[v === 'premium' || v === 'ai' ? v : 'free']
+const tier = (v: unknown) => TIER_LABEL[v === 'premium' || v === 'ai' || v === 'tester' ? v : 'free']
 const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 
 interface Described { Icon: LucideIcon; tone: string; text: ReactNode; chips: string[] }

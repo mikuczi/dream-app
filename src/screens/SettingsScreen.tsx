@@ -3,7 +3,6 @@ import { Capacitor } from '@capacitor/core'
 import './SettingsScreen.css'
 import type { User } from '../types/dream'
 import type { UserSettings } from '../lib/userSettings'
-import { profileLink } from '../lib/userSettings'
 import { askNotificationPermission, notificationPermission, type NotifPermission } from '../lib/reminders'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
 import { getZodiacSign } from '../utils/astro'
@@ -12,7 +11,7 @@ import { savedLanguage, saveLanguage, voiceLanguages, type VoiceLanguage } from 
 import { canTranscribe } from '../lib/transcribe'
 import { whatsappReady } from '../lib/whatsappLink'
 import { StylePicker } from '../components/StylePicker'
-import { canChooseStyle } from '../data/pictureStyles'
+import { DEFAULT_STYLE, canChooseStyle } from '../data/pictureStyles'
 import { FREE_PATTERN_DAYS, FREE_READINGS } from '../lib/plan'
 import type { DeleteResult } from '../lib/deleteAccount'
 
@@ -24,6 +23,7 @@ interface SettingsScreenProps {
   /** Signed in with Google (not a device-only account) */
   hasAccount: boolean
   paid: boolean
+  tester: boolean
   onChangeSettings: (next: UserSettings) => void
   onChangeProfile: (patch: { username?: string; dob?: string }) => Promise<ProfileResult>
   onInvite: () => void
@@ -82,7 +82,7 @@ function Row({ label, sub, children, onClick, danger }: { label: string; sub?: R
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -188,7 +188,7 @@ export function SettingsScreen({
         )}
 
         <Group title="Your plan" delay={150}>
-          <Row label={paid ? 'Premium' : 'Free'} sub="As many dreams as you like" />
+          <Row label={tester ? 'Tester' : paid ? 'Premium' : 'Free'} sub={tester ? 'No limits' : 'As many dreams as you like'} />
           <Row label="AI readings" sub={paid ? 'For every dream' : `${FREE_READINGS}, then 1 a month`} />
           <Row label="Patterns" sub={paid ? 'From all your dreams' : `From the last ${FREE_PATTERN_DAYS} days`} />
           {hasAccount && (
@@ -245,7 +245,7 @@ export function SettingsScreen({
 
         {canChooseStyle && (
           <Group title="Dream pictures" delay={270} note="New pictures use this look. Pictures you already have stay as they are.">
-            <div className="st-styles"><StylePicker value={settings.imageStyle} onChange={imageStyle => onChangeSettings({ ...settings, imageStyle })} /></div>
+            <div className="st-styles"><StylePicker value={settings.imageStyle ?? DEFAULT_STYLE} onChange={imageStyle => onChangeSettings({ ...settings, imageStyle })} /></div>
           </Group>
         )}
 
@@ -266,7 +266,7 @@ export function SettingsScreen({
         </Group>
 
         <Group title="Friends" delay={360}>
-          <Row label="Invite friends" sub={hasAccount && user?.username ? profileLink(user.username).replace(/^https?:\/\//, '') : 'Share the app with someone'} onClick={onInvite} />
+          <Row label="Invite a friend" sub="10 more readings and pictures for you both" onClick={onInvite} />
           {whatsappReady && <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />}
           {onWrapped && <Row label="Dreams wrapped" sub="Your year in dreams" onClick={onWrapped} />}
         </Group>

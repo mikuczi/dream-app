@@ -6,7 +6,7 @@
  * The key stays on this server; the app never sees it.
  */
 import crypto from 'crypto'
-import { isDrawn, lookFor } from './pictureStyles.js'
+import { isStaged, lookFor } from './pictureStyles.js'
 
 const API = 'https://api.higgsfield.ai'
 const MODEL = process.env.HF_IMAGE_MODEL || 'meta/muse-image-2.0/text-to-image'
@@ -22,15 +22,17 @@ const auth = () => ({ Authorization: `Key ${process.env.HF_API_KEY_ID}:${process
 /** The picture prompt: the dream's own words, with the look the dreamer chose (pictureStyles.js). */
 export function dreamImagePrompt({ transcript, title, style }) {
   const words = transcript.replace(/\s+/g, ' ').trim().slice(0, 1200)
-  const drawn = isDrawn(style)
+  const staged = isStaged(style)
   return [
-    `${drawn ? 'One picture made' : 'A single still frame'} from somebody's dream${title ? `, "${title}"` : ''}.`,
+    `${staged ? 'A single still frame' : 'One abstract picture made'} from somebody's dream${title ? `, "${title}"` : ''}.`,
     `The dream, in the dreamer's words: ${words}`,
-    ...(drawn
-      ? ['Choose the one moment of this dream that is easiest to picture and build the whole picture from it, using only the place, the objects, the animals and the people the dream names.']
-      : ['Show the one moment of this dream that is easiest to picture, as if a camera had been standing inside it:',
-         'the place, the objects and, only if the dream names them, the people, seen from a little distance, nobody looking into the lens.']),
+    ...(staged
+      ? ['Show the one moment of this dream that is easiest to picture, as if a camera had been standing inside it:',
+         'the place, the objects and, only if the dream names them, the people, seen from a little distance, nobody looking into the lens.']
+      : ['Do not illustrate the scene. Take only the one or two things that carry this dream and reduce each to a single large, plain shape; leave out the room, the furniture, the scenery, every other object and every small detail.',
+         'The picture works through shape, weight and empty space. One of the shapes can still be recognised after a moment; use nothing the dream does not name.']),
     lookFor(style),
+    ...(staged ? [] : ['Never a photograph, never realistic, never a 3D render.']),
     'No text, letters, captions, logos or watermarks anywhere in the picture.',
   ].join(' ')
 }

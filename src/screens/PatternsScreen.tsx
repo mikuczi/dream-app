@@ -4,6 +4,7 @@ import type { Dream } from '../types/dream'
 import type { ActiveView } from '../components/BottomBar'
 import { MoodMark } from '../components/MoodMark'
 import { TwinDoors } from '../components/TwinDoors'
+import { nightPicture } from '../data/pictureStyles'
 import { DoorMark } from '../components/DoorMark'
 import { Words } from '../components/Glyphs'
 import { ownWords, readLastDreams, returning, told, whenTold, type Returning, type Told } from '../lib/reading'
@@ -14,6 +15,8 @@ import { buildConstellation } from '../utils/dreamConstellation'
 
 interface PatternsScreenProps {
   dreams: Dream[]
+  /** The look they chose for their dream pictures */
+  pictureStyle?: string
   /** Dreams from before the free 30 days, which these patterns leave out */
   older: number
   onPlan: () => void
@@ -37,11 +40,11 @@ const MORE: { view: ActiveView | 'search'; label: string }[] = [
 
 const MOOD_WORD: Record<string, string> = { peaceful: 'Peaceful', joyful: 'Joyful', anxious: 'Uneasy', scary: 'Frightening', strange: 'Strange' }
 const wait = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
-const pictureOf = (t: Told, lead?: string) => `/photos/night/${(t.found.find(f => f.theme.id === lead) ?? t.found[0])?.theme.picture ?? 'bed'}.jpg`
+const pictureOf = (t: Told, lead?: string, style?: string) => nightPicture((t.found.find(f => f.theme.id === lead) ?? t.found[0])?.theme.picture ?? 'bed', style)
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
 /** The last seven dreams as doors. The ones with the returning picture in them are lit. */
-function Doors({ last, lead, open, onPick }: { last: Told[]; lead?: string; open: number; onPick: (i: number) => void }) {
+function Doors({ last, lead, open, style, onPick }: { last: Told[]; lead?: string; open: number; style?: string; onPick: (i: number) => void }) {
   // The doors are narrow, so a finger anywhere on the row opens the nearest one
   function pick(e: PointerEvent<HTMLDivElement>) {
     let best = open, gap = Infinity
@@ -56,7 +59,7 @@ function Doors({ last, lead, open, onPick }: { last: Told[]; lead?: string; open
       {last.map((t, i) => (
         <button key={t.dream.id} aria-pressed={i === open} aria-label={`${whenTold(t.dream.createdAt)}: ${t.dream.title}`}
           className={`${i === open ? 'is-open' : ''} ${!lead || t.found.some(f => f.theme.id === lead) ? 'is-lit' : ''}`}
-          style={{ backgroundImage: `url(${pictureOf(t, lead)})` }} onClick={e => { if (e.detail === 0) onPick(i) }} />
+          style={{ backgroundImage: `url(${pictureOf(t, lead, style)})` }} onClick={e => { if (e.detail === 0) onPick(i) }} />
       ))}
     </div>
   )
@@ -140,12 +143,12 @@ function Felt({ last, onOpen }: { last: Told[]; onOpen: () => void }) {
   )
 }
 
-function Came({ r, open, onToggle, onOpenDream }: { r: Returning; open: boolean; onToggle: () => void; onOpenDream: (d: Dream) => void }) {
+function Came({ r, open, style, onToggle, onOpenDream }: { r: Returning; open: boolean; style?: string; onToggle: () => void; onOpenDream: (d: Dream) => void }) {
   const n = r.in.length
   return (
     <li className={open ? 'is-open' : ''}>
       <button className="pt-came-head" aria-expanded={open} onClick={onToggle}>
-        <i style={{ backgroundImage: `url(/photos/night/${r.theme.picture}.jpg)` }} />
+        <i style={{ backgroundImage: `url(${nightPicture(r.theme.picture, style)})` }} />
         <span>{r.theme.label}<small>{n === 1 ? 'Once' : `In ${n} dreams`}</small></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
       </button>
@@ -176,7 +179,7 @@ function Older({ n, onPlan }: { n: number; onPlan: () => void }) {
   )
 }
 
-export function PatternsScreen({ dreams, older, onPlan, twin, onTwin, onOpen, onOpenDream, onSearch, onRecord }: PatternsScreenProps) {
+export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTwin, onOpen, onOpenDream, onSearch, onRecord }: PatternsScreenProps) {
   const now = useMemo(() => new Date(), [])
   const list = useMemo(() => told(dreams), [dreams])
   const reading = useMemo(() => readLastDreams(dreams, now), [dreams, now])
@@ -214,7 +217,7 @@ export function PatternsScreen({ dreams, older, onPlan, twin, onTwin, onOpen, on
           <h1><Words text={reading.headline} start={80} /></h1>
 
           <div className="rise" style={wait(320)}>
-            <Doors last={reading.last} lead={lead?.id} open={open} onPick={i => setPicked(reading.last[i].dream.id)} />
+            <Doors last={reading.last} lead={lead?.id} open={open} style={pictureStyle} onPick={i => setPicked(reading.last[i].dream.id)} />
             <button className="pt-quote pt-quote-main" key={now7.dream.id} onClick={() => onOpenDream(now7.dream)}>
               “{ownWords(now7, now7.found.some(f => f.theme.id === lead?.id) ? lead : now7.found[0]?.theme)}”
               <small>{now7.dream.title}, {whenTold(now7.dream.createdAt).replace(/^(On|Last)/, w => w.toLowerCase())}</small>
@@ -243,7 +246,7 @@ export function PatternsScreen({ dreams, older, onPlan, twin, onTwin, onOpen, on
                 <span className="pt-twin-say">{twin.found ? `${twin.found.name} also dreams of ${inWords(twin.found.shared.slice(0, 2))}.` : 'Somebody out there dreams like you.'}</span>
                 <span className="pt-twin-go">{twin.found ? 'Meet them' : twin.on ? 'Look again' : 'Find my twin'}</span>
               </span>
-              <TwinDoors height={132} state={twin.found ? 'met' : 'alone'} shows={twin.found?.shared[0] ?? twin.pictures[0]} />
+              <TwinDoors height={132} pictureStyle={pictureStyle} state={twin.found ? 'met' : 'alone'} shows={twin.found?.shared[0] ?? twin.pictures[0]} />
             </button>
           )}
           <Felt last={reading.last} onOpen={() => onOpen('dashboard')} />
@@ -255,7 +258,7 @@ export function PatternsScreen({ dreams, older, onPlan, twin, onTwin, onOpen, on
         {others.length > 0 && (
           <section className="pt-came">
             <h2>What else was there</h2>
-            <ul>{others.map(r => <Came key={r.theme.id} r={r} open={openId === r.theme.id} onToggle={() => setOpenId(o => (o === r.theme.id ? null : r.theme.id))} onOpenDream={onOpenDream} />)}</ul>
+            <ul>{others.map(r => <Came key={r.theme.id} r={r} open={openId === r.theme.id} style={pictureStyle} onToggle={() => setOpenId(o => (o === r.theme.id ? null : r.theme.id))} onOpenDream={onOpenDream} />)}</ul>
           </section>
         )}
 

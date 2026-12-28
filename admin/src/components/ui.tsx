@@ -106,6 +106,7 @@ export function Empty({ icon, title, children }: { icon: ReactNode; title: strin
 }
 
 export function PlanBadge({ tier, quietFree = false }: { tier: Tier; quietFree?: boolean }) {
+  if (tier === 'tester') return <span className="badge">Tester</span>
   if (tier) return <span className="badge badge--premium"><Star />Premium</span>
   return quietFree ? <span className="faint" style={{ fontSize: 12.5 }}>Free</span> : <span className="badge">Free</span>
 }

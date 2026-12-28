@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import './PeopleScreen.css'
 import { fetchPublicProfile } from '../lib/firestore'
 import { DoorMark } from '../components/DoorMark'
+import { PostAvatar } from '../components/DreamPost'
 
 export type PeopleTab = 'following' | 'followers'
 interface Person { name: string; username: string; photoURL?: string }
@@ -13,6 +14,12 @@ interface PeopleScreenProps {
   hasAccount: boolean
   following: string[]
   followers: string[]
+  /** Whose lists these are. Left out for my own. */
+  of?: string
+  /** My own id: no follow button next to myself in somebody else's list */
+  me?: string
+  /** Who I follow, when the lists are somebody else's */
+  iFollow?: Set<string>
   onFollow: (uid: string, name: string, username: string) => void
   onOpen: (uid: string) => void
   onInvite: () => void
@@ -22,11 +29,12 @@ interface PeopleScreenProps {
   loadProfile?: (uid: string) => Promise<Person | null>
 }
 
-export function PeopleScreen({ tab, onTab, hasAccount, following, followers, onFollow, onOpen, onInvite, onSignIn, onBack, loadProfile = fetchPublicProfile }: PeopleScreenProps) {
+export function PeopleScreen({ tab, onTab, hasAccount, following, followers, of, me, iFollow, onFollow, onOpen, onInvite, onSignIn, onBack, loadProfile = fetchPublicProfile }: PeopleScreenProps) {
   const [people, setPeople] = useState<Record<string, Person | null>>({})
   // Someone unfollowed here stays on the list until it is closed, so a wrong tap can be undone
   const [seen] = useState(() => new Set(following))
-  const uids = tab === 'followers' ? followers : [...new Set([...following, ...seen])]
+  const mine = !of
+  const uids = tab === 'followers' ? followers : mine ? [...new Set([...following, ...seen])] : following
 
   const missing = uids.filter(u => !(u in people)).join(' ')
   useEffect(() => {
@@ -42,7 +50,8 @@ export function PeopleScreen({ tab, onTab, hasAccount, following, followers, onF
     <div className="people">
       <header className="people-head">
         <button className="people-back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
-        <div className="me-tabs" role="tablist">
+        {of && <h1>{of}</h1>}
+        <div className="people-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'following'} onClick={() => onTab('following')}>Following</button>
           <button role="tab" aria-selected={tab === 'followers'} onClick={() => onTab('followers')}>Followers</button>
         </div>
@@ -51,30 +60,30 @@ export function PeopleScreen({ tab, onTab, hasAccount, following, followers, onF
       {uids.length === 0 ? (
         <div className="jn-empty">
           <DoorMark size={72} lit={false} />
-          <h2>{tab === 'following' ? 'You don’t follow anyone yet.' : 'No followers yet.'}</h2>
-          <p>{!hasAccount
+          <h2>{tab === 'followers' ? 'No followers yet.' : mine ? 'You don’t follow anyone yet.' : `${of} doesn’t follow anyone yet.`}</h2>
+          {mine && <p>{!hasAccount
             ? (canSignIn ? 'Sign in first. Then you can follow people and they can follow you.' : 'Following people opens together with signing in. Both are coming soon.')
             : tab === 'following'
               ? 'Invite someone whose dreams you’d like to hear about.'
-              : 'Send your link to people you trust. They only see dreams you choose to share.'}</p>
-          {(hasAccount || canSignIn) && <button className="btn-primary" onClick={hasAccount ? onInvite : onSignIn}>{hasAccount ? 'Invite a friend' : 'Sign in'}</button>}
+              : 'Send your link to people you trust. They only see dreams you choose to share.'}</p>}
+          {mine && (hasAccount || canSignIn) && <button className="btn-primary" onClick={hasAccount ? onInvite : onSignIn}>{hasAccount ? 'Invite a friend' : 'Sign in'}</button>}
         </div>
       ) : (
         <ul className="people-list">
           {uids.map(uid => {
             const p = people[uid]
-            if (p === undefined) return <li key={uid} className="is-loading" aria-hidden="true"><span className="people-photo" /><span className="people-name"><b /></span></li>
+            if (p === undefined) return <li key={uid} className="is-loading" aria-hidden="true"><span className="post-avatar" /><span className="people-name"><b /></span></li>
             if (p === null) return null
-            const on = following.includes(uid)
+            const on = iFollow ? iFollow.has(uid) : following.includes(uid)
             return (
               <li key={uid}>
                 <button className="people-who" onClick={() => onOpen(uid)}>
-                  <span className="people-photo">{p.photoURL ? <img src={p.photoURL} alt="" /> : p.name.slice(0, 1).toUpperCase()}</span>
+                  <PostAvatar name={p.name} photo={p.photoURL} />
                   <span className="people-name"><b>{p.name}</b>{p.username && <small>@{p.username}</small>}</span>
                 </button>
-                <button className={`people-follow ${on ? 'is-on' : ''}`} onClick={() => onFollow(uid, p.name, p.username)} aria-label={`${on ? 'Unfollow' : 'Follow'} ${p.name}`}>
-                  {on ? 'Following' : tab === 'followers' ? 'Follow back' : 'Follow'}
-                </button>
+                {uid !== me && <button className={`people-follow ${on ? 'is-on' : ''}`} onClick={() => onFollow(uid, p.name, p.username)} aria-label={`${on ? 'Unfollow' : 'Follow'} ${p.name}`}>
+                  {on ? 'Following' : mine && tab === 'followers' ? 'Follow back' : 'Follow'}
+                </button>}
               </li>
             )
           })}

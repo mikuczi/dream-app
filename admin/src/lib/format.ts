@@ -39,7 +39,7 @@ export function dayLabel(iso: string | null): string {
 
 export const shortDay = (day: string) => dateFmt.format(new Date(`${day}T12:00:00Z`))
 
-export const TIER_LABEL: Record<'free' | 'premium' | 'ai', string> = { free: 'Free', premium: 'Premium', ai: 'Premium + AI' }
+export const TIER_LABEL: Record<'free' | 'premium' | 'ai' | 'tester', string> = { free: 'Free', premium: 'Premium', ai: 'Premium + AI', tester: 'Tester' }
 export const tierLabel = (tier: Tier) => TIER_LABEL[tier ?? 'free']
 export const ROLE_LABEL: Record<Role, string> = { user: 'Member', moderator: 'Moderator', admin: 'Admin' }
 

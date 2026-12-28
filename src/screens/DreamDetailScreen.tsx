@@ -4,6 +4,7 @@ import './DreamDetailScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
 import { DoorMark } from '../components/DoorMark'
+import { DoorLogo } from '../components/DoorLogo'
 import type { Dream, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { DREAM_SYMBOLS } from '../data/symbols'
 import { ShareDreamSheet } from './ShareDreamSheet'
@@ -188,7 +189,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               <div className="dd-hero-status" role="status">
                 {imaging ? (
                   <>
-                    <DoorMark size={128} opening />
+                    <DoorLogo size={140} />
                     <p>Making your picture</p>
                   </>
                 ) : (

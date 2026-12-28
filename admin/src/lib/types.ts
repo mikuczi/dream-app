@@ -1,7 +1,7 @@
 // The shapes /admin/api returns (backend/adminRoutes.js).
 
 export type Role = 'user' | 'moderator' | 'admin'
-export type Tier = null | 'premium' | 'ai'
+export type Tier = null | 'premium' | 'ai' | 'tester'
 export type Filter = 'all' | 'signed_in' | 'anonymous' | 'paid' | 'staff' | 'disabled' | 'whatsapp'
 export type Sort = 'newest' | 'active' | 'oldest' | 'name'
 export type Audience = 'public' | 'circle'

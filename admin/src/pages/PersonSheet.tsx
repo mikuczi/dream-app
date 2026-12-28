@@ -12,7 +12,7 @@ import { Bars } from '../components/charts'
 import { ActivityRow } from '../components/events'
 import { useConfirm, useToast, type ConfirmOptions } from '../components/feedback'
 
-type PlanChoice = 'free' | 'premium'
+type PlanChoice = 'free' | 'premium' | 'tester'
 
 const NO_LOGIN_WARNING =
   'This account has no login. Once its phone is signed out it can never sign back in, so its dreams are out of reach from the app for good.'
@@ -248,14 +248,14 @@ export function PersonSheet({ uid, me, onClose, onChanged, onDeleted }: {
                 </span>
               </p>
 
-              <Section title="Plan" aside={data.readings.limit === null ? '3 readings, then 1 a month' : `${data.readings.limit} readings a day`}>
+              <Section title="Plan" aside={p.tier === 'tester' ? 'No limits, for testing' : data.readings.limit === null ? '3 readings, then 1 a month' : `${data.readings.limit} readings a day`}>
                 <Segmented<PlanChoice>
                   block
                   label="Plan"
-                  value={p.tier ? 'premium' : 'free'}
+                  value={p.tier === 'tester' ? 'tester' : p.tier ? 'premium' : 'free'}
                   onChange={changePlan}
                   disabled={busy !== null || p.authMissing}
-                  options={[{ value: 'free', label: 'Free' }, { value: 'premium', label: 'Premium' }]}
+                  options={[{ value: 'free', label: 'Free' }, { value: 'premium', label: 'Premium' }, { value: 'tester', label: 'Tester' }]}
                 />
               </Section>
 

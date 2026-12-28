@@ -17,7 +17,7 @@ export interface UserSettings {
   /** How often they remember dreams, 0 (almost never) to 4 (every night) */
   recall?: number
   goals?: string[]
-  /** How dream pictures look (data/pictureStyles). Missing = the standard look. */
+  /** How dream pictures look (data/pictureStyles). Missing = Grain. */
   imageStyle?: string
   /** May recordings go to our server for a more accurate transcript? Asked once, after the first recording. */
   cloudVoice?: 'on' | 'off'
