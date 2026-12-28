@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useDreams } from './hooks/useDreams'
 import { getZodiacSign } from './utils/astro'
@@ -37,39 +37,16 @@ import { LoginScreen }          from './screens/LoginScreen'
 import { OnboardingScreen }     from './screens/OnboardingScreen'
 import type { DreamCircle }     from './screens/DreamCircleScreen'
 
-// Lazy-loaded screens (split off from main bundle)
-const TwinScreen             = lazy(() => import('./screens/TwinScreen').then(m => ({ default: m.TwinScreen })))
-const PaywallScreen          = lazy(() => import('./screens/PaywallScreen').then(m => ({ default: m.PaywallScreen })))
-const RecordingScreen        = lazy(() => import('./screens/RecordingScreen').then(m => ({ default: m.RecordingScreen })))
-const LogScreen              = lazy(() => import('./screens/LogScreen').then(m => ({ default: m.LogScreen })))
-const InviteScreen           = lazy(() => import('./screens/InviteScreen').then(m => ({ default: m.InviteScreen })))
-const NotificationsScreen    = lazy(() => import('./screens/NotificationsScreen').then(m => ({ default: m.NotificationsScreen })))
-const PeopleScreen           = lazy(() => import('./screens/PeopleScreen').then(m => ({ default: m.PeopleScreen })))
-const GalleryScreen          = lazy(() => import('./screens/GalleryScreen').then(m => ({ default: m.GalleryScreen })))
-const MySymbolsScreen        = lazy(() => import('./screens/MySymbolsScreen').then(m => ({ default: m.MySymbolsScreen })))
-const MyCharactersScreen     = lazy(() => import('./screens/MyCharactersScreen').then(m => ({ default: m.MyCharactersScreen })))
-const MyPlacesScreen         = lazy(() => import('./screens/MyPlacesScreen').then(m => ({ default: m.MyPlacesScreen })))
-const CollectionsScreen      = lazy(() => import('./screens/CollectionsScreen').then(m => ({ default: m.CollectionsScreen })))
-const DashboardScreen        = lazy(() => import('./screens/DashboardScreen').then(m => ({ default: m.DashboardScreen })))
-const DreamerDigestScreen    = lazy(() => import('./screens/DreamerDigestScreen').then(m => ({ default: m.DreamerDigestScreen })))
-const DraftsScreen           = lazy(() => import('./screens/DraftsScreen').then(m => ({ default: m.DraftsScreen })))
-const BookmarksScreen        = lazy(() => import('./screens/BookmarksScreen').then(m => ({ default: m.BookmarksScreen })))
-const InsightsScreen         = lazy(() => import('./screens/InsightsScreen').then(m => ({ default: m.InsightsScreen })))
-const AskDreamsScreen        = lazy(() => import('./screens/AskDreamsScreen').then(m => ({ default: m.AskDreamsScreen })))
-const LibraryScreen          = lazy(() => import('./screens/LibraryScreen').then(m => ({ default: m.LibraryScreen })))
-const MeScreen               = lazy(() => import('./screens/MeScreen').then(m => ({ default: m.MeScreen })))
-const SocialScreen           = lazy(() => import('./screens/SocialScreen').then(m => ({ default: m.SocialScreen })))
-const DreamConstellationScreen = lazy(() => import('./screens/DreamConstellationScreen').then(m => ({ default: m.DreamConstellationScreen })))
-const DreamDetailScreen      = lazy(() => import('./screens/DreamDetailScreen').then(m => ({ default: m.DreamDetailScreen })))
-const WhatsAppScreen         = lazy(() => import('./screens/WhatsAppScreen').then(m => ({ default: m.WhatsAppScreen })))
-const SettingsScreen         = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
-const AddDreamsScreen        = lazy(() => import('./screens/AddDreamsScreen').then(m => ({ default: m.AddDreamsScreen })))
-const StoryViewer            = lazy(() => import('./screens/StoryViewer').then(m => ({ default: m.StoryViewer })))
-const SearchScreen           = lazy(() => import('./screens/SearchScreen').then(m => ({ default: m.SearchScreen })))
-const WrappedScreen          = lazy(() => import('./screens/WrappedScreen').then(m => ({ default: m.WrappedScreen })))
-const UserProfileScreen      = lazy(() => import('./screens/UserProfileScreen').then(m => ({ default: m.UserProfileScreen })))
-const DreamCircleScreen      = lazy(() => import('./screens/DreamCircleScreen').then(m => ({ default: m.DreamCircleScreen })))
-const PatternsScreen         = lazy(() => import('./screens/PatternsScreen').then(m => ({ default: m.PatternsScreen })))
+// Screens loaded when first opened (split off from the main bundle): screens/lazyScreens.ts
+import {
+  TwinScreen, PaywallScreen, RecordingScreen, LogScreen, InviteScreen,
+  NotificationsScreen, PeopleScreen, GalleryScreen, MySymbolsScreen, MyCharactersScreen,
+  MyPlacesScreen, CollectionsScreen, DashboardScreen, DreamerDigestScreen, DraftsScreen,
+  BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
+  SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
+  AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, UserProfileScreen,
+  DreamCircleScreen, PatternsScreen,
+} from './screens/lazyScreens'
 import { BottomBar }            from './components/BottomBar'
 import { DoorMark } from './components/DoorMark'
 import { canFollow } from './lib/followGraph'

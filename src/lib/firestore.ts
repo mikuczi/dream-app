@@ -9,7 +9,7 @@
 //   users/{uid}/symbols/{id}         — Recurring dream symbols
 //   feed/{postId}                    — Denormalised public/circle posts
 
-import type { Dream, FeedPost, DreamCircle, AIChatMessage, DreamPattern, DreamSymbol, Follow, AppNotification, CircleInvitation, CircleMembership, Comment } from '../types/dream'
+import type { Dream, FeedPost, AppNotification, CircleInvitation, CircleMembership, Comment } from '../types/dream'
 import { deleteField, waitForPendingWrites } from 'firebase/firestore'
 import {
   db, doc, setDoc, collection, query,
@@ -48,13 +48,6 @@ export async function saveDream(uid: string, dream: Dream): Promise<void> {
 export async function deleteDream(uid: string, dreamId: string): Promise<void> {
   if (!db) return
   await deleteDoc(doc(db, 'users', uid, 'dreams', dreamId))
-}
-
-export async function fetchAllDreams(uid: string): Promise<Dream[]> {
-  if (!db) return []
-  const q = query(dreamsCol(uid), orderBy('createdAt', 'desc'))
-  const snap = await getDocs(q)
-  return snap.docs.map(d => d.data() as Dream)
 }
 
 export function subscribeDreams(uid: string, onUpdate: (dreams: Dream[]) => void): Unsubscribe {
@@ -202,22 +195,6 @@ export async function syncAudience(uid: string, memberIds: string[]): Promise<vo
 
 // ── Circles ───────────────────────────────────────────────
 
-export async function saveCircle(uid: string, circle: DreamCircle): Promise<void> {
-  if (!db) return
-  await setDoc(doc(db, 'users', uid, 'circles', circle.id), { ...circle, _updatedAt: serverTimestamp() }, { merge: true })
-}
-
-export async function deleteCircle(uid: string, circleId: string): Promise<void> {
-  if (!db) return
-  await deleteDoc(doc(db, 'users', uid, 'circles', circleId))
-}
-
-export async function fetchCircles(uid: string): Promise<DreamCircle[]> {
-  if (!db) return []
-  const snap = await getDocs(collection(db, 'users', uid, 'circles'))
-  return snap.docs.map(d => d.data() as DreamCircle)
-}
-
 // Each user has one primary circle stored at circles/default
 export async function saveDefaultCircle(
   uid: string,
@@ -251,43 +228,9 @@ export function subscribeDefaultCircle(
 
 // ── AI chat history ───────────────────────────────────────
 
-export async function saveChatMessage(uid: string, msg: AIChatMessage): Promise<void> {
-  if (!db) return
-  await setDoc(doc(db, 'users', uid, 'chatHistory', msg.id), { ...msg, _updatedAt: serverTimestamp() }, { merge: true })
-}
-
-export async function fetchChatHistory(uid: string, count = 100): Promise<AIChatMessage[]> {
-  if (!db) return []
-  const q = query(collection(db, 'users', uid, 'chatHistory'), orderBy('createdAt', 'asc'), limit(count))
-  const snap = await getDocs(q)
-  return snap.docs.map(d => d.data() as AIChatMessage)
-}
-
 // ── Patterns ──────────────────────────────────────────────
 
-export async function savePattern(uid: string, pattern: DreamPattern): Promise<void> {
-  if (!db) return
-  await setDoc(doc(db, 'users', uid, 'patterns', pattern.id), { ...pattern, _updatedAt: serverTimestamp() }, { merge: true })
-}
-
-export async function fetchPatterns(uid: string): Promise<DreamPattern[]> {
-  if (!db) return []
-  const snap = await getDocs(collection(db, 'users', uid, 'patterns'))
-  return snap.docs.map(d => d.data() as DreamPattern)
-}
-
 // ── Symbols ───────────────────────────────────────────────
-
-export async function saveSymbol(uid: string, symbol: DreamSymbol): Promise<void> {
-  if (!db) return
-  await setDoc(doc(db, 'users', uid, 'symbols', symbol.id), { ...symbol, _updatedAt: serverTimestamp() }, { merge: true })
-}
-
-export async function fetchSymbols(uid: string): Promise<DreamSymbol[]> {
-  if (!db) return []
-  const snap = await getDocs(collection(db, 'users', uid, 'symbols'))
-  return snap.docs.map(d => d.data() as DreamSymbol)
-}
 
 // ── Follow graph ───────────────────────────────────────────
 //   users/{uid}/following/{targetUid}  — who this user follows
@@ -345,12 +288,6 @@ export async function repairFollowGraph(myUid: string, myName: string, following
   }
 }
 
-export async function fetchFollowing(uid: string): Promise<Follow[]> {
-  if (!db) return []
-  const snap = await getDocs(collection(db, 'users', uid, 'following'))
-  return snap.docs.map(d => d.data() as Follow)
-}
-
 export function subscribeFollowing(uid: string, onUpdate: (uids: string[]) => void): Unsubscribe {
   if (!db) return () => {}
   return onSnapshot(collection(db, 'users', uid, 'following'), snap => {
@@ -377,20 +314,6 @@ export async function addComment(postId: string, comment: Comment): Promise<void
   await updateDoc(doc(db, 'feed', postId), { commentCount: increment(1) }).catch(() => {})
 }
 
-export async function deleteComment(postId: string, commentId: string): Promise<void> {
-  if (!db) return
-  await deleteDoc(doc(db, 'feed', postId, 'comments', commentId))
-  await updateDoc(doc(db, 'feed', postId), { commentCount: increment(-1) }).catch(() => {})
-}
-
-export function subscribeComments(postId: string, onUpdate: (comments: Comment[]) => void): Unsubscribe {
-  if (!db) return () => {}
-  const q = query(collection(db, 'feed', postId, 'comments'), orderBy('createdAt', 'asc'))
-  return onSnapshot(q, snap => {
-    onUpdate(snap.docs.map(d => d.data() as Comment))
-  }, () => onUpdate([])) // the dream was taken back while it was open
-}
-
 // ── Likes subcollection ───────────────────────────────────
 //   feed/{postId}/likes/{uid}   (doc existence = liked)
 
@@ -405,18 +328,6 @@ export async function setLike(postId: string, uid: string, liked: boolean): Prom
   }
   // Keep denormalized count in sync
   await updateDoc(doc(db, 'feed', postId), { likeCount: increment(liked ? 1 : -1) }).catch(() => {})
-}
-
-export async function fetchIsLiked(postId: string, uid: string): Promise<boolean> {
-  if (!db) return false
-  const snap = await getDoc(doc(db, 'feed', postId, 'likes', uid))
-  return snap.exists()
-}
-
-export async function fetchLikeCount(postId: string): Promise<number> {
-  if (!db) return 0
-  const snap = await getDocs(collection(db, 'feed', postId, 'likes'))
-  return snap.size
 }
 
 // ── Notifications subcollection ───────────────────────────
@@ -553,17 +464,6 @@ export async function addCircleMembership(uid: string, membership: CircleMembers
   await setDoc(doc(db, 'users', uid, 'circleMemberships', membership.circleId), {
     ...membership, _updatedAt: serverTimestamp(),
   })
-}
-
-export async function removeCircleMembership(uid: string, circleId: string): Promise<void> {
-  if (!db) return
-  await deleteDoc(doc(db, 'users', uid, 'circleMemberships', circleId))
-}
-
-export async function fetchCircleMemberships(uid: string): Promise<CircleMembership[]> {
-  if (!db) return []
-  const snap = await getDocs(collection(db, 'users', uid, 'circleMemberships'))
-  return snap.docs.map(d => d.data() as CircleMembership)
 }
 
 // ── FCM tokens ────────────────────────────────────────────

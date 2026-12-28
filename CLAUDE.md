@@ -14,10 +14,8 @@ src/
     global.css               — SINGLE SOURCE OF TRUTH for all design tokens + global styles
   components/                — reusable UI primitives
     BottomBar.tsx/css        — 5-tab bottom navigation
-    SideDrawer.tsx/css       — left slide-out menu (all screens)
     VoiceRings.tsx           — the recording rings, moved by the voice
     DoorMark.tsx             — the logo: a lit or almost closed door
-    PhoneInput.tsx/css       — phone number input
   screens/                   — one file + one CSS file per screen
   hooks/                     — useDreams, useFirebaseAuth, useSpeechRecognition
   lib/                       — firebase.ts, firestore.ts
@@ -92,8 +90,7 @@ There is **no React Router**. Navigation is `useState` only.
 - `activeView`: 17+ named views (journal, gallery, symbols, characters, places, collections, insights, ask, digest, dashboard, library, bookmarks, drafts, social, circle, constellation, me, search, settings, whatsapp)
 - `overlay`: `'recording' | 'log' | 'settings' | 'whatsapp' | 'dreamdetail' | null`
 
-**Tab bar** (BottomBar.tsx) — 5 items: Menu (opens SideDrawer), Social, Record (center), Journal, Profile
-**Side drawer** (SideDrawer.tsx) — slide-in from left, lists all screens
+**Tab bar** (BottomBar.tsx) — the main tabs with Record in the centre (see BottomBar.tsx for the current list)
 
 ---
 
@@ -102,7 +99,7 @@ There is **no React Router**. Navigation is `useState` only.
 ### Tab screen (main views)
 ```jsx
 <div className="screen">
-  {/* no header — SideDrawer handles nav */}
+  {/* no header — BottomBar handles nav */}
   <div className="tab-content">
     {/* scrollable content */}
   </div>
@@ -162,10 +159,8 @@ All reusable components are in `src/components/`. Check before creating new ones
 | Component | File | Purpose |
 |-----------|------|---------|
 | `BottomBar` | `BottomBar.tsx` | 5-tab bottom navigation |
-| `SideDrawer` | `SideDrawer.tsx` | Left slide-out full-screen nav |
 | `VoiceRings` | `VoiceRings.tsx` | Canvas rings that travel outward and bend with the voice, only while recording |
 | `DoorMark` | `DoorMark.tsx` | The logo. `lit={false}` is the almost closed door for empty screens |
-| `PhoneInput` | `PhoneInput.tsx` | Phone number input with country code |
 
 ---
 

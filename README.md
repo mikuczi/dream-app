@@ -16,7 +16,7 @@ A dark-mode PWA for voice-recorded dream journaling with AI interpretation, soci
 src/
   App.tsx                  — root state, navigation, auth, overlays
   styles/global.css        — ALL design tokens (colors, fonts, spacing)
-  components/              — BottomBar, SideDrawer, DreamHalo, PhoneInput
+  components/              — BottomBar, DreamHalo, DoorLogo, DreamPost
   screens/                 — one .tsx + one .css per screen
   hooks/                   — useDreams, useFirebaseAuth, useSpeechRecognition
   lib/                     — firebase.ts (init), firestore.ts (all DB helpers)
