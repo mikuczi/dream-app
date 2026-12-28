@@ -12,7 +12,7 @@ import { buildStoryStrip, type StoryAuthor } from '../lib/storyStrip'
 import { MoodMark } from '../components/MoodMark'
 import { DoorMark } from '../components/DoorMark'
 import { dreamPicture } from '../lib/analyze'
-import { wallBackground } from '../lib/feedPicture'
+import { hasPicture, wallBackground } from '../lib/feedPicture'
 
 interface SocialScreenProps {
   onOpenStory: (index: number) => void
@@ -62,6 +62,9 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   const [liked,           setLiked]           = useState<Record<string, boolean>>({})
   const [saved,           setSaved]           = useState<Record<string, boolean>>({})
   const [focusDream,      setFocusDream]      = useState<CommunityDream | null>(null)
+  // The opened dream's picture has scrolled away: its top bar turns solid, so the words don't run under the name
+  const [pastPicture, setPastPicture] = useState(false)
+  useEffect(() => setPastPicture(false), [focusDream?.id])
   const [commentInput,    setCommentInput]    = useState('')
   const [localComments,   setLocalComments]   = useState<{ text: string; time: string }[]>([])
   const [liveFeed,        setLiveFeed]        = useState<CommunityDream[]>([])
@@ -358,7 +361,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
 
               return (
                 <div key={dream.id} className="feed-card" onClick={() => setFocusDream(dream)} style={{ cursor: 'pointer' }}>
-                  <div className="feed-card-visual" style={{ background: dream.visual }}>
+                  <div className={`feed-card-visual ${hasPicture(dream.visual) ? 'has-picture' : ''}`} style={{ background: dream.visual }}>
                     <span className="feed-card-mood"><MoodMark mood={dream.mood} size={22} /></span>
                   </div>
                   <div className="feed-card-body">
@@ -490,7 +493,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 return (
                   <div key={dream.id} className="feed-card feed-card-circle" onClick={() => setFocusDream(dream)} style={{ cursor: 'pointer' }}>
                     <div className="feed-card-circle-badge">Circle</div>
-                    <div className="feed-card-visual" style={{ background: dream.visual }}>
+                    <div className={`feed-card-visual ${hasPicture(dream.visual) ? 'has-picture' : ''}`} style={{ background: dream.visual }}>
                       <span className="feed-card-mood"><MoodMark mood={dream.mood} size={22} /></span>
                     </div>
                     <div className="feed-card-body">
@@ -528,7 +531,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
         const isSaved = saved[focusDream.id] ?? focusDream.saved
         return (
           <div className="feed-detail-overlay">
-            <div className="feed-detail-header">
+            <div className={`feed-detail-header ${pastPicture ? 'is-solid' : ''}`}>
               <button className="feed-detail-back" onClick={() => { setFocusDream(null); setCommentInput(''); setLocalComments([]) }}>
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                   <path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -560,9 +563,11 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               )}
             </div>
 
-            <div className="feed-detail-image" style={{ background: focusDream.visual }} />
-
-            <div className="feed-detail-scroll">
+            <div className="feed-detail-scroll" onScroll={({ currentTarget: el }) => {
+              const picture = el.firstElementChild!, bar = el.previousElementSibling!
+              setPastPicture(picture.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom)
+            }}>
+              <div className={`feed-detail-image ${hasPicture(focusDream.visual) ? 'has-picture' : ''}`} style={{ background: focusDream.visual }} />
               <h2 className="feed-detail-title">{focusDream.title}</h2>
               <p className="feed-detail-text">{focusDream.text}</p>
               <div className="feed-card-tags" style={{ marginTop: 12 }}>

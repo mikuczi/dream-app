@@ -24,3 +24,6 @@ export function wallBackground(imageUrl: string | undefined, mood: DreamMood | u
   if (imageUrl) return `center / cover no-repeat url("${imageUrl.replace(/"/g, '%22')}"), ${MOOD_ARTWORK[mood ?? 'strange']}`
   return MOOD_ARTWORK[mood ?? 'strange']
 }
+
+/** Whether a card's background is a picture, which gets the tall 4:5 shape, or only the feeling's gradient. */
+export const hasPicture = (visual: string): boolean => visual.includes('url(')
