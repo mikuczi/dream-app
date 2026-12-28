@@ -467,3 +467,17 @@
 .voice-problem-title { padding: 0 8px; font-size: 28px; font-weight: 500; line-height: 1.18; letter-spacing: -0.02em; }
 .voice-problem-sub { padding: 8px 8px 0; font-size: 16px; color: var(--text-secondary); }
 .voice-problem-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+.voice-problem-write {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  line-height: 1.45;
+  resize: none;
+}
+.voice-problem-write::placeholder { color: var(--text-tertiary); }
+.voice-problem-actions a { display: flex; align-items: center; justify-content: center; text-decoration: none; }
