@@ -13,10 +13,12 @@ import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/mess
 // dream-app-42fba.firebaseapp.com. With the default firebaseapp.com authDomain the
 // popup and the hidden auth iframe sit on another site, so Chrome partitions their
 // storage and the popup result never reaches the app (stuck on "Signing in…").
-// Needs https://<host>/__/auth/handler in the OAuth client's redirect URIs. Checked 23 Dec 2026:
-// it isn't registered, and Google refuses the window (redirect_uri_mismatch). So this list stays
-// empty until it is added in Google Cloud Console; then put 'speakwithdreams.vercel.app' back.
-const SAME_SITE_AUTH_HOSTS: string[] = []
+// The app on a phone's Home Screen needs this most: it signs in with a full-page redirect, and
+// Safari drops the answer when it comes back from another site.
+// Every host here needs https://<host>/__/auth/handler in the redirect URIs of the Google login client
+// (Google Cloud Console → Credentials). Without it Google refuses the login with redirect_uri_mismatch,
+// so check that first: node scripts/check-login.mjs
+const SAME_SITE_AUTH_HOSTS: string[] = ['speakwithdreams.vercel.app']
 // Values pasted into a dashboard can carry a stray line break, which breaks the project name.
 const env = (v: unknown) => String(v ?? '').trim()
 const authDomain =
