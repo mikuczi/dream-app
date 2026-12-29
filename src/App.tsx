@@ -1329,6 +1329,9 @@ export function App() {
             onShareToStory={handleShareToStory}
             onShareToCircle={handleShareToCircle}
             hasCircle={circle.memberIds.length > 0}
+            me={fbUser?.uid}
+            myName={user?.name}
+            onOpenProfile={openProfile}
           />
         </div>
       )}

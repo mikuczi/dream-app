@@ -324,17 +324,46 @@ export async function addComment(postId: string, comment: Comment): Promise<void
 // ── Likes subcollection ───────────────────────────────────
 //   feed/{postId}/likes/{uid}   (doc existence = liked)
 
-export async function setLike(postId: string, uid: string, liked: boolean): Promise<void> {
+export async function setLike(postId: string, uid: string, liked: boolean, who?: { name?: string; photo?: string }): Promise<void> {
   if (!db) return
   if (liked) {
     await setDoc(doc(db, 'feed', postId, 'likes', uid), {
       createdAt: new Date().toISOString(), _updatedAt: serverTimestamp(),
+      // Who liked it, so the list of likers shows without a lookup (older likes are looked up)
+      ...(who?.name ? { name: who.name } : {}),
+      ...(who?.photo && !who.photo.startsWith('data:') ? { photo: who.photo } : {}),
     })
   } else {
     await deleteDoc(doc(db, 'feed', postId, 'likes', uid))
   }
   // Keep denormalized count in sync
   await updateDoc(doc(db, 'feed', postId), { likeCount: increment(liked ? 1 : -1) }).catch(() => {})
+}
+
+/** One like on a shared dream: the liker's uid is the id */
+export interface PostLike { uid: string; createdAt: string; name?: string; photo?: string }
+
+/** The comments on a shared dream, oldest first, live */
+export function subscribePostComments(postId: string, onUpdate: (comments: Comment[]) => void): Unsubscribe {
+  if (!db) return () => {}
+  return onSnapshot(query(collection(db, 'feed', postId, 'comments'), orderBy('createdAt', 'asc'), limit(300)), snap => {
+    onUpdate(snap.docs.map(d => {
+      const c = d.data()
+      return { id: d.id, userId: c.userId ?? '', userName: c.userName || 'Dreamer', userPhoto: c.userPhoto, text: c.text ?? '', createdAt: c.createdAt ?? '' }
+    }))
+  }, err => console.warn('[comments] could not load:', err.code))
+}
+
+/** Who liked a shared dream, newest first, live */
+export function subscribePostLikes(postId: string, onUpdate: (likes: PostLike[]) => void): Unsubscribe {
+  if (!db) return () => {}
+  return onSnapshot(collection(db, 'feed', postId, 'likes'), snap => {
+    const likes: PostLike[] = snap.docs.map(d => {
+      const l = d.data()
+      return { uid: d.id, createdAt: l.createdAt ?? '', name: l.name, photo: l.photo }
+    })
+    onUpdate(likes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+  }, err => console.warn('[likes] could not load:', err.code))
 }
 
 // ── Notifications subcollection ───────────────────────────

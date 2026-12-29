@@ -22,16 +22,21 @@ interface PostActionsProps {
   /** Left out in the opened dream, where the comments are already on the screen */
   comments?: number
   onComment?: () => void
+  /** Given, the number next to the heart opens the list of who liked it */
+  onLikes?: () => void
 }
 
 /** Like, comment and save under a picture. A number only shows when there is something to count. */
-export function PostActions({ liked, likes, saved, comments = 0, onLike, onComment, onSave }: PostActionsProps) {
+export function PostActions({ liked, likes, saved, comments = 0, onLike, onComment, onSave, onLikes }: PostActionsProps) {
   return (
     <div className="post-actions" onClick={e => e.stopPropagation()}>
-      <button className={`post-action ${liked ? 'is-on' : ''}`} onClick={onLike} aria-label="Like" aria-pressed={liked}>
+      <button className={`post-action ${liked ? 'is-on' : ''} ${onLikes ? 'has-count-apart' : ''}`} onClick={onLike} aria-label="Like" aria-pressed={liked}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3.4 15.2 3.4 9.1A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.6 2.3c0 6.1-8.6 11.2-8.6 11.2Z" /></svg>
-        {likes > 0 && <span>{likes}</span>}
+        {likes > 0 && !onLikes && <span>{likes}</span>}
       </button>
+      {likes > 0 && onLikes && (
+        <button className="post-action post-like-count" onClick={onLikes} aria-label={`See who liked it (${likes})`}>{likes}</button>
+      )}
       {onComment && (
         <button className="post-action" onClick={onComment} aria-label="Comments">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 1 0-3.6 7l3.5.9-.9-3.4a8.4 8.4 0 0 0 1-4.5Z" /></svg>

@@ -317,3 +317,5 @@
 .dd-talk-title { font-size: 17px; font-weight: 500; color: var(--text-primary); }
 .dd-talk-sub { font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
 .dd-talk-mic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--lamp); color: var(--on-lamp); }
+/* Likes and comments from others, on a shared dream */
+.dd-responses .liked-by { padding: 0; margin-bottom: 4px; }

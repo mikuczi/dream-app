@@ -11,6 +11,7 @@ import { buildStoryStrip } from '../lib/storyStrip'
 import { DreamPost, PostActions, PostAvatar } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
 import { SafetyMenu } from '../components/SafetyMenu'
+import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { okToShare } from '../lib/safety'
 import { dreamBackground, hasPicture, wallBackground } from '../lib/feedPicture'
 
@@ -70,12 +71,16 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   const [liked,           setLiked]           = useState<Record<string, { on: boolean; count: number }>>({})
   const [saved,           setSaved]           = useState<Record<string, boolean>>({})
   const [focusDream,      setFocusDream]      = useState<CommunityDream | null>(null)
+  // A shared dream that is in the database: its likes and comments come from there, live
+  const focusInDb = !!focusDream && !!currentUserId && focusDream.userId !== 'me'
+  const responses = usePostResponses(focusDream?.id ?? null, focusInDb || DEMO)
   // The opened dream's picture has scrolled away: its top bar turns solid, so the words don't run under the name
   const [pastPicture, setPastPicture] = useState(false)
   useEffect(() => setPastPicture(false), [focusDream?.id])
   const [commentInput,    setCommentInput]    = useState('')
   const [commentProblem,  setCommentProblem]  = useState('')
   const [localComments,   setLocalComments]   = useState<{ text: string; time: string }[]>([])
+  const [showLikers,      setShowLikers]      = useState(false)
   const [allFeed,         setLiveFeed]        = useState<CommunityDream[]>([])
   const [feedLoading,     setFeedLoading]     = useState(true)
   // The same posts as they are saved: people on the wall without a story show up in the strip with these
@@ -168,12 +173,14 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       userId: currentUserId ?? 'me',
       userName: currentUserName ?? myName ?? 'You',
+      ...(myAvatar && !myAvatar.startsWith('data:') ? { userPhoto: myAvatar } : {}),
       text,
       createdAt: new Date().toISOString(),
     }
-    setLocalComments(prev => [...prev, { text, time: 'Just now' }])
+    // A dream in the database shows the new comment from there at once; one only on this phone keeps it here
+    if (!focusInDb) setLocalComments(prev => [...prev, { text, time: 'Just now' }])
     setCommentInput('')
-    if (currentUserId && focusDream.userId !== 'me') {
+    if (focusInDb && currentUserId) {
       addComment(focusDream.id, comment).catch(() => {})
       const notif: AppNotification = {
         id: `comment_${comment.id}`,
@@ -230,10 +237,10 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     : []
 
   const likeOf = (dream: CommunityDream) => liked[dream.id] ?? { on: dream.liked, count: dream.likes }
-  function toggleLike(dream: CommunityDream): boolean {
-    const { on, count } = likeOf(dream)
+  function toggleLike(dream: CommunityDream, now = likeOf(dream)): boolean {
+    const { on, count } = now
     setLiked(l => ({ ...l, [dream.id]: { on: !on, count: Math.max(0, count + (on ? -1 : 1)) } }))
-    if (currentUserId) setLike(dream.id, currentUserId, !on).catch(() => {})
+    if (currentUserId) setLike(dream.id, currentUserId, !on, { name: currentUserName ?? myName, photo: myAvatar }).catch(() => {})
     return !on
   }
 
@@ -475,7 +482,10 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       {focusDream && !blocked.has(focusDream.userId) && (() => {
         const isMe  = focusDream.userId === 'me' || focusDream.userId === currentUserId
         const fUser = isMe ? null : (focusDream.authorName ? { name: focusDream.authorName, avatar: focusDream.authorPhoto } : null)
-        const like = likeOf(focusDream)
+        // Once the likes are in, they say whether I liked it and how many did
+        const like = liked[focusDream.id] ?? (focusInDb && responses.loaded
+          ? { on: responses.likers.some(p => p.uid === currentUserId), count: responses.likers.length }
+          : likeOf(focusDream))
         const picture = hasPicture(focusDream.visual)
         const isSaved = saved[focusDream.id] ?? focusDream.saved
         const actions = (
@@ -484,7 +494,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             likes={like.count}
             saved={isSaved}
             onLike={() => {
-              if (!toggleLike(focusDream) || !currentUserId || isMe) return
+              if (!toggleLike(focusDream, like) || !currentUserId || isMe) return
               const notif: AppNotification = {
                 id: `like_${currentUserId}_${focusDream.id}`,
                 type: 'like',
@@ -498,12 +508,14 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               createNotification(focusDream.userId, notif).catch(() => {})
             }}
             onSave={() => setSaved(s => ({ ...s, [focusDream.id]: !isSaved }))}
+            onLikes={responses.likers.length > 0 ? () => setShowLikers(true) : undefined}
           />
         )
+        const likedBy = <LikedBy likers={responses.likers} me={currentUserId} onOpen={() => setShowLikers(true)} />
         return (
           <div className="feed-detail-overlay">
             <div className={`feed-detail-header ${pastPicture ? 'is-solid' : ''}`}>
-              <button className="feed-detail-back" onClick={() => { setFocusDream(null); setCommentInput(''); setLocalComments([]) }}>
+              <button className="feed-detail-back" onClick={() => { setFocusDream(null); setCommentInput(''); setLocalComments([]); setShowLikers(false) }}>
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
                   <path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
@@ -536,13 +548,17 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             }}>
               <div className={`feed-detail-image ${picture ? 'has-picture' : ''}`} style={picture ? { background: focusDream.visual } : undefined} />
               {picture && actions}
+              {picture && likedBy}
               <h2 className="feed-detail-title">{focusDream.title}</h2>
               <p className="feed-detail-text">{focusDream.text}</p>
               {focusDream.tags.length > 0 && <p className="feed-detail-tags">{focusDream.tags.join(', ')}</p>}
               {!picture && actions}
+              {!picture && likedBy}
 
               <div className="feed-detail-comments">
-                <p className="feed-detail-comments-label">Comments · {focusDream.comments + localComments.length}</p>
+                <p className="feed-detail-comments-label">Comments · {focusInDb || DEMO ? responses.comments.length : focusDream.comments + localComments.length}</p>
+                <CommentList comments={responses.comments} me={currentUserId} myName={myName}
+                  onPerson={onViewProfile ? uid => { setFocusDream(null); setShowLikers(false); onViewProfile(uid) } : undefined} />
                 {localComments.map((c, i) => (
                   <div key={i} className="feed-detail-comment-row">
                     <span className="feed-detail-comment-name">You</span>
@@ -560,6 +576,10 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
 
               <div style={{ height: 80 }} />
             </div>
+            {showLikers && (
+              <LikersSheet likers={responses.likers} me={currentUserId} onClose={() => setShowLikers(false)}
+                onPerson={onViewProfile ? uid => { setFocusDream(null); onViewProfile(uid) } : undefined} />
+            )}
           </div>
         )
       })()}

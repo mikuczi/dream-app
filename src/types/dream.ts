@@ -104,6 +104,8 @@ export interface Comment {
   id: string
   userId: string
   userName: string
+  /** The writer's photo at the time, on comments on shared dreams */
+  userPhoto?: string
   text: string
   createdAt: string
 }
