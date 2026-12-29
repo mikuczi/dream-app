@@ -22,12 +22,9 @@ Decided by Miki on 23 December 2026. Payments are not open yet.
 - Patterns from the last 30 days
 - Private by default with visibility controls
 
-### Premium — €7.99/mo or €49.99/yr
+### Premium — €2.99/mo or €29.99/yr
 - An AI reading for every dream (up to 30 a day)
 - Patterns from every dream you've told
-
-### Founding places
-- The first 100 people pay €29.99 for their first year
 
 ## Key Metrics to Track
 
@@ -48,7 +45,7 @@ Recording is never limited.
 
 | App | Voice | AI Interp | Social | Price |
 |-----|-------|-----------|--------|-------|
-| Speak with Dreams | Yes | Yes | Yes (stories + circles) | €7.99/mo |
+| Speak with Dreams | Yes | Yes | Yes (stories + circles) | €2.99/mo |
 | DreamApp | No | Yes | Limited | ~$9.99/mo |
 | Reflect | No | No | No | Free |
 | Day One | No | No | No | $3.99/mo |

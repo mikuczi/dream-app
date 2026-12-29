@@ -1,35 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, generateKeyPairSync, createSign } from 'node:crypto'
-import { countFounding, isFounding, summary, verifyStripe } from '../api/_lib/founding.js'
-import { foundingEmail, receiptEmail, sendEmail, welcomeEmail, supportEmail } from '../api/_lib/emails.js'
+import { verifyStripe } from '../api/_lib/stripe.js'
+import { receiptEmail, sendEmail, welcomeEmail, supportEmail } from '../api/_lib/emails.js'
 import { verifyIdToken } from '../api/_lib/idToken.js'
-
-test('founding: without Stripe, all 100 places are left and it says it is not counting', async () => {
-  delete process.env.STRIPE_SECRET_KEY
-  assert.deepEqual(await countFounding(), { total: 100, taken: 0, left: 100, counting: false })
-})
-
-test('founding: counts only paid founding sessions, across pages', async () => {
-  process.env.STRIPE_SECRET_KEY = 'sk_test_x'
-  process.env.STRIPE_FOUNDING_LINK = 'plink_1'
-  const pages = [
-    { data: [{ id: 'a', payment_status: 'paid', payment_link: 'plink_1' }, { id: 'b', payment_status: 'unpaid', payment_link: 'plink_1' }], has_more: true },
-    { data: [{ id: 'c', payment_status: 'paid', metadata: { plan: 'founding' } }, { id: 'd', payment_status: 'paid' }], has_more: false },
-  ]
-  const urls = []
-  const fake = async url => { urls.push(url); return { ok: true, json: async () => pages.shift() } }
-  assert.deepEqual(await countFounding(fake), { total: 100, taken: 2, left: 98, counting: true })
-  assert.match(urls[1], /starting_after=b/)
-  assert.match(urls[0], /payment_link=plink_1/)
-  delete process.env.STRIPE_SECRET_KEY
-})
-
-test('founding: never below 0 or above 100', () => {
-  assert.equal(summary(250, true).left, 0)
-  assert.equal(summary(-3, true).left, 100)
-  assert.equal(isFounding({ payment_status: 'paid', payment_link: 'plink_2' }, 'plink_1'), false)
-})
 
 test('stripe signature: right secret passes, wrong or old fails', () => {
   const body = '{"x":1}', secret = 'whsec_t', t = 1_800_000_000
@@ -40,16 +14,13 @@ test('stripe signature: right secret passes, wrong or old fails', () => {
   assert.equal(verifyStripe('{"x":2}', `t=${t},v1=${sig}`, secret, t * 1000), false)
 })
 
-test('emails: welcome, founding and receipt carry the right facts and escape names', () => {
+test('emails: welcome and receipt carry the right facts and escape names', () => {
   assert.match(welcomeEmail({ name: 'Ola Nowak' }).html, /Welcome, Ola/)
   assert.doesNotMatch(welcomeEmail({ name: '<script>' }).html, /<script>/)
-  const f = foundingEmail({ placesLeft: 37 })
-  assert.equal(f.subject, '37 founding places left')
-  assert.match(f.html, /€29\.99/)
-  const r = receiptEmail({ amount: 2999, founding: true, number: 'X1' })
-  assert.match(r.subject, /Founding place, first year/)
+  const r = receiptEmail({ amount: 2999, number: 'X1' })
+  assert.match(r.subject, /Premium, a year/)
   assert.match(r.html, /€29\.99/)
-  assert.match(receiptEmail({ amount: 799, plan: 'month' }).html, /renews every month/)
+  assert.match(receiptEmail({ amount: 299, plan: 'month' }).html, /renews every month/)
 })
 
 test('emails: nothing is sent while the switch is off', async () => {

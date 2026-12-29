@@ -1,4 +1,4 @@
-// GET /api/email/preview?t=welcome|founding|receipt: shows an email with sample words. Sends nothing.
+// GET /api/email/preview?t=welcome|receipt: shows an email with sample words. Sends nothing.
 import { TEMPLATES } from '../_lib/emails.js'
 
 export function GET(request) {

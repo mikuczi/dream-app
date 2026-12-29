@@ -196,7 +196,7 @@ Checked on 23 December 2026. Look at the source again before you quote one.
 |---|---|---|
 | Where it works | "In your browser today. iPhone soon." No App Store badge. | `site/index.html` |
 | Free | Telling and keeping dreams, as many as you like. 3 AI readings, then 1 a month. Patterns from the last 30 days. | `src/lib/plan.ts` |
-| Paid | €7.99 a month or €49.99 a year. The first 100 people will pay €29.99 for their first year. **Not open yet**, so never write "buy" or "subscribe now". | `src/lib/plan.ts` |
+| Paid | €2.99 a month or €29.99 a year. **Not open yet**, so never write "buy" or "subscribe now". | `src/lib/plan.ts` |
 | Privacy | Every dream starts private. The website saves the words, not the recording. | `site/index.html` |
 | WhatsApp | "Soon." It isn't live. | `site/index.html` |
 | Languages | You can speak English, German or Polish. | `site/index.html` |

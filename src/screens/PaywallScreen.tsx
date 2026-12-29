@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import './PaywallScreen.css'
 import { DoorMark } from '../components/DoorMark'
-import { FOUNDING_PLACES, FREE_PATTERN_DAYS, FREE_READINGS, PAYMENTS_OPEN, PRICE } from '../lib/plan'
+import { FREE_PATTERN_DAYS, FREE_READINGS, PAYMENTS_OPEN, PRICE } from '../lib/plan'
 import { buyPlan, HAS_STORE, restorePlan, storePlans } from '../lib/store'
 import { SITE } from '../lib/site'
-import { useFounding } from '../lib/founding'
 
 interface PaywallScreenProps {
   onClose: () => void
@@ -36,7 +35,6 @@ export function PaywallScreen({ onClose, userId, paid = false }: PaywallScreenPr
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null)
   const [error, setError] = useState('')
   const [asked, setAsked] = useState(0)
-  const founding = useFounding()
 
   useEffect(() => {
     if (!HAS_STORE) return
@@ -115,19 +113,6 @@ export function PaywallScreen({ onClose, userId, paid = false }: PaywallScreenPr
                   <span className="paywall-tier-desc">{o.note}</span>
                 </button>
               ))}
-            </div>
-          )}
-
-          {/* Founding places are counted from real payments (api/founding.js); without a count they are only announced */}
-          {!HAS_STORE && (founding?.left !== 0) && (
-            <div className="paywall-founding">
-              <p>The first {FOUNDING_PLACES} people {PAYMENTS_OPEN ? 'pay' : 'will pay'} {PRICE.founding} for their first year.</p>
-              {founding && <>
-                <div className="paywall-founding-meter" role="meter" aria-valuemin={0} aria-valuemax={founding.total} aria-valuenow={founding.left} aria-label="Founding places left">
-                  <span style={{ width: `${(founding.taken / founding.total) * 100}%` }} />
-                </div>
-                <p className="paywall-founding-count">{founding.left} of {founding.total} places left</p>
-              </>}
             </div>
           )}
 

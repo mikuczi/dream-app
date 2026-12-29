@@ -1,9 +1,8 @@
-// What is free and what the paid plan costs, in one place. Decided by Miki on 23 December 2026.
+// What is free and what the paid plan costs, in one place. Prices decided by Miki on 28 December 2026.
 import { Capacitor } from '@capacitor/core'
 import type { Dream } from '../types/dream'
 
-export const PRICE = { month: '€7.99', year: '€49.99', yearPerMonth: '€4.17', founding: '€29.99' }
-export const FOUNDING_PLACES = 100
+export const PRICE = { month: '€2.99', year: '€29.99', yearPerMonth: '€2.50' }
 
 /** Free: as many dreams as you like, this many AI readings and then one a month (counted in backend/analyzeRoute.js) */
 export const FREE_READINGS = 3

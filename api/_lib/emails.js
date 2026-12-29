@@ -1,12 +1,11 @@
-// The emails Speak with Dreams sends: welcome, the founding offer and receipts.
+// The emails Speak with Dreams sends: welcome and receipts.
 // Sending is behind one switch: EMAIL_ENABLED=true plus RESEND_API_KEY and EMAIL_FROM (a verified sender).
 // Until then nothing leaves, and every template can still be looked at on /api/email/preview.
 // Words and look follow brand/BRAND.md: night background, one lamp-coloured button, sentence case, no emoji.
 
 export const SITE = (process.env.PUBLIC_URL || 'https://speakwithdreams.com').replace(/\/$/, '')
 export const APP = `${SITE}/app`
-export const FOUNDING_PLACES = 100
-export const PRICE = { month: '€7.99', year: '€49.99', founding: '€29.99' }
+export const PRICE = { month: '€2.99', year: '€29.99' }
 
 const C = { bg: '#07090c', card: '#11151b', text: '#f3ece1', soft: 'rgba(243,236,225,0.66)', faint: 'rgba(243,236,225,0.42)', line: 'rgba(255,255,255,0.08)', lamp: '#f1e3cc', onLamp: '#14171c' }
 const FONT = "'Albert Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -60,35 +59,19 @@ export function welcomeEmail({ name } = {}) {
   return { subject: 'Your dream journal is open', html: layout({ preheader: 'Say it before it’s gone.', title, paras, button }), text: plain(title, paras, button) }
 }
 
-export function foundingEmail({ name, placesLeft = FOUNDING_PLACES, link } = {}) {
-  const hi = firstName(name)
-  const title = 'A founding place'
-  const paras = [
-    `${hi ? `${hi}, the` : 'The'} first ${FOUNDING_PLACES} people who join pay ${PRICE.founding} for their first year, instead of ${PRICE.year}.`,
-    'That’s a reading for every dream, and patterns from all of them, not just the last 30 days.',
-    `<b style="color:${C.text};font-weight:500">${placesLeft} of ${FOUNDING_PLACES} places left.</b> After that it’s the normal price.`,
-  ]
-  const button = { label: `Take a place for ${PRICE.founding}`, href: link || `${APP}?plan=founding` }
-  return {
-    subject: `${placesLeft} founding places left`,
-    html: layout({ preheader: `${PRICE.founding} for your first year, for the first ${FOUNDING_PLACES}.`, title, paras, button, small: 'You get this because you have a Speak with Dreams account and said yes to news. Switch it off in Settings any time.' }),
-    text: plain(title, paras, button),
-  }
-}
-
 const money = (cents, currency = 'eur') => new Intl.NumberFormat('en-IE', { style: 'currency', currency: currency.toUpperCase() }).format((cents || 0) / 100)
 
-export function receiptEmail({ name, amount, currency = 'eur', plan = 'year', founding = false, date = new Date(), number } = {}) {
+export function receiptEmail({ name, amount, currency = 'eur', plan = 'year', date = new Date(), number } = {}) {
   const hi = firstName(name)
   const title = 'Thank you'
-  const what = founding ? 'Founding place, first year' : plan === 'month' ? 'Premium, a month' : 'Premium, a year'
+  const what = plan === 'month' ? 'Premium, a month' : 'Premium, a year'
   const when = new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   const row = (k, v) => `<tr><td style="padding:10px 0;border-top:1px solid ${C.line};font:400 15px/1.4 ${FONT};color:${C.soft}">${k}</td><td align="right" style="padding:10px 0;border-top:1px solid ${C.line};font:500 15px/1.4 ${FONT};color:${C.text}">${v}</td></tr>`
   const table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px">${row('Plan', esc(what))}${row('Paid', esc(money(amount, currency)))}${row('Date', esc(when))}${number ? row('Receipt', esc(number)) : ''}</table>`
   const paras = [
     `${hi ? `${hi}, your` : 'Your'} payment came through. Premium is on: a reading for every dream, and patterns from all of them.`,
     table,
-    founding ? 'You hold one of the first 100 places. Thank you for being early.' : `It renews every ${plan === 'month' ? 'month' : 'year'} until you cancel, which you can do any time from your account.`,
+    `It renews every ${plan === 'month' ? 'month' : 'year'} until you cancel, which you can do any time from your account.`,
   ]
   const button = { label: 'Open my journal', href: APP }
   return {
@@ -100,8 +83,7 @@ export function receiptEmail({ name, amount, currency = 'eur', plan = 'year', fo
 
 export const TEMPLATES = {
   welcome: () => welcomeEmail({ name: 'Ola Nowak' }),
-  founding: () => foundingEmail({ name: 'Ola Nowak', placesLeft: 100 }),
-  receipt: () => receiptEmail({ name: 'Ola Nowak', amount: 2999, founding: true, number: 'SWD-0001' }),
+  receipt: () => receiptEmail({ name: 'Ola Nowak', amount: 2999, number: 'SWD-0001' }),
 }
 
 export function emailOn() {

@@ -71,7 +71,7 @@ No React Router. Navigation is pure `useState`:
 Prices and free limits live in `src/lib/plan.ts`. The server counts AI readings in `backend/analyzeRoute.js`.
 
 - **Free for good:** as many dreams as you like, 3 AI readings and then 1 a month, patterns from the last 30 days.
-- **Premium:** €7.99 a month or €49.99 a year.
+- **Premium:** €2.99 a month or €29.99 a year.
 
 Payments are closed until `VITE_PAYMENTS_OPEN=true`. Don't set it before a payment also unlocks the plan.
 

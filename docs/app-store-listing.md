@@ -91,8 +91,8 @@ One group, called **Premium**, with two subscriptions at the same level:
 
 | | Product ID | Length | Price | Display name | Description |
 |---|---|---|---|---|---|
-| Year | `app.speakwithdreams.premium.year` | 1 year | €49.99 | Premium, a year | AI readings for every dream, all patterns |
-| Month | `app.speakwithdreams.premium.month` | 1 month | €7.99 | Premium, a month | AI readings for every dream, all patterns |
+| Year | `app.speakwithdreams.premium.year` | 1 year | €29.99 | Premium, a year | AI readings for every dream, all patterns |
+| Month | `app.speakwithdreams.premium.month` | 1 month | €2.99 | Premium, a month | AI readings for every dream, all patterns |
 
 - The review picture for both is `premium.png` in the same folder.
 - Attach both subscriptions to version 1.0 before you send it in. The first ones are reviewed together with the app.
