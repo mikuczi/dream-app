@@ -120,6 +120,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   const interpreting = reading || requesting || stage === 'reading' || stage === 'transcribing'
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [localComments, setLocalComments] = useState(dream.comments ?? [])
+  const [reflection, setReflection] = useState('')
   const shared = dream.visibility === 'public' || dream.visibility === 'circle'
   const responses = usePostResponses(dream.id, shared && (!!me || DEMO))
   const [showLikers, setShowLikers] = useState(false)
@@ -348,7 +349,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 </div>
               ))}
               <div className="dd-comment-row">
-                <VoiceInput value="" onChange={() => {}} onSaid={addReflection} label="Reflection" placeholder="Say what it makes you think of" />
+                <VoiceInput typeable value={reflection} onChange={setReflection} label="Reflection" placeholder="Write or say what it makes you think of"
+                  onSaid={words => { addReflection(words); setReflection('') }}
+                  onEnter={() => { if (reflection.trim()) { addReflection(reflection.trim()); setReflection('') } }}>
+                  {reflection.trim() && <button className="voice-input-side" onClick={() => { addReflection(reflection.trim()); setReflection('') }}>Add</button>}
+                </VoiceInput>
               </div>
             </div>
 

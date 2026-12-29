@@ -105,6 +105,8 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
   // Keyboard
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      // Arrows move the cursor while typing a reply, they don't turn the story
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return
       if (e.key === 'ArrowRight') goNext()
       if (e.key === 'ArrowLeft')  goPrev()
       if (e.key === 'Escape')     onClose()
@@ -283,7 +285,8 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
       {/* Bottom reply bar: a reply is a comment on the dream, so only where one can be sent */}
       {onReply && <div className="story-reply-bar" onClick={e => e.stopPropagation()}>
         <div className="story-reply-input-wrap">
-          <VoiceInput value={replyText} onChange={setReplyText} label="Reply" placeholder={`Reply to ${user.name}`} maxLength={300}
+          <VoiceInput typeable value={replyText} onChange={setReplyText} onEnter={handleSendReply} label="Reply" placeholder={`Reply to ${user.name}`} maxLength={300}
+            onTyping={on => { setInputFocused(on); if (!on) startRef.current = performance.now() }}
             onListening={on => { setInputFocused(on); setPaused(on); if (!on) startRef.current = performance.now() }} />
         </div>
         <button className={`story-reply-action ${isLiked ? 'active' : ''}`} aria-label={isLiked ? 'Unlike' : 'Like'} aria-pressed={Boolean(isLiked)} onClick={e => { e.stopPropagation(); toggleLike() }}>
