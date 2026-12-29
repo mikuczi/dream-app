@@ -302,12 +302,19 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
     }
   }
 
+  /** Skipping halfway keeps what was already said */
+  function keepPortrait(p: DreamerProfile, born?: string) {
+    setProfile(Object.values(p).some(Boolean) ? p : undefined)
+    setDob(born ?? '')
+    go(index + 1)
+  }
+
   // The fortune teller has its own questions, portrait and button
   if (step === 'oracle') {
     return (
       <div className="ob">
         <OracleTalk initial={profile} dob={dob} onExit={() => go(index + 1)} onBack={() => go(index - 1)}
-          onDone={(p, born) => { setProfile(p); setDob(born ?? ''); go(index + 1) }} />
+          onSkip={keepPortrait} onDone={keepPortrait} />
       </div>
     )
   }

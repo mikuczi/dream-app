@@ -20,6 +20,8 @@ interface Props {
   onDone: (profile: DreamerProfile, dob?: string) => void
   /** "Skip": leave the conversation */
   onExit: () => void
+  /** "Skip" with answers already given: what they said so far (default: the same as onExit) */
+  onSkip?: (profile: DreamerProfile, dob?: string) => void
   /** Back from the first question (default: the same as Skip) */
   onBack?: () => void
   /** The AI follow-up after "tell me about yourself"; without a server a reader's question from the app is used */
@@ -36,7 +38,7 @@ const today = () => new Date().toISOString().slice(0, 10)
  * The fortune teller: one question at a time, answered by voice (or typed), with a portrait of you
  * that lights up as you answer. After "tell me about yourself" the AI asks its own follow-up.
  */
-export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit, onBack = onExit, canAsk = Boolean(import.meta.env.VITE_BACKEND_URL) }: Props) {
+export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit, onSkip, onBack = onExit, canAsk = Boolean(import.meta.env.VITE_BACKEND_URL) }: Props) {
   const [p, setP] = useState<DreamerProfile>(initial)
   const [dob, setDob] = useState(initialDob)
   const [index, setIndex] = useState(0)
@@ -164,7 +166,7 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
             </li>
           ))}
         </ol>
-        <button className="ob-skip" onClick={revealed ? () => onDone(p, dob || undefined) : onExit}>{revealed ? 'Done' : 'Skip'}</button>
+        <button className="ob-skip" onClick={revealed ? () => onDone(p, dob || undefined) : onSkip ? () => onSkip(withDraft(), dob || undefined) : onExit}>{revealed ? 'Done' : 'Skip'}</button>
       </header>
 
       {revealed ? (
