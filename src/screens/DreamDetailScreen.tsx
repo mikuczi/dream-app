@@ -16,11 +16,17 @@ import type { DreamerForReading } from '../lib/dreamerProfile'
 import type { Birth } from '../lib/sky'
 import { matchLine, type DreamMatch } from '../lib/matches'
 import './DreamMatchesScreen.css'
+import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
+import { DEMO } from '../data/mockCommunity'
 
 type Lens = DreamInterpretation['framework']
 
 interface DreamDetailScreenProps {
   dream: Dream
+  /** Signed in: the likes and comments on this dream, once it's shared, come from the database */
+  me?: string
+  myName?: string
+  onOpenProfile?: (uid: string) => void
   onBack: () => void
   onSetVisibility: (id: string, v: DreamVisibility) => void
   onDelete: (id: string) => void
@@ -127,7 +133,7 @@ const opening = new Set<string>()
  * fortune teller gets to know you; whatever you answer goes into your portrait. A reading through one school
  * is only made when you ask for it: tap a school, or just ask.
  */
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, preferredLens }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, preferredLens, me, myName, onOpenProfile }: DreamDetailScreenProps) {
   const [chat, setChatState] = useState<DreamChatMessage[]>(dream.chat ?? [])
   const chatNow = useRef(chat)
   const [waiting, setWaiting] = useState(false)
@@ -146,6 +152,9 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   const told = stage !== 'transcribing' && stage !== 'failed' && dream.transcript.trim().length > 2
   const currentVisibility: DreamVisibility = dream.visibility ?? (dream.isPrivate ? 'private' : 'public')
   const interpretations = dream.interpretations ?? []
+  const shared = dream.visibility === 'public' || dream.visibility === 'circle'
+  const responses = usePostResponses(dream.id, shared && (!!me || DEMO))
+  const [showLikers, setShowLikers] = useState(false)
 
   function setChat(next: DreamChatMessage[]) {
     chatNow.current = next
@@ -417,6 +426,16 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
             </div>
           </div>
         )}
+
+        {/* What others said: who liked it and the comments, once it's shared */}
+        {shared && (responses.likers.length > 0 || responses.comments.length > 0) && (
+          <div className="dd-section dd-responses">
+            <h2 className="dd-section-title">{responses.comments.length > 0 ? `Likes and comments · ${responses.comments.length}` : 'Likes'}</h2>
+            <LikedBy likers={responses.likers} me={me} onOpen={() => setShowLikers(true)} />
+            <CommentList comments={responses.comments} me={me} myName={myName} onPerson={onOpenProfile} />
+          </div>
+        )}
+        {showLikers && <LikersSheet likers={responses.likers} me={me} onClose={() => setShowLikers(false)} onPerson={onOpenProfile} />}
 
         {/* Somebody dreamt something close to this */}
         {matches && matches.length > 0 && onOpenMatches && (

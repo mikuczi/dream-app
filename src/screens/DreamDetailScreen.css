@@ -390,3 +390,6 @@
 /* Once the picture is scrolled away, the floating buttons get the night behind them */
 .dd-chat .dd-header { transition: background 0.2s; }
 .dd-chat.is-scrolled .dd-header { background: linear-gradient(180deg, var(--bg) 62%, transparent); }
+/* Likes and comments from others, on a shared dream */
+.dd-responses { padding: 0 20px; margin-top: 12px; }
+.dd-responses .liked-by { padding: 0; margin-bottom: 4px; }
