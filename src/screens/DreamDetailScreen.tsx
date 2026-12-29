@@ -14,9 +14,15 @@ import { DreamSky } from '../components/DreamSky'
 import type { Birth } from '../lib/sky'
 import { matchLine, type DreamMatch } from '../lib/matches'
 import './DreamMatchesScreen.css'
+import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
+import { DEMO } from '../data/mockCommunity'
 
 interface DreamDetailScreenProps {
   dream: Dream
+  /** Signed in: the likes and comments on this dream, once it's shared, come from the database */
+  me?: string
+  myName?: string
+  onOpenProfile?: (uid: string) => void
   onBack: () => void
   onSetVisibility: (id: string, v: DreamVisibility) => void
   onDelete: (id: string) => void
@@ -97,7 +103,7 @@ const longDate = (iso: string) =>
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, me, myName, onOpenProfile }: DreamDetailScreenProps) {
   const [tab,           setTab]           = useState<DreamTab>(openOn)
   const [lens,          setLens]          = useState<DreamInterpretation['framework'] | null>(null)
   const interpretations = dream.interpretations ?? []
@@ -110,6 +116,9 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   const interpreting = reading || requesting || stage === 'reading' || stage === 'transcribing'
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [localComments, setLocalComments] = useState(dream.comments ?? [])
+  const shared = dream.visibility === 'public' || dream.visibility === 'circle'
+  const responses = usePostResponses(dream.id, shared && (!!me || DEMO))
+  const [showLikers, setShowLikers] = useState(false)
   const [notes,         setNotes]         = useState(dream.notes ?? '')
   const [showMenu,      setShowMenu]      = useState(false)
   const [showShare,     setShowShare]     = useState(false)
@@ -295,6 +304,16 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 <span className="dm-chev" aria-hidden="true">›</span>
               </button>
             )}
+
+            {/* What others said: who liked it and the comments, once it's shared */}
+            {shared && (responses.likers.length > 0 || responses.comments.length > 0) && (
+              <div className="dd-section dd-responses">
+                <h2 className="dd-section-title">{responses.comments.length > 0 ? `Likes and comments · ${responses.comments.length}` : 'Likes'}</h2>
+                <LikedBy likers={responses.likers} me={me} onOpen={() => setShowLikers(true)} />
+                <CommentList comments={responses.comments} me={me} myName={myName} onPerson={onOpenProfile} />
+              </div>
+            )}
+            {showLikers && <LikersSheet likers={responses.likers} me={me} onClose={() => setShowLikers(false)} onPerson={onOpenProfile} />}
 
             {/* Notes */}
             <div className="dd-notes-section">

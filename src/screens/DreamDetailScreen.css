@@ -306,3 +306,6 @@
   .dd-transcript-pending, .dd-hero-img, .dd-lens .dd-interp-card, .dd-lens-panel { animation: none; }
 }
 .dd-interp-text { white-space: pre-line; }
+
+/* Likes and comments from others, on a shared dream */
+.dd-responses .liked-by { padding: 0; margin-bottom: 4px; }
