@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, runTransaction, deleteDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc, runTransaction, deleteDoc, deleteField } from 'firebase/firestore'
 import { db } from './firebase'
 import { DEFAULT_REMINDERS, type ReminderPrefs } from '../utils/reminderSchedule'
 import type { DreamerProfile } from './dreamerProfile'
@@ -76,6 +76,12 @@ export async function fetchSettings(uid: string): Promise<UserSettings | null> {
 export async function saveSettings(uid: string, s: UserSettings): Promise<void> {
   if (!db) return
   await setDoc(doc(db, 'users', uid, 'private', 'settings'), s, { merge: true })
+}
+
+/** Admin "Replay onboarding": the account forgets onboarding was done. Everything else in the settings stays. */
+export async function forgetOnboarded(uid: string): Promise<void> {
+  if (!db) return
+  await setDoc(doc(db, 'users', uid, 'private', 'settings'), { onboardedAt: deleteField(), updatedAt: Date.now() }, { merge: true })
 }
 
 export type ClaimResult = 'ok' | 'taken' | 'invalid' | 'offline'

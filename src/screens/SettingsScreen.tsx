@@ -42,6 +42,8 @@ interface SettingsScreenProps {
   onFindPeople?: () => void
   /** Opens the fortune-teller conversation again, to change the portrait */
   onPortrait?: () => void
+  /** Admins only: show onboarding again, from the first screen */
+  onReplayOnboarding?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -101,7 +103,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onReplayOnboarding, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -324,6 +326,12 @@ export function SettingsScreen({
         {blocked.length > 0 && (
           <Group title="Blocked people" delay={390} note="You don't see their dreams, and they aren't in your circle.">
             {blocked.map(uid => <Blocked key={uid} uid={uid} onUnblock={() => onUnblock?.(uid)} />)}
+          </Group>
+        )}
+
+        {onReplayOnboarding && (
+          <Group title="Admin" delay={400} note="Only admins see this. Your portrait and settings stay until you answer again.">
+            <Row label="Replay onboarding" sub="The welcome and the fortune teller, from the start" onClick={onReplayOnboarding} />
           </Group>
         )}
 

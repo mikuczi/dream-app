@@ -37,8 +37,9 @@ import { analyzeConnections } from './utils/dreamConnections'
 import { applyReminders, markDreamLogged, lastLoggedAt, onReminderOpened, storeReminderPrefs } from './lib/reminders'
 import {
   loadLocalSettings, storeLocalSettings, clearLocalSettings, fetchSettings, saveSettings, claimUsername,
-  resolveUsername, profileLink, type UserSettings,
+  resolveUsername, profileLink, forgetOnboarded, type UserSettings,
 } from './lib/userSettings'
+import { isAdminAccount } from './lib/staff'
 import type { OnboardingResult } from './screens/OnboardingScreen'
 import { OracleTalk } from './components/OracleTalk'
 import { forReading, type DreamerProfile } from './lib/dreamerProfile'
@@ -212,6 +213,8 @@ export function App() {
   const [badgeFlags,        setBadgeFlags]        = useState<BadgeFlags>({ viewedConstellation: false, createdCircle: false })
   const [paywallOpen,       setPaywallOpen]       = useState(false)
   const [tier,              setTier]              = useState<string | null>(null)
+  // Staff role from the account's claims (set in Admin → People): admins get "Replay onboarding" in Settings
+  const [isAdmin,           setIsAdmin]           = useState(false)
   const [avatarUrl,         setAvatarUrl]         = useState<string | undefined>(undefined)
   const [checkInOpen,       setCheckInOpen]       = useState(false)
   const [newBadge,          setNewBadge]          = useState<{ name: string } | null>(null)
@@ -567,6 +570,28 @@ export function App() {
     }
   }
 
+  useEffect(() => {
+    let live = true
+    setIsAdmin(false)
+    void isAdminAccount(fbUser).then(admin => { if (live) setIsAdmin(admin) })
+    return () => { live = false }
+  }, [fbUser])
+
+  /** Admins only: forget onboarding was done (on this phone and in the account) and open it again.
+   *  The portrait, birthday and the rest stay until new answers replace them. */
+  function handleReplayOnboarding() {
+    localStorage.removeItem(KEY_ONBOARDED)
+    if (fbUser) {
+      localStorage.removeItem(onboardedKey(fbUser.uid))
+      forgetOnboarded(fbUser.uid).catch(err => console.error('[onboarding] could not reset in the account:', err))
+    }
+    const { onboardedAt: _done, ...rest } = settings
+    setSettings(rest)
+    storeLocalSettings(rest)
+    setOverlay(null)
+    setAppState('onboarding')
+  }
+
   function handleOnboardingDone(data: OnboardingResult) {
     localStorage.setItem(KEY_ONBOARDED, '1') // legacy key
     if (fbUser) localStorage.setItem(onboardedKey(fbUser.uid), '1')
@@ -577,7 +602,8 @@ export function App() {
       recall: data.recall ?? settings.recall,
       goals: data.goals?.length ? data.goals : settings.goals,
       ...(data.imageStyle && { imageStyle: data.imageStyle }),
-      ...(data.profile && { profile: { ...data.profile, updatedAt: Date.now() } }),
+      // New answers replace old ones; a question skipped this time keeps the earlier answer (replay)
+      ...(data.profile && { profile: { ...settings.profile, ...data.profile, updatedAt: Date.now() } }),
       onboardedAt: Date.now(),
     }
     updateSettings(next)
@@ -1366,6 +1392,7 @@ export function App() {
             onUnblock={handleUnblock}
             onFindPeople={() => { setOverlay(null); setPeopleSearchOpen(true) }}
             onPortrait={() => setPortraitOpen(true)}
+            onReplayOnboarding={isAdmin ? handleReplayOnboarding : undefined}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}
             onDeleteAccount={async () => {
