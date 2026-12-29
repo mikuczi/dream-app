@@ -8,6 +8,15 @@ const BACKEND = import.meta.env.VITE_BACKEND_URL as string | undefined
 /** Web only. In the iPhone app the phone writes the words down itself and the recording is never sent. */
 export const canTranscribe = Boolean(BACKEND) && !Capacitor.isNativePlatform()
 
+let asked: Promise<boolean> | null = null
+/** Can our server write speech down right now? Asked when a recording starts, because it needs OpenAI's key. */
+export function serverWritesDown(): Promise<boolean> {
+  if (!canTranscribe) return Promise.resolve(false)
+  return asked ??= fetch(`${BACKEND}/health`, { signal: AbortSignal.timeout(2500) })
+    .then(async r => (await r.json() as { transcripts?: boolean }).transcripts === true)
+    .catch(() => { asked = null; return false }) // no connection: ask again next time
+}
+
 async function send(audio: Blob, languages: string[], extra: string, patience: number): Promise<string | null> {
   if (!BACKEND) return null
   try {

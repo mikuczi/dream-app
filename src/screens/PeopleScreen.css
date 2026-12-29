@@ -1,20 +1,63 @@
-.people { height: 100%; overflow-y: auto; background: var(--bg); padding-bottom: 40px; }
-.people-head { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; padding-top: max(var(--safe-area-top), 8px); background: var(--bg); }
-.people-head h1 { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.people-tabs { display: flex; gap: 24px; }
-.people-head h1 + .people-tabs { flex-basis: 100%; padding-left: 20px; }
-.people-tabs button { height: 48px; font-size: 17px; font-weight: 600; color: var(--text-tertiary); }
+/* People: search, following and followers. Mobile first, one column up to --screen-max. */
+.people { height: 100%; overflow-y: auto; background: var(--bg); padding-bottom: 48px; }
+.people > * { max-width: var(--screen-max); margin-left: auto; margin-right: auto; }
+
+.people-head { position: sticky; top: 0; z-index: 2; padding-top: calc(var(--top) - 8px); background: var(--bg); border-bottom: 1px solid var(--border); }
+.people-top { display: flex; align-items: center; gap: 4px; padding: 0 12px 0 4px; height: 52px; }
+.people-top h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+.people-back { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; }
+.people-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.people-invite { height: 36px; padding: 0 16px; border-radius: 18px; background: var(--bg-card); font-size: 15px; font-weight: 500; transition: background 0.2s var(--ease-out); }
+.people-invite:active { background: var(--bg-elevated); }
+
+.people-search { position: relative; display: flex; align-items: center; margin: 6px 16px 4px; height: 46px; padding: 0 6px 0 14px; border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid transparent; transition: border-color 0.2s var(--ease-out); }
+.people-search:focus-within { border-color: var(--border-strong); }
+.people-search > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--text-secondary); stroke-width: 1.7; stroke-linecap: round; }
+.people-search input { flex: 1; min-width: 0; height: 100%; padding: 0 10px; background: none; border: 0; outline: 0; color: var(--text-primary); font: inherit; font-size: 17px; -webkit-appearance: none; appearance: none; }
+.people-search input::placeholder { color: var(--text-tertiary); }
+.people-search input::-webkit-search-cancel-button { display: none; }
+.people-clear { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; }
+.people-clear svg { width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--border-strong); fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-linecap: round; }
+
+.people-tabs { display: flex; gap: 22px; padding: 0 20px; }
+.people-tabs button { position: relative; height: 46px; font-size: 16px; font-weight: 500; color: var(--text-tertiary); transition: color 0.2s var(--ease-out); }
+.people-tabs button span { margin-left: 4px; font-weight: 400; }
 .people-tabs button[aria-selected=true] { color: var(--text-primary); }
-.people-back { width: 56px; height: 48px; display: grid; place-items: center; }
-.people-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.people-list { list-style: none; padding: 8px 20px; }
-.people-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
-.people-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; }
+.people-tabs button[aria-selected=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--lamp); }
+
+.people-list { list-style: none; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; transition: opacity 0.2s var(--ease-out); }
+.people-list.is-busy { opacity: 0.6; }
+.people-list li { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: var(--radius-md); animation: people-in 0.32s var(--ease-out) both; }
+.people-list li:nth-child(2) { animation-delay: 30ms; }
+.people-list li:nth-child(3) { animation-delay: 60ms; }
+.people-list li:nth-child(n+4) { animation-delay: 90ms; }
+.people-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; border-radius: var(--radius-sm); }
 .people-list .post-avatar { width: 52px; height: 52px; font-size: 16px; }
-.people-name { min-width: 0; display: flex; flex-direction: column; }
-.people-name b { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.people-name small { font-size: 15px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.people-follow { position: relative; flex: none; height: 36px; padding: 0 16px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600; }
-.people-follow::after { content: ''; position: absolute; inset: -4px 0; }
-.people-follow.is-on { background: var(--bg-card); color: var(--text-primary); }
-.people-list .is-loading .people-name b { display: block; width: 130px; height: 16px; background: var(--bg-card); }
+.people-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.people-name b { font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-name small { font-size: 14px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-follow { flex: none; min-width: 104px; height: 36px; padding: 0 18px; border-radius: 18px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600; transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out), transform 0.15s var(--ease-out); }
+.people-follow:active { transform: scale(0.96); }
+.people-follow.is-on { background: var(--bg-card); color: var(--text-primary); font-weight: 500; }
+
+.people-list .is-loading { animation: people-pulse 1.4s var(--ease-in-out) infinite; }
+.people-list .is-loading .people-name b { display: block; width: 140px; height: 14px; border-radius: 7px; background: var(--bg-card); }
+.people-list .is-loading .people-name small { display: block; width: 90px; height: 12px; margin-top: 6px; border-radius: 6px; background: var(--bg-card); }
+
+.people-hint { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 36px; text-align: center; animation: people-in 0.32s var(--ease-out) both; }
+.people-hint-mark { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 10px; border-radius: 50%; border: 1px solid var(--border-strong); }
+.people-hint-mark svg { width: 28px; height: 28px; fill: none; stroke: var(--lamp); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.people-hint h2 { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.people-hint p { max-width: 290px; font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
+.people-hint .btn-primary { width: auto; margin-top: 14px; padding: 0 28px; }
+
+@media (hover: hover) {
+  .people-list li:not(.is-loading):hover { background: var(--bg-elevated); }
+  .people-back:hover, .people-invite:hover { background: var(--bg-elevated); }
+}
+
+@keyframes people-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes people-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  .people-list li, .people-hint, .people-list .is-loading { animation: none; }
+}

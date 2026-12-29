@@ -105,6 +105,8 @@ export function SettingsScreen({
   const [deleting, setDeleting] = useState<'closed' | 'ask' | 'working' | DeleteResult>('closed')
   const [restored, setRestored] = useState('')
   const [languages, setLanguages] = useState<VoiceLanguage[]>([])
+  // Somebody who once said no to the AI has it off until they switch it on here
+  const autoRead = settings.autoRead && settings.aiReading !== 'off'
   const [language, setLanguage] = useState(savedLanguage() ?? '')
 
   useEffect(() => { void notificationPermission().then(setPermission) }, [])
@@ -249,12 +251,9 @@ export function SettingsScreen({
         )}
 
         {READINGS && <Group title="Readings" delay={240}
-          note="A reading sends the dream's words, date and mood, whether it was lucid, and your birthday if you gave one, to Claude, an AI made by Anthropic. A picture sends its title and words to Higgsfield. Your name isn't sent.">
-          <Row label="Let an AI read and picture my dreams" sub={settings.aiReading === 'on' ? 'You said yes' : settings.aiReading === 'off' ? 'You said no' : 'You’ll be asked before the first one'}>
-            <Toggle label="Let an AI read and picture my dreams" on={settings.aiReading === 'on'} onChange={v => onChangeSettings({ ...settings, aiReading: v ? 'on' : 'off' })} />
-          </Row>
-          <Row label="Read my dreams automatically" sub={settings.autoRead ? 'After every recording' : 'Only when I ask'}>
-            <Toggle label="Read my dreams automatically" on={settings.autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v })} />
+          note="As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday if you gave one. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.">
+          <Row label="Read my dreams automatically" sub={autoRead ? 'After every recording' : 'Only when I ask'}>
+            <Toggle label="Read my dreams automatically" on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
           </Row>
         </Group>}
 

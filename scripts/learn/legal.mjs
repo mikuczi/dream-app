@@ -2,7 +2,12 @@
 // Services named here are the ones the code really uses (checked 28 Dec 2026). Change the list when that changes.
 // FILL marks what only the owner can give: who runs the service and where to write. Search for FILL before launch.
 export const FILL = s => `<mark class="fill" title="To fill in before launch">${s}</mark>`
-export const CONTACT = FILL('[contact email]')
+// The support address, from SUPPORT_EMAIL at build time (Vercel env). Without one the yellow gap stays,
+// so the pages never name a mailbox that doesn't exist. The emails use the same variable as their reply-to.
+const SUPPORT_EMAIL = (process.env.SUPPORT_EMAIL || '').trim()
+export const CONTACT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SUPPORT_EMAIL)
+  ? `<a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>`
+  : FILL('[contact email]')
 export const OPERATOR = FILL('[your full name or company, and postal address]')
 export const UPDATED = '28 December 2026'
 
@@ -29,8 +34,8 @@ export const PRIVACY = [
 <div><dt>On your device</dt><dd>A copy of your journal and your settings in the browser’s or phone’s storage, so the app works offline. We use no advertising or tracking cookies.</dd></div>
 </dl>`],
   ['Your voice', `<p>In the iPhone app, Apple’s speech service turns speech into words, and the recording never reaches us. On the web, your browser’s own speech service (Apple or Google, depending on your browser) may show the words while you talk, and the recording goes to our server and to OpenAI to be written down. A WhatsApp voice note is written down the same way. We keep the words, not the recording.</p>`],
-  ['Readings', `<p>A reading sends the dream’s words, its date and mood, whether you knew you were dreaming, and your birthday if you gave one, to Claude, an AI made by Anthropic. It writes back what the dream might mean. Your name and email aren’t sent. The app asks you before the first dream is sent, and you can change your answer in Settings. Anthropic does not use these requests to train its models.</p>`],
-  ['Pictures', `<p>If you said yes to it, the dream’s title and words are sent to Higgsfield, which draws a picture from them with AI. Your name and email aren’t sent. We keep the picture with its dream as a file in Vercel Blob, at a long, random web address. That address has no login: anyone who has the exact link can open the picture. We don’t list these links anywhere or put them on our public website. Delete the dream or your account and we delete the picture too; Higgsfield’s own copy disappears after about a week.</p>`],
+  ['Readings', `<p>A reading sends the dream’s words, its date and mood, whether you knew you were dreaming, and your birthday if you gave one, to Claude, an AI made by Anthropic. It writes back what the dream might mean. Your name and email aren’t sent. Readings are part of the service you agree to in the terms, so the app doesn’t ask again before each one. You can switch automatic readings off in Settings. Anthropic does not use these requests to train its models.</p>`],
+  ['Pictures', `<p>The dream’s title and words are sent to Higgsfield, which draws a picture from them with AI. Your name and email aren’t sent. We keep the picture with its dream as a file in Vercel Blob, at a long, random web address. That address has no login: anyone who has the exact link can open the picture. We don’t list these links anywhere or put them on our public website. Delete the dream or your account and we delete the picture too; Higgsfield’s own copy disappears after about a week.</p>`],
   ['Who else handles your data', `<p>Only these services, and only to run the app:</p><dl>
 <div><dt>Google Firebase</dt><dd>Sign-in, the database that holds your journal, and notifications. Google LLC.</dd></div>
 <div><dt>Vercel</dt><dd>Hosts the website, the web app, our small server for readings, transcripts and WhatsApp, and the pictures made from dreams (Vercel Blob). Vercel Inc.</dd></div>
@@ -52,6 +57,7 @@ export const PRIVACY = [
 export const TERMS = [
   ['The agreement', `<p>These terms are between you and ${OPERATOR} (“we”), who runs Speak with Dreams. By using the website or the app you agree to them. If you don’t, please don’t use it. Questions: ${CONTACT}.</p>`],
   ['Your account', `<p>You need to be 16 or older. Keep the Google or Apple account you sign in with safe; what happens in your journal is done in your name. One person, one account.</p>`],
+  ['AI and your dreams', `<p>Speak with Dreams uses AI to work: by using it you agree that your recordings and dreams are processed by AI, to write your voice down (OpenAI), to read, title and find patterns in your dreams (Anthropic’s Claude) and to make their pictures (Higgsfield). The app doesn’t ask again before each one. The <a href="/privacy">privacy policy</a> says exactly what is sent.</p>`],
   ['Free and paid', `<p>The journal is free, with as many dreams as you like and a few AI readings. The paid plan adds readings for every dream and patterns from all your dreams. It costs €7.99 a month or €49.99 a year; the first 100 founding members on the website pay €29.99 for their first year. In the iPhone app the App Store shows the price in your currency. Prices include VAT where it applies. We’ll show the price before you pay, and tell you at least 30 days before a price change applies to you.</p>`],
   ['Inviting friends', `<p>If you bring a friend, you both get 3 extra AI readings once your friend, on a new account, has saved a first dream. It counts for up to 10 friends. Extra readings have no cash value and can’t be passed on. We take them back if accounts were made up to get them, and we may change or end this offer for invitations sent after that.</p>`],
   ['Subscription and cancelling', `<p>The paid plan renews by itself at the end of each month or year until you cancel. You can cancel at any time; you keep the paid plan until the end of the period you paid for, and you won’t be charged again. On the web you cancel from your account; if you subscribed in the iPhone app, you cancel in your Apple Account settings, at least 24 hours before it renews, and Apple’s terms apply to that payment. Deleting your account here doesn’t cancel a plan bought from Apple.</p>`],

@@ -8,7 +8,7 @@ import { DEFAULT_REMINDERS, type ReminderPrefs } from '../utils/reminderSchedule
  */
 export interface UserSettings {
   reminders: ReminderPrefs
-  /** May dreams go to Claude (Anthropic) to be read? Asked once, before the first reading. */
+  /** The answer from when the app still asked before the first reading. 'off' = nothing is read by itself. */
   aiReading?: 'on' | 'off'
   /** Get a reading automatically after recording. Off = dreams are only read when asked. */
   autoRead: boolean

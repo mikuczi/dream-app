@@ -4,6 +4,7 @@ import { DoorMark } from '../components/DoorMark'
 import { FOUNDING_PLACES, FREE_PATTERN_DAYS, FREE_READINGS, PAYMENTS_OPEN, PRICE } from '../lib/plan'
 import { buyPlan, HAS_STORE, restorePlan, storePlans } from '../lib/store'
 import { SITE } from '../lib/site'
+import { useFounding } from '../lib/founding'
 
 interface PaywallScreenProps {
   onClose: () => void
@@ -35,6 +36,7 @@ export function PaywallScreen({ onClose, userId, paid = false }: PaywallScreenPr
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null)
   const [error, setError] = useState('')
   const [asked, setAsked] = useState(0)
+  const founding = useFounding()
 
   useEffect(() => {
     if (!HAS_STORE) return
@@ -116,8 +118,18 @@ export function PaywallScreen({ onClose, userId, paid = false }: PaywallScreenPr
             </div>
           )}
 
-          {/* Nothing counts the founding places yet, so they are only announced, not sold */}
-          {!PAYMENTS_OPEN && !HAS_STORE && <p className="paywall-founding">The first {FOUNDING_PLACES} people will pay {PRICE.founding} for their first year.</p>}
+          {/* Founding places are counted from real payments (api/founding.js); without a count they are only announced */}
+          {!HAS_STORE && (founding?.left !== 0) && (
+            <div className="paywall-founding">
+              <p>The first {FOUNDING_PLACES} people {PAYMENTS_OPEN ? 'pay' : 'will pay'} {PRICE.founding} for their first year.</p>
+              {founding && <>
+                <div className="paywall-founding-meter" role="meter" aria-valuemin={0} aria-valuemax={founding.total} aria-valuenow={founding.left} aria-label="Founding places left">
+                  <span style={{ width: `${(founding.taken / founding.total) * 100}%` }} />
+                </div>
+                <p className="paywall-founding-count">{founding.left} of {founding.total} places left</p>
+              </>}
+            </div>
+          )}
 
           <table className="paywall-compare">
             <thead><tr><td /><th scope="col">Free</th><th scope="col">Premium</th></tr></thead>

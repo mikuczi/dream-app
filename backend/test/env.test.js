@@ -48,14 +48,14 @@ async function health(keys, port) {
 
 test('a wrong Firebase key switches Firebase off, not the server', async () => {
   const h = await health({ ANTHROPIC_API_KEY: 'x', FIREBASE_SERVICE_ACCOUNT: JSON.stringify(file) }, 3911)
-  assert.deepEqual(h, { ok: true, readings: false, images: false, database: false })
+  assert.deepEqual(h, { ok: true, readings: false, images: false, transcripts: false, database: false })
 })
 
 test('with all keys pasted, every part is on', async () => {
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
   const h = await health({
-    ANTHROPIC_API_KEY: 'x\n', HF_API_KEY_ID: 'x', HF_API_KEY_SECRET: 'x',
+    ANTHROPIC_API_KEY: 'x\n', HF_API_KEY_ID: 'x', HF_API_KEY_SECRET: 'x', OPENAI_API_KEY: 'x',
     FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ ...file, private_key: privateKey }),
   }, 3912)
-  assert.deepEqual(h, { ok: true, readings: true, images: true, database: true })
+  assert.deepEqual(h, { ok: true, readings: true, images: true, transcripts: true, database: true })
 })

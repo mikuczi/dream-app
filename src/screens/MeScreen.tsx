@@ -18,7 +18,7 @@ interface MeScreenProps {
   imageErrors?: Record<string, string>
   followingCount: number
   followerCount: number
-  onPeople: (tab: 'following' | 'followers') => void
+  onPeople: (tab: 'find' | 'following' | 'followers') => void
   /** Opens Dreams wrapped */
   onWrapped: () => void
   onOpenDream: (dream: Dream) => void
@@ -125,6 +125,12 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
           <button onClick={() => onPeople('following')}><b>{followingCount}</b>Following</button>
           <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? 'Follower' : 'Followers'}</button>
         </div>
+        {hasAccount && (
+          <button className="me-find" onClick={() => onPeople('find')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+            Find people
+          </button>
+        )}
 
         {dreams.length > 0 && (
           <button className="me-wrapped" onClick={onWrapped}>

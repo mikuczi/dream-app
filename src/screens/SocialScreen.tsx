@@ -36,6 +36,8 @@ interface SocialScreenProps {
   /** People this person doesn't want to see */
   blocked?: Set<string>
   onBlock?: (uid: string, name: string) => void
+  /** Opens people search */
+  onFindPeople?: () => void
 }
 
 const NOBODY = new Set<string>()
@@ -61,7 +63,7 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
   }
 }
 
-export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, followers = [], onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock }: SocialScreenProps) {
+export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, followers = [], onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock, onFindPeople }: SocialScreenProps) {
   const [viewedSet,       setViewedSet]       = useState<Set<string>>(new Set())
   const [socialTab,       setSocialTab]       = useState<SocialTab>('community')
   // My taps on hearts, with the number they left. The saved number goes up a moment later, so adding to it would count twice.
@@ -276,6 +278,11 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             <span className="social-main-tab-dot" />
           )}
         </button>
+        {onFindPeople && (
+          <button className="social-find" onClick={onFindPeople} aria-label="Find people">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5" /><path d="M3.5 19.5c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5M18.5 8v6M15.5 11h6" /></svg>
+          </button>
+        )}
       </div>
 
       {/* ══ COMMUNITY TAB ══════════════════════════════════ */}

@@ -424,3 +424,9 @@
 }
 
 .feed-skeleton { aspect-ratio: 4 / 5; background: var(--bg-elevated); animation: shimmer 1.4s ease-in-out infinite; }
+
+/* Find people: the person-plus button at the end of the tab row */
+.social-main-tabs { align-items: center; }
+.social-find { flex: none; width: 44px; height: 44px; margin-left: 4px; display: grid; place-items: center; border-radius: 50%; color: var(--text-primary); transition: background 0.2s var(--ease-out); }
+.social-find:active { background: var(--bg-card); }
+.social-find svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

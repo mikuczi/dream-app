@@ -131,7 +131,7 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
       </header>
 
       {voice.problem && !kept ? (
-        <VoiceProblem problem={voice.problem} onRetry={() => again()} />
+        <VoiceProblem problem={voice.problem} onRetry={() => again()} onWrite={text => { cancel(); onDone(text) }} />
       ) : (
         <>
           <div className="recording-words" ref={words} aria-live="polite">

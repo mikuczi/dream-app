@@ -94,6 +94,7 @@ app.get('/health', (_req, res) => res.json({
   ok: true,
   readings: Boolean(adminAuth && process.env.ANTHROPIC_API_KEY),
   images: Boolean(adminAuth && anyMakerReady()),
+  transcripts: Boolean(adminAuth && process.env.OPENAI_API_KEY), // the app asks this before it relies on /transcribe
   database: Boolean(db),
 }))
 

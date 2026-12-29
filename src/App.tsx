@@ -3,11 +3,12 @@ import { Capacitor } from '@capacitor/core'
 import { useDreams } from './hooks/useDreams'
 import { getZodiacSign } from './utils/astro'
 import { useFirebaseAuth } from './hooks/useFirebaseAuth'
+import { askWelcomeEmail } from './lib/welcomeEmail'
 import {
   saveUserProfile, saveFindableEmail, saveFeedPost, removeFeedPost, checkWhitelisted, syncAudience,
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
   subscribeFollowing, subscribeFollowers, followUser, unfollowUser, repairFollowGraph, createNotification, saveFcmToken,
-  saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, setFeedPostPicture, setFeedPostTitle,
+  saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, findableKeys, setFeedPostPicture, setFeedPostTitle,
   fetchMyStories, addComment, setLike,
 } from './lib/firestore'
 import { dreamBackground, feedPicture } from './lib/feedPicture'
@@ -55,7 +56,6 @@ import { DoorMark } from './components/DoorMark'
 import { canFollow } from './lib/followGraph'
 import { whatsappReady } from './lib/whatsappLink'
 import { firstDreamDone, sayInvitedBy, REWARD } from './lib/invites'
-import { AskReading } from './components/AskReading'
 import type { PeopleTab } from './screens/PeopleScreen'
 import type { ActiveView }      from './components/BottomBar'
 import type { Dream, User, DreamVisibility, FeedPost } from './types/dream'
@@ -217,8 +217,6 @@ export function App() {
   const [twinOpen,          setTwinOpen]          = useState(false)
   const [giftOpen,          setGiftOpen]          = useState<Gift | null>(null)
   const [blocked,           setBlocked]           = useState<Set<string>>(new Set())
-  // The question whether an AI may read dreams, while it is on screen
-  const [askReading,        setAskReading]        = useState<{ answer: (yes: boolean) => void } | null>(null)
   const [foundTwin,         setTwin]              = useState<Twin | null>(null)
   const seenConnectionIds = useRef<Set<string>>(new Set())
 
@@ -426,8 +424,10 @@ export function App() {
           username: signedIn.username,
           zodiacSign: mergedSettings.showSign ? signedIn.zodiacSign : null,
           photoURL: signedIn.photoURL ?? null,
+          findable: findableKeys(signedIn.name, signedIn.username),
         }).catch(err => console.error('[profile] saveUserProfile failed:', err))
         if (fbUser.emailVerified) saveFindableEmail(fbUser.uid, signedIn.email).catch(() => {})
+        void askWelcomeEmail(fbUser)
         // Register FCM token for push notifications (non-blocking)
         getFcmToken().then(token => {
           if (token) saveFcmToken(fbUser.uid, token).catch(() => {})
@@ -541,7 +541,7 @@ export function App() {
     setUser(updated)
     if (fbUser) {
       saveUserProfile(fbUser.uid, {
-        ...(patch.username ? { username: patch.username } : {}),
+        ...(patch.username ? { username: patch.username, findable: findableKeys(updated.name, patch.username) } : {}),
         zodiacSign: nextSettings.showSign ? zodiacSign : null,
       }).catch(() => {})
     }
@@ -632,7 +632,7 @@ export function App() {
 
   // ── Something new for them: shown once, when nothing else is on screen ──
   const { gift, greeted } = useGift(accountUid, setTier)
-  const quiet = appState === 'app' && !overlay && !checkInOpen && !askReading && !paywallOpen && !wrappedOpen && !twinOpen
+  const quiet = appState === 'app' && !overlay && !checkInOpen && !paywallOpen && !wrappedOpen && !twinOpen
     && !searchOpen && !notifOpen && !peopleTab && !profiles.length
   useEffect(() => { if (gift && quiet) setGiftOpen(gift) }, [gift, quiet])
 
@@ -704,16 +704,12 @@ export function App() {
     setJustTold(dream.id)
   }
 
-  /** May this dream go to the AIs that read and picture it? Asked once, before the first one leaves the app. */
-  async function mayUseAI(theyAskedForIt: boolean): Promise<boolean> {
-    if (!HAS_SERVER || settings.aiReading === 'on') return true
-    // Somebody who said no is only asked again when they ask for a reading or a picture themselves
-    if (!theyAskedForIt && settings.aiReading === 'off') return false
-    const yes = await new Promise<boolean>(answer => setAskReading({ answer }))
-    setAskReading(null)
-    updateSettings({ ...settings, aiReading: yes ? 'on' : 'off' })
-    return yes
-  }
+  /**
+   * AI is part of the terms, so nobody is asked before a dream is read or pictured (Miki, 29 Dec 2026).
+   * Somebody who said no back when the app still asked is left alone until they ask for one themselves
+   * or switch automatic readings on in Settings.
+   */
+  const mayUseAI = (theyAskedForIt: boolean) => !HAS_SERVER || theyAskedForIt || settings.aiReading !== 'off'
 
   /** Gets a reading for a dream and saves it onto the dream. Returns an error message, or null. */
   async function runReading(dream: Dream, opts: { toast?: boolean } = {}): Promise<string | null> {
@@ -810,12 +806,11 @@ export function App() {
     markDreamLogged()
     void applyReminders(settings.reminders)
     // The reading runs in the background and lands on the dream (unless turned off in Settings)
-    if (settings.autoRead) void mayUseAI(false).then(yes => {
-      if (!yes) return
+    if (settings.autoRead && mayUseAI(false)) {
       void runReading(dream, { toast: true })
       // The picture is made at the same time; the door stays until it arrives
       if (HAS_SERVER) void runImage(dream)
-    })
+    }
     setOverlay(null)
     setActiveView('me')
     setNotifications(prev => [{
@@ -1125,6 +1120,7 @@ export function App() {
           onOpenStoryDeck={setStoryDeck}
           blocked={blocked}
           onBlock={(uid, name) => void handleBlock(uid, name)}
+          onFindPeople={() => setPeopleTab('find')}
         />}
         {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onOpenProfile={openProfile} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
         {activeView === 'me'          && (
@@ -1216,10 +1212,10 @@ export function App() {
             dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
             reading={readingIds.has(focusDream.id)}
             readingError={readingErrors[focusDream.id] ?? null}
-            onRequestReading={async d => (await mayUseAI(true)) ? runReading(d) : null}
+            onRequestReading={async d => mayUseAI(true) ? runReading(d) : null}
             imaging={imageIds.has(focusDream.id)}
             imageError={imageErrors[focusDream.id] ?? null}
-            onRequestImage={HAS_SERVER ? (async (d: Dream) => (await mayUseAI(true)) ? runImage(d) : null) : undefined}
+            onRequestImage={HAS_SERVER ? (async (d: Dream) => mayUseAI(true) ? runImage(d) : null) : undefined}
             onAnother={focusDream.id === justTold ? openRecording : undefined}
             openOn={dreamTab}
             onAddMore={() => { setDreamTab('dream'); setOverlay('log') }}
@@ -1307,6 +1303,7 @@ export function App() {
             tab={peopleTab}
             onTab={setPeopleTab}
             hasAccount={Boolean(fbUser)}
+            blocked={blocked}
             following={[...followingSet]}
             followers={followers.filter(uid => !blocked.has(uid))}
             me={fbUser?.uid}
@@ -1447,7 +1444,6 @@ export function App() {
 
       {/* ── Just saved: that's it, unless they want to add something ── */}
 
-      {askReading && <AskReading onAnswer={askReading.answer} />}
 
       {/* ── Save toast ───────────────────────────────── */}
       {saveToast && (

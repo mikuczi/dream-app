@@ -71,7 +71,12 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
       },
       onText: (t, p) => { if (mine()) { live.current = `${t} ${p}`.trim(); setText(t); setPartial(p); heard.current.at = performance.now() } },
       onWaiting: w => { if (mine()) setWaiting(w) },
-      onEnded: reason => { if (mine()) setEnded(reason) },
+      onEnded: reason => {
+        if (!mine()) return
+        setEnded(reason)
+        // Nothing was written down before it broke off: say why instead of "Paused"
+        if (reason === 'speech_off' && !live.current) setProblem('speech_off')
+      },
     }, keep.current)
     session.current = opening
     try {

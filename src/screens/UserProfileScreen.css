@@ -64,9 +64,9 @@
 
 .userprofile-zodiac { font-size: 15px; color: var(--text-secondary); text-transform: capitalize; }
 
-.userprofile-follow-btn { margin-top: 10px; height: 44px; padding: 0 28px; border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font-size: 15px; font-weight: 500; transition: opacity 0.15s; -webkit-tap-highlight-color: transparent; }
+.userprofile-follow-btn { margin-top: 10px; min-width: 160px; height: 44px; padding: 0 28px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600; transition: opacity 0.15s; -webkit-tap-highlight-color: transparent; }
 
-.userprofile-follow-btn.following { color: var(--text-secondary); }
+.userprofile-follow-btn.following { background: var(--bg-card); color: var(--text-primary); font-weight: 500; }
 
 .userprofile-follow-btn:active { opacity: 0.7; }
 

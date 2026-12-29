@@ -17,6 +17,7 @@ import {
   getDoc, updateDoc, increment, arrayUnion, writeBatch,
 } from './firebase'
 import { canFollow, repairPlan } from './followGraph'
+import { fold, findableKeys, rankPeople, searchKey, type FoundPerson } from './people'
 import type { QueryConstraint, Unsubscribe } from 'firebase/firestore'
 
 // ── User profile ──────────────────────────────────────────
@@ -418,6 +419,32 @@ export async function lookupUserByUsername(
   if (snap.empty) return null
   const d = snap.docs[0]
   return { uid: d.id, name: d.data().name, username: d.data().username ?? '', photoURL: d.data().photoURL }
+}
+
+export type { FoundPerson }
+export { fold, findableKeys }
+
+/**
+ * People whose name or username starts with what was typed. Reads only public profile fields
+ * (name, username, photo). Emails are not on profiles (firestore.rules), so they can't be found or shown.
+ */
+export async function searchPeople(text: string, max = 20): Promise<FoundPerson[]> {
+  if (!db) return []
+  const key = searchKey(text)
+  if (!key) return []
+  const users = collection(db, 'users')
+  const [byKey, byName] = await Promise.all([
+    getDocs(query(users, where('findable', 'array-contains', key), limit(max))).catch(() => null),
+    // Profiles saved before findable existed: their username still matches from the start
+    getDocs(query(users, where('username', '>=', key), where('username', '<=', key + '\uf8ff'), limit(max))).catch(() => null),
+  ])
+  const found = new Map<string, FoundPerson>()
+  for (const snap of [byKey, byName]) snap?.docs.forEach(d => {
+    const p = d.data()
+    if (!p.name || p.disabled) return
+    found.set(d.id, { uid: d.id, name: String(p.name), username: String(p.username ?? ''), photoURL: p.photoURL || undefined })
+  })
+  return rankPeople([...found.values()], text).slice(0, max)
 }
 
 export async function fetchPublicProfile(
