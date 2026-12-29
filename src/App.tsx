@@ -1231,7 +1231,7 @@ export function App() {
           <DreamConstellationScreen
             dreams={patternDreams}
             onOpenDream={id => { const d = dreams.find(x => x.id === id); if (d) handleOpenDream(d) }}
-            onBack={() => setActiveView('insights')}
+            onBack={() => setActiveView('patterns')}
           />
         )}
         {activeView === 'library'     && <LibraryScreen />}
