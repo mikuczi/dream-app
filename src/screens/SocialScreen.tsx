@@ -6,7 +6,8 @@ import { COMMUNITY_USERS, DEMO, STORY_DREAMS } from '../data/mockCommunity'
 import type { Dream, Comment, AppNotification, FeedPost } from '../types/dream'
 import { getSharedPatterns } from '../utils/dreamConnections'
 import type { DreamCircle } from './DreamCircleScreen'
-import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed } from '../lib/firestore'
+import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed, fetchFeedPost } from '../lib/firestore'
+import type { SavedPost, SaveablePost } from '../lib/savedPosts'
 import { buildStoryStrip } from '../lib/storyStrip'
 import { DreamPost, PostActions, PostAvatar } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
@@ -39,6 +40,12 @@ interface SocialScreenProps {
   onBlock?: (uid: string, name: string) => void
   /** People search, like on Instagram */
   onFindPeople?: () => void
+  /** Dreams I saved from the wall (kept in the database by App) */
+  savedIds?: Set<string>
+  onToggleSave?: (post: SaveablePost, on: boolean) => void
+  /** A saved dream to open, from Bookmarks */
+  openSaved?: SavedPost | null
+  onOpenedSaved?: () => void
 }
 
 const NOBODY = new Set<string>()
@@ -64,7 +71,7 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
   }
 }
 
-export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, followers = [], onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock, onFindPeople }: SocialScreenProps) {
+export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, followers = [], onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock, onFindPeople, savedIds, onToggleSave, openSaved, onOpenedSaved }: SocialScreenProps) {
   const [viewedSet,       setViewedSet]       = useState<Set<string>>(new Set())
   const [socialTab,       setSocialTab]       = useState<SocialTab>('community')
   // My taps on hearts, with the number they left. The saved number goes up a moment later, so adding to it would count twice.
@@ -244,10 +251,38 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     return !on
   }
 
+  // Saved dreams live in the database (users/{uid}/saved) when App keeps them; otherwise only here
+  const isSavedNow = (dream: CommunityDream) => savedIds ? savedIds.has(dream.id) : (saved[dream.id] ?? dream.saved)
+  function toggleSave(dream: CommunityDream) {
+    const on = !isSavedNow(dream)
+    if (onToggleSave) onToggleSave({ ...dream, authorName: dream.authorName ?? (dream.userId === currentUserId ? myName : undefined) }, on)
+    else setSaved(s => ({ ...s, [dream.id]: on }))
+  }
+
+  // Opened from Bookmarks: the dream as it is now on the wall, else the copy that was saved
+  useEffect(() => {
+    if (!openSaved) return
+    let cancelled = false
+    const fromSave = (p: SavedPost): CommunityDream => ({
+      id: p.id, userId: p.authorId, title: p.title, text: p.text, tags: [],
+      mood: p.mood, visual: wallBackground(p.imageUrl, p.mood as FeedPost['mood']),
+      likes: 0, comments: 0, saves: 0, timeAgo: '', liked: false, saved: true,
+      authorName: p.authorName, authorPhoto: p.authorPhoto,
+    })
+    const onWall = [...allFeed, ...allCircleFeed].find(d => d.id === openSaved.id)
+    if (onWall) { setFocusDream(onWall); onOpenedSaved?.(); return }
+    fetchFeedPost(openSaved.id).catch(() => null).then(post => {
+      if (cancelled) return
+      setFocusDream(post ? feedPostToCommunityDream(post) : fromSave(openSaved))
+      onOpenedSaved?.()
+    })
+    return () => { cancelled = true }
+  }, [openSaved]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const renderPost = (dream: CommunityDream) => {
     const isMe = dream.userId === 'me' || dream.userId === currentUserId
     const like = likeOf(dream)
-    const isSaved = saved[dream.id] ?? dream.saved
+    const isSaved = isSavedNow(dream)
     return (
       <DreamPost
         key={dream.id}
@@ -260,7 +295,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
         onOpen={() => setFocusDream(dream)}
         onProfile={!isMe && onViewProfile ? () => onViewProfile(dream.userId) : undefined}
         onLike={() => toggleLike(dream)}
-        onSave={() => setSaved(s => ({ ...s, [dream.id]: !isSaved }))}
+        onSave={() => toggleSave(dream)}
       />
     )
   }
@@ -487,7 +522,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
           ? { on: responses.likers.some(p => p.uid === currentUserId), count: responses.likers.length }
           : likeOf(focusDream))
         const picture = hasPicture(focusDream.visual)
-        const isSaved = saved[focusDream.id] ?? focusDream.saved
+        const isSaved = isSavedNow(focusDream)
         const actions = (
           <PostActions
             liked={like.on}
@@ -507,7 +542,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               }
               createNotification(focusDream.userId, notif).catch(() => {})
             }}
-            onSave={() => setSaved(s => ({ ...s, [focusDream.id]: !isSaved }))}
+            onSave={() => toggleSave(focusDream)}
             onLikes={responses.likers.length > 0 ? () => setShowLikers(true) : undefined}
           />
         )

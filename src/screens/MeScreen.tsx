@@ -5,6 +5,8 @@ import type { Dream, User } from '../types/dream'
 import { getZodiacElement, ZODIAC_DREAM_DESCRIPTIONS } from '../utils/astro'
 import { BADGES, getEarnedBadgeIds, type BadgeFlags } from '../data/badges'
 import { Journal } from './JournalScreen'
+import { SavedList } from './BookmarksScreen'
+import type { SavedPost } from '../lib/savedPosts'
 import { DoorMark } from '../components/DoorMark'
 
 interface MeScreenProps {
@@ -29,6 +31,10 @@ interface MeScreenProps {
   onSettings: () => void
   /** Share a link that brings friends in */
   onInvite: () => void
+  /** Bookmarked dreams saved from the wall (my own bookmarked dreams come from dreams) */
+  saved?: SavedPost[]
+  onOpenSaved?: (p: SavedPost) => void
+  onUnsave?: (p: SavedPost) => void
   onAddSeveral: () => void
   /** Left out while there is nothing to buy */
   onPaywall?: () => void
@@ -77,8 +83,8 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, onPaywall, badgeFlags, onAvatarUpload }: MeScreenProps) {
-  const [tab, setTab] = useState<'journal' | 'profile'>('journal')
+export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, onPaywall, badgeFlags, onAvatarUpload, saved = [], onOpenSaved, onUnsave }: MeScreenProps) {
+  const [tab, setTab] = useState<'journal' | 'saved' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
 
   const earned = useMemo(
@@ -142,6 +148,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
 
         <div className="me-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'journal'} onClick={() => setTab('journal')}>Journal</button>
+          <button role="tab" aria-selected={tab === 'saved'} onClick={() => setTab('saved')}>Saved</button>
           <button role="tab" aria-selected={tab === 'profile'} onClick={() => setTab('profile')}>Profile</button>
         </div>
 
@@ -149,6 +156,12 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
           <section ref={journal}>
             <Journal dreams={dreams} readingIds={readingIds} imagingIds={imagingIds} imageErrors={imageErrors} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} onAddSeveral={onAddSeveral} />
           </section>
+        )}
+
+        {tab === 'saved' && (
+          <div className="me-saved">
+            <SavedList dreams={dreams} saved={saved} onOpenDream={onOpenDream} onOpenSaved={onOpenSaved} onUnsave={onUnsave} />
+          </div>
         )}
 
         {tab === 'profile' && (

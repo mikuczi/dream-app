@@ -19,6 +19,7 @@ import {
 import { canFollow, repairPlan } from './followGraph'
 import { fold, findableKeys, rankPeople, searchKey, type FoundPerson } from './people'
 import type { QueryConstraint, Unsubscribe } from 'firebase/firestore'
+import { newestFirst, type SavedPost } from './savedPosts'
 
 // ── User profile ──────────────────────────────────────────
 
@@ -338,6 +339,37 @@ export async function setLike(postId: string, uid: string, liked: boolean, who?:
   }
   // Keep denormalized count in sync
   await updateDoc(doc(db, 'feed', postId), { likeCount: increment(liked ? 1 : -1) }).catch(() => {})
+}
+
+// ── Saved (bookmarked) dreams from the wall ───────────────
+//   users/{uid}/saved/{postId}   (a small copy of the post; the owner-only subcollection rule covers it)
+
+export async function setSavedPost(uid: string, postId: string, post: SavedPost | null): Promise<void> {
+  if (!db) return
+  if (post) await setDoc(doc(db, 'users', uid, 'saved', postId), { ...post, _updatedAt: serverTimestamp() })
+  else await deleteDoc(doc(db, 'users', uid, 'saved', postId))
+}
+
+/** My saved dreams from the wall, newest first, live */
+export function subscribeSavedPosts(uid: string, onUpdate: (posts: SavedPost[]) => void): Unsubscribe {
+  if (!db) { onUpdate([]); return () => {} }
+  return onSnapshot(query(collection(db, 'users', uid, 'saved'), limit(500)), snap => {
+    onUpdate(newestFirst(snap.docs.map(d => {
+      const s = d.data()
+      return {
+        id: d.id, authorId: s.authorId ?? '', authorName: s.authorName || 'Dreamer', authorPhoto: s.authorPhoto,
+        title: s.title || 'A dream', text: s.text ?? '', mood: s.mood, imageUrl: s.imageUrl, savedAt: s.savedAt ?? '',
+      } as SavedPost
+    })))
+  }, err => { console.warn('[saved] could not load:', err.code); onUpdate([]) })
+}
+
+/** One shared dream by id, when I may still see it (null when it was removed or made private) */
+export async function fetchFeedPost(postId: string): Promise<FeedPost | null> {
+  if (!db) return null
+  const snap = await getDoc(doc(db, 'feed', postId)).catch(() => null)
+  const p = snap?.exists() ? (snap.data() as FeedPost) : null
+  return p && (p.visibility as string) !== 'hidden' ? p : null
 }
 
 /** One like on a shared dream: the liker's uid is the id */

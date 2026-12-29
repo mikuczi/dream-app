@@ -9,8 +9,9 @@ import {
   subscribeNotifications, markAllNotificationsRead, clearNotificationsCollection,
   subscribeFollowing, subscribeFollowers, followUser, unfollowUser, repairFollowGraph, createNotification, saveFcmToken,
   saveDefaultCircle, subscribeDefaultCircle, fetchPublicProfile, lookupUserByUsername, findableKeys, setFeedPostPicture, setFeedPostTitle,
-  fetchMyStories, addComment, setLike,
+  fetchMyStories, addComment, setLike, setSavedPost, subscribeSavedPosts,
 } from './lib/firestore'
+import { newestFirst, toSaved, type SavedPost, type SaveablePost } from './lib/savedPosts'
 import { dreamBackground, feedPicture } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
 import { forgetPatterns, noticeFrom, patternNotices, rememberPatterns, type Notice } from './lib/notices'
@@ -225,6 +226,9 @@ export function App() {
   const [saveToast,         setSaveToast]         = useState('')
   const [followingSet,      setFollowingSet]      = useState<Set<string>>(new Set())
   const [followers,         setFollowers]         = useState<string[]>([])
+  // Dreams saved from the wall (users/{uid}/saved), and one to open on the wall from Bookmarks
+  const [savedPosts,        setSavedPosts]        = useState<SavedPost[]>([])
+  const [openSaved,         setOpenSaved]         = useState<SavedPost | null>(null)
   const [peopleTab,         setPeopleTab]         = useState<PeopleTab | null>(null)
   // Opened profiles, the last one on top: from a profile you can go on to the people in its lists, and back
   const [profiles,          setProfiles]          = useState<string[]>([])
@@ -313,6 +317,27 @@ export function App() {
     const stopBlocked = subscribeBlocked(fbUser.uid, setBlocked)
     return () => { stopFollowing(); stopFollowers(); stopBlocked() }
   }, [fbUser])
+
+  // ── Saved dreams from the wall ─────────────────────────
+  // Signed in: users/{uid}/saved in the database. Without an account: kept on this device.
+  useEffect(() => {
+    if (!fbUser) {
+      try { setSavedPosts(newestFirst(JSON.parse(localStorage.getItem('dj_saved_posts') ?? '[]') as SavedPost[])) } catch { setSavedPosts([]) }
+      return
+    }
+    return subscribeSavedPosts(fbUser.uid, setSavedPosts)
+  }, [fbUser])
+  const savedIds = useMemo(() => new Set(savedPosts.map(p => p.id)), [savedPosts])
+  function handleToggleSave(post: SaveablePost, on: boolean) {
+    const copy = toSaved(post)
+    // Shows at once; the database answers a moment later with the same list
+    setSavedPosts(prev => {
+      const next = on ? newestFirst([copy, ...prev.filter(p => p.id !== post.id)]) : prev.filter(p => p.id !== post.id)
+      if (!fbUser) try { localStorage.setItem('dj_saved_posts', JSON.stringify(next.slice(0, 200))) } catch { /* full */ }
+      return next
+    })
+    if (fbUser) setSavedPost(fbUser.uid, post.id, on ? copy : null).catch(err => console.warn('[saved] could not save:', err))
+  }
 
   // ── Your own live stories ──────────────────────────────
   // After a reload or on another device, your bubble still shows the stories you have out (24 h)
@@ -1182,7 +1207,7 @@ export function App() {
         {activeView === 'dashboard'   && <DashboardScreen dreams={dreams} />}
         {activeView === 'digest'      && <DreamerDigestScreen dreams={dreams} />}
         {activeView === 'drafts'      && <DraftsScreen onResumeDraft={handleRecordingDone} />}
-        {activeView === 'bookmarks'   && <BookmarksScreen dreams={dreams} onOpenDream={handleOpenDream} />}
+        {activeView === 'bookmarks'   && <BookmarksScreen dreams={dreams} saved={savedPosts} onOpenDream={handleOpenDream} onOpenSaved={p => { setOpenSaved(p); setActiveView('social') }} onUnsave={p => handleToggleSave({ id: p.id, userId: p.authorId, title: p.title, text: p.text }, false)} />}
         {activeView === 'insights'    && <InsightsScreen dreams={patternDreams} user={user} onConstellation={() => { setActiveView('constellation'); setBadgeFlags(f => ({ ...f, viewedConstellation: true })) }} />}
         {activeView === 'ask'           && <AskDreamsScreen dreams={dreams} />}
         {activeView === 'constellation' && (
@@ -1213,6 +1238,10 @@ export function App() {
           blocked={blocked}
           onBlock={(uid, name) => void handleBlock(uid, name)}
           onFindPeople={() => setPeopleSearchOpen(true)}
+          savedIds={savedIds}
+          onToggleSave={handleToggleSave}
+          openSaved={openSaved}
+          onOpenedSaved={() => setOpenSaved(null)}
         />}
         {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onOpenProfile={openProfile} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
         {activeView === 'me'          && (
@@ -1235,6 +1264,9 @@ export function App() {
             onSettings={() => setOverlay('settings')}
             onAddSeveral={() => setOverlay('several')}
             onInvite={() => setOverlay('invite')}
+            saved={savedPosts}
+            onOpenSaved={p => { setOpenSaved(p); setActiveView('social') }}
+            onUnsave={p => handleToggleSave({ id: p.id, userId: p.authorId, title: p.title, text: p.text }, false)}
             onPaywall={SHOW_PLAN ? () => setPaywallOpen(true) : undefined}
             badgeFlags={badgeFlags}
             onAvatarUpload={handleAvatarUpload}
