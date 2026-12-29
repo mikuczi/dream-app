@@ -13,10 +13,12 @@ interface Props {
   line?: boolean
   /** Typing clears the field after sending (chat) */
   sendLabel?: string
+  /** Start listening straight away (when a question has just been asked) */
+  autoStart?: boolean
 }
 
 /** Answer by voice first, with typing one tap away for when talking isn't possible */
-export function SayOrType({ value, onChange, onSaid, label, placeholder, line = false, sendLabel }: Props) {
+export function SayOrType({ value, onChange, onSaid, label, placeholder, line = false, sendLabel, autoStart = false }: Props) {
   const [typing, setTyping] = useState(false)
   const [said, setSaid] = useState('')
   // A one-line answer keeps what was heard here, so it shows after speaking
@@ -44,7 +46,7 @@ export function SayOrType({ value, onChange, onSaid, label, placeholder, line = 
           {(line || sendLabel) && <button className="sot-send" onClick={send} disabled={!shown.trim()}>{sendLabel ?? 'Done'}</button>}
         </div>
       ) : (
-        <VoiceInput kind={line || sendLabel ? 'line' : 'note'} value={sendLabel ? '' : shown} label={label} placeholder={placeholder} maxLength={1500}
+        <VoiceInput kind={line || sendLabel ? 'line' : 'note'} value={sendLabel ? '' : shown} label={label} placeholder={placeholder} maxLength={1500} autoStart={autoStart}
           onChange={v => { if (!sendLabel) set(v) }}
           onSaid={words => { if (line) setSaid(words); onSaid?.(words) }} />
       )}

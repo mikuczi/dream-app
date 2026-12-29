@@ -1,8 +1,10 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, type CSSProperties } from 'react'
 import './DreamConstellationScreen.css'
 import type { Dream } from '../types/dream'
-import { buildConstellation, generateBgStars, type DreamNode } from '../utils/dreamConstellation'
+import { buildConstellation, type DreamNode } from '../utils/dreamConstellation'
 import { MoodMark } from '../components/MoodMark'
+import { DoorMark } from '../components/DoorMark'
+import { whenTold } from '../lib/reading'
 
 interface DreamConstellationScreenProps {
   dreams: Dream[]
@@ -12,22 +14,22 @@ interface DreamConstellationScreenProps {
 
 type Timeframe = '7d' | '30d' | 'all'
 
-const MOOD_COLOR: Record<string, string> = {
-  peaceful: '#4ab893',
-  joyful:   '#f4c97b',
-  anxious:  '#e09060',
-  scary:    '#e05a6b',
-  strange:  '#f1e3cc',
-}
-
-const BG_STARS = generateBgStars(70)
-
-function formatDate(iso: string) {
-  const d = new Date(iso)
-  return `${d.getDate()} ${d.toLocaleString('default', { month: 'short' })} ${d.getFullYear()}`
-}
-
+const TIMES: { id: Timeframe; label: string }[] = [
+  { id: 'all', label: 'All time' }, { id: '30d', label: '30 days' }, { id: '7d', label: '7 days' },
+]
 const ALL_MOODS = ['peaceful', 'joyful', 'anxious', 'scary', 'strange'] as const
+// The same words Patterns uses for each feeling
+const MOOD_WORD: Record<string, string> = { peaceful: 'Peaceful', joyful: 'Joyful', anxious: 'Uneasy', scary: 'Frightening', strange: 'Strange' }
+
+const wait = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
+const andList = (w: string[]) => (w.length < 2 ? w[0] ?? '' : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`)
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Every dream is a small door: taller when it shares more with the others */
+function doorSize(n: DreamNode) {
+  const h = 20 + Math.min(n.connectionCount * 4, 24)
+  return { w: h * 0.4, h }
+}
 
 export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamConstellationScreenProps) {
   const [timeframe,   setTimeframe]   = useState<Timeframe>('all')
@@ -52,24 +54,42 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
     return m
   }, [nodes])
 
+  // The picture that comes back most often on this map, for the headline
+  const returning = useMemo(() => {
+    const count = new Map<string, number>()
+    nodes.forEach(n => new Set(n.tags.map(t => t.toLowerCase())).forEach(t => count.set(t, (count.get(t) ?? 0) + 1)))
+    const [tag, n] = [...count.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
+    return n >= 2 ? { tag, n } : null
+  }, [nodes])
+
+  // Names only for the most connected few, so the map stays quiet
+  const named = useMemo(() => new Set(
+    [...nodes].filter(n => n.connectionCount >= 2).sort((a, b) => b.connectionCount - a.connectionCount).slice(0, 3).map(n => n.id),
+  ), [nodes])
+
+  const related = useMemo(() => {
+    const s = new Set<string>()
+    if (selectedNode) edges.forEach(e => {
+      if (e.fromId === selectedNode.id) s.add(e.toId)
+      if (e.toId === selectedNode.id) s.add(e.fromId)
+    })
+    return s
+  }, [edges, selectedNode])
+
   const handleNodeClick = useCallback((n: DreamNode) => {
     setSelectedNode(prev => prev?.id === n.id ? null : n)
   }, [])
 
   function handleSvgClick(e: React.MouseEvent<SVGSVGElement>) {
     const svg = e.currentTarget
-    const rect = svg.getBoundingClientRect()
-    const vb = svg.viewBox.baseVal
-    const scaleX = vb.width  / rect.width
-    const scaleY = vb.height / rect.height
-    const svgX = (e.clientX - rect.left)  * scaleX
-    const svgY = (e.clientY - rect.top)   * scaleY
-
+    const ctm = svg.getScreenCTM()
+    if (!ctm) return
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
     const hit = nodes.find(n => {
-      const dx = n.x - svgX, dy = n.y - svgY
-      return Math.sqrt(dx * dx + dy * dy) <= n.r + 14
+      const dx = n.x - p.x, dy = n.y - p.y
+      return Math.sqrt(dx * dx + dy * dy) <= doorSize(n).h / 2 + 16
     })
-    setSelectedNode(hit ?? (selectedNode ? null : selectedNode))
+    setSelectedNode(hit ?? null)
   }
 
   function handleOpenSelected() {
@@ -80,201 +100,121 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
   }
 
   const edgeCount = edges.filter(e => e.weight >= 1).length
+  const lucid = nodes.some(n => n.isLucid)
+
+  const sharedTags = selectedNode ? edges
+    .filter(e => e.fromId === selectedNode.id || e.toId === selectedNode.id)
+    .flatMap(e => e.reasons)
+    .filter((v, i, a) => a.indexOf(v) === i && selectedNode.tags.includes(v))
+    .slice(0, 4) : []
+  const otherTags = selectedNode ? selectedNode.tags.filter(t => !sharedTags.includes(t)).slice(0, 6) : []
+
+  const shares = (() => {
+    if (!selectedNode) return ''
+    const n = selectedNode.connectionCount
+    const tags = sharedTags
+    const others = n === 1 ? 'one other dream' : `${n} other dreams`
+    if (tags.length) return `Shares ${andList(tags)} with ${others}.`
+    if (n > 0) return `Felt like ${others}.`
+    return 'Shares nothing with the others yet.'
+  })()
 
   return (
     <div className="cs-screen">
+      <button className="cs-back glass glass-circle" onClick={onBack} aria-label="Back">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
 
-      {/* ── Header ──────────────────────────────────────── */}
-      <div className="cs-header">
-        <button className="cs-back" onClick={onBack} aria-label="Back">
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </button>
-        <div className="cs-header-center">
-          <span className="cs-title">Dream Constellation</span>
-          <span className="cs-subtitle">{nodes.length} dreams · {edgeCount} connections</span>
-        </div>
-        <div style={{ width: 36 }} />
-      </div>
+      <header className="cs-head">
+        <p className="cs-eyebrow rise">Dream map</p>
+        <h1 className="cs-title rise" style={wait(60)}>
+          {returning ? `${capital(returning.tag)} keeps coming back.` : 'Dreams that share a picture.'}
+        </h1>
+        <p className="cs-lede rise" style={wait(120)}>
+          {nodes.length === 0 ? 'Nothing on the map yet.'
+            : `${nodes.length} ${nodes.length === 1 ? 'dream' : 'dreams'}, ${edgeCount} ${edgeCount === 1 ? 'link' : 'links'} between them.`}
+        </p>
+      </header>
 
-      {/* ── Filters ─────────────────────────────────────── */}
-      <div className="cs-filters">
-        <div className="cs-time-tabs">
-          {(['7d', '30d', 'all'] as Timeframe[]).map(t => (
-            <button
-              key={t}
-              className={`cs-time-tab ${timeframe === t ? 'active' : ''}`}
-              onClick={() => setTimeframe(t)}
-            >
-              {t === 'all' ? 'All time' : t === '7d' ? '7 days' : '30 days'}
+      <div className="cs-filters rise" style={wait(180)}>
+        <div className="cs-chips" role="group" aria-label="When">
+          {TIMES.map(t => (
+            <button key={t.id} className={`cs-chip ${timeframe === t.id ? 'is-on' : ''}`} aria-pressed={timeframe === t.id}
+              onClick={() => { setTimeframe(t.id); setSelectedNode(null) }}>
+              {t.label}
             </button>
           ))}
         </div>
-        <div className="cs-mood-row">
+        <div className="cs-chips cs-chips-scroll" role="group" aria-label="How it felt">
           {ALL_MOODS.map(m => {
-            const color = MOOD_COLOR[m]
-            const active = moodFilter === m
+            const on = moodFilter === m
             return (
-              <button
-                key={m}
-                className={`cs-mood-chip ${active ? 'active' : ''}`}
-                style={active ? { borderColor: color, color } : undefined}
-                onClick={() => setMoodFilter(active ? null : m)}
-                title={m}
-              >
-                <MoodMark mood={m} size={20} />
+              <button key={m} className={`cs-chip ${on ? 'is-on' : ''}`} aria-pressed={on}
+                onClick={() => { setMoodFilter(on ? null : m); setSelectedNode(null) }}>
+                <MoodMark mood={m} size={18} />{MOOD_WORD[m]}
               </button>
             )
           })}
-          {moodFilter && (
-            <button className="cs-mood-clear" onClick={() => setMoodFilter(null)}>
-              Clear
-            </button>
-          )}
         </div>
       </div>
 
-      {/* ── Constellation SVG ─────────────────────────── */}
       <div className="cs-canvas-wrap">
         {nodes.length === 0 ? (
-          <div className="cs-empty">
-            <svg width="48" height="48" viewBox="0 0 48 48" fill="none" opacity="0.25">
-              <circle cx="24" cy="24" r="4" stroke="currentColor" strokeWidth="1.5"/>
-              <line x1="24" y1="6"  x2="24" y2="14" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-              <line x1="24" y1="34" x2="24" y2="42" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-              <line x1="6"  y1="24" x2="14" y2="24" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-              <line x1="34" y1="24" x2="42" y2="24" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-              <line x1="10" y1="10" x2="16" y2="16" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-              <line x1="32" y1="32" x2="38" y2="38" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-              <line x1="38" y1="10" x2="32" y2="16" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-              <line x1="16" y1="32" x2="10" y2="38" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-            </svg>
-            <p className="cs-empty-title">No constellations yet</p>
+          <div className="cs-empty rise">
+            <DoorMark size={84} lit={false} />
+            <p className="cs-empty-title">No dreams here.</p>
             <p className="cs-empty-sub">
               {dreams.length === 0
-                ? 'Log some dreams to reveal your subconscious map.'
-                : 'No dreams match this filter.'}
+                ? 'Tell a few dreams. The ones that share a picture find each other here.'
+                : 'Nothing for this time and feeling. Try a longer time or another feeling.'}
             </p>
           </div>
         ) : (
-          <svg
-            className="cs-canvas"
-            viewBox="0 0 800 800"
-            onClick={handleSvgClick}
-          >
+          <svg className="cs-canvas" style={{ '--lift': `${selectedNode ? Math.max(0, (selectedNode.y - 330) / 8) : 0}%` } as CSSProperties} viewBox="0 0 800 800" onClick={handleSvgClick} role="img" aria-label="Your dreams as doors, joined by the pictures they share">
             <defs>
-              {/* Glow filter per mood */}
-              {Object.entries(MOOD_COLOR).map(([mood, color]) => (
-                <filter key={mood} id={`glow-${mood}`} x="-60%" y="-60%" width="220%" height="220%">
-                  <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur"/>
-                  <feFlood floodColor={color} floodOpacity="0.6" result="flood"/>
-                  <feComposite in="flood" in2="blur" operator="in" result="glow"/>
-                  <feMerge>
-                    <feMergeNode in="glow"/>
-                    <feMergeNode in="SourceGraphic"/>
-                  </feMerge>
-                </filter>
-              ))}
-              {/* Selected node glow (stronger) */}
-              <filter id="glow-selected" x="-80%" y="-80%" width="260%" height="260%">
-                <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur"/>
-                <feMerge>
-                  <feMergeNode in="blur"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
-              <radialGradient id="bg-grad" cx="50%" cy="50%" r="60%">
-                <stop offset="0%"   stopColor="#120830" stopOpacity="1"/>
-                <stop offset="100%" stopColor="#040209" stopOpacity="1"/>
-              </radialGradient>
+              <linearGradient id="cs-floor-light" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="var(--lamp)" stopOpacity="0.4" />
+                <stop offset="1" stopColor="var(--lamp)" stopOpacity="0" />
+              </linearGradient>
             </defs>
-
-            {/* Background */}
-            <rect width="800" height="800" fill="url(#bg-grad)"/>
-
-            {/* Background star field */}
-            {BG_STARS.map((s, i) => (
-              <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="white" opacity={s.opacity}/>
-            ))}
-
-            {/* ── Edges ─────────────────────────────────── */}
-            {edges.map(e => {
+            {edges.map((e, i) => {
               const a = nodeMap[e.fromId]
               const b = nodeMap[e.toId]
               if (!a || !b) return null
-              const isDashed  = e.weight < 1
-              const opacity   = Math.max(0.06, Math.min(e.weight * 0.18, 0.55))
-              const thickness = e.weight >= 2 ? 1.5 : e.weight >= 1 ? 1 : 0.6
-              const isHighlit = selectedNode?.id === e.fromId || selectedNode?.id === e.toId
+              const lit = selectedNode?.id === e.fromId || selectedNode?.id === e.toId
               return (
                 <line
                   key={e.id}
+                  className={`cs-edge ${lit ? 'is-lit' : ''} ${selectedNode && !lit ? 'is-dim' : ''} ${e.weight < 1 ? 'is-faint' : ''}`}
+                  style={wait(420 + i * 8)}
                   x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                  stroke="#f1e3cc"
-                  strokeWidth={isHighlit ? thickness * 2 : thickness}
-                  strokeOpacity={isHighlit ? Math.min(opacity * 2.5, 0.8) : opacity}
-                  strokeDasharray={isDashed ? '4 6' : undefined}
+                  strokeWidth={e.weight >= 2 ? 2.6 : 1.8}
                 />
               )
             })}
 
-            {/* ── Nodes ─────────────────────────────────── */}
-            {nodes.map(n => {
-              const color    = MOOD_COLOR[n.mood ?? 'strange']
+            {nodes.map((n, i) => {
+              const { w, h } = doorSize(n)
               const isSelected = selectedNode?.id === n.id
-              const isRelated  = selectedNode
-                ? edges.some(e => (e.fromId === selectedNode.id && e.toId === n.id) || (e.toId === selectedNode.id && e.fromId === n.id))
-                : false
-              const dimmed = selectedNode && !isSelected && !isRelated
+              const dim = selectedNode && !isSelected && !related.has(n.id)
+              const showName = isSelected || (selectedNode ? related.has(n.id) : named.has(n.id))
               return (
                 <g
                   key={n.id}
+                  data-node={n.id}
+                  className={`cs-node ${n.connectionCount > 0 ? 'is-lit' : ''} ${isSelected ? 'is-picked' : ''} ${dim ? 'is-dim' : ''}`}
+                  style={wait(260 + i * 40)}
                   onClick={ev => { ev.stopPropagation(); handleNodeClick(n) }}
-                  style={{ cursor: 'pointer' }}
-                  opacity={dimmed ? 0.25 : 1}
                 >
-                  {/* Hit target (invisible, larger) */}
-                  <circle cx={n.x} cy={n.y} r={n.r + 14} fill="transparent"/>
-
-                  {/* Outer halo */}
-                  <circle
-                    cx={n.x} cy={n.y} r={n.r + (isSelected ? 8 : 4)}
-                    fill={color}
-                    opacity={isSelected ? 0.18 : 0.07}
-                  />
-
-                  {/* Main circle */}
-                  <circle
-                    cx={n.x} cy={n.y} r={n.r}
-                    fill={`${color}28`}
-                    stroke={color}
-                    strokeWidth={isSelected ? 2 : 1.2}
-                    filter={`url(#glow-${n.mood ?? 'strange'})`}
-                  />
-
-                  {/* Lucid badge */}
-                  {n.isLucid && (
-                    <circle
-                      cx={n.x + n.r * 0.65}
-                      cy={n.y - n.r * 0.65}
-                      r={3.5}
-                      fill="#f4c97b"
-                      opacity="0.9"
-                    />
-                  )}
-
-                  {/* Label — only for well-connected or selected nodes */}
-                  {(n.connectionCount >= 2 || isSelected) && (
-                    <text
-                      x={n.x}
-                      y={n.y + n.r + 14}
-                      textAnchor="middle"
-                      fill={isSelected ? color : 'rgba(255,255,255,0.45)'}
-                      fontSize="9"
-                      fontFamily="system-ui, sans-serif"
-                    >
-                      {n.title.length > 18 ? n.title.slice(0, 16) + '…' : n.title}
+                  <circle cx={n.x} cy={n.y} r={h / 2 + 16} fill="transparent" />
+                  {/* Light falling on the floor, only under the chosen door */}
+                  <path className="cs-floor" d={`M${n.x - w / 2} ${n.y + h / 2}L${n.x + w / 2} ${n.y + h / 2}L${n.x + w * 1.6} ${n.y + h / 2 + h * 0.5}L${n.x - w * 1.6} ${n.y + h / 2 + h * 0.5}Z`} />
+                  <rect className="cs-door" x={n.x - w / 2} y={n.y - h / 2} width={w} height={h} rx={3} />
+                  {n.isLucid && <circle className="cs-lucid" cx={n.x} cy={n.y - h / 2 - 10} r={4} />}
+                  {showName && (
+                    <text className="cs-label" x={n.x < 200 ? n.x - w / 2 : n.x > 600 ? n.x + w / 2 : n.x} y={n.y + h / 2 + (isSelected ? h * 0.5 + 30 : 32)}
+                      textAnchor={n.x < 200 ? 'start' : n.x > 600 ? 'end' : 'middle'}>
+                      {n.title.length > 22 ? n.title.slice(0, 20).trimEnd() + '…' : n.title}
                     </text>
                   )}
                 </g>
@@ -284,86 +224,36 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
         )}
       </div>
 
-      {/* ── Legend ──────────────────────────────────────── */}
       {nodes.length > 0 && (
-        <div className="cs-legend">
-          {Object.entries(MOOD_COLOR).map(([mood, color]) => {
-            const count = nodes.filter(n => n.mood === mood).length
-            if (count === 0) return null
-            return (
-              <div key={mood} className="cs-legend-item">
-                <div className="cs-legend-dot" style={{ background: color }} />
-                <span className="cs-legend-label">{mood}</span>
-                <span className="cs-legend-count">{count}</span>
-              </div>
-            )
-          })}
-          {nodes.some(n => n.isLucid) && (
-            <div className="cs-legend-item">
-              <div className="cs-legend-dot" style={{ background: '#f4c97b' }} />
-              <span className="cs-legend-label">lucid</span>
-            </div>
-          )}
+        <div className="cs-key rise" style={wait(240)}>
+          <span><i className="cs-key-door is-lit" />Shares a picture</span>
+          <span><i className="cs-key-door" />On its own</span>
+          {lucid && <span><i className="cs-key-dot" />Lucid</span>}
         </div>
       )}
 
-      {/* ── Selected node bottom sheet ───────────────── */}
       {selectedNode && (
-        <>
-          <div className="cs-scrim" onClick={() => setSelectedNode(null)}/>
-          <div className="cs-sheet">
-            <div className="cs-sheet-handle"/>
-            <div className="cs-sheet-top">
-              <span className="cs-sheet-mood-icon">
-                <MoodMark mood={selectedNode.mood} size={26} />
-              </span>
-              <div className="cs-sheet-meta">
-                <p className="cs-sheet-title">{selectedNode.title}</p>
-                <p className="cs-sheet-date">{formatDate(selectedNode.createdAt)}</p>
-              </div>
-              {selectedNode.connectionCount > 0 && (
-                <div className="cs-sheet-conn" style={{ borderColor: `${MOOD_COLOR[selectedNode.mood ?? 'strange']}44` }}>
-                  <span className="cs-sheet-conn-val">{selectedNode.connectionCount}</span>
-                  <span className="cs-sheet-conn-label">links</span>
-                </div>
-              )}
+        <div className="cs-sheet" key={selectedNode.id} role="dialog" aria-label={selectedNode.title}>
+          <p className="cs-sheet-when">
+            {whenTold(selectedNode.createdAt)}
+            {selectedNode.mood && <span><MoodMark mood={selectedNode.mood} size={16} />{MOOD_WORD[selectedNode.mood] ?? capital(selectedNode.mood)}</span>}
+            {selectedNode.isLucid && <span>Lucid</span>}
+          </p>
+          <p className="cs-sheet-title">{selectedNode.title}</p>
+          <p className="cs-sheet-shares">{shares}</p>
+          {otherTags.length > 0 && (
+            <div className="cs-sheet-tags">
+              {otherTags.map(t => <span key={t}>{t}</span>)}
             </div>
-
-            {selectedNode.tags.length > 0 && (
-              <div className="cs-sheet-tags">
-                {selectedNode.tags.slice(0, 6).map(t => (
-                  <span key={t} className="cs-sheet-tag">{t}</span>
-                ))}
-              </div>
-            )}
-
-            {/* Shared reasons with adjacent nodes */}
-            {(() => {
-              const reasons = edges
-                .filter(e => (e.fromId === selectedNode.id || e.toId === selectedNode.id) && e.reasons.length > 0)
-                .flatMap(e => e.reasons)
-                .filter((v, i, a) => a.indexOf(v) === i)
-                .slice(0, 4)
-              return reasons.length > 0 ? (
-                <p className="cs-sheet-reasons">
-                  Connected via: {reasons.join(', ')}
-                </p>
-              ) : null
-            })()}
-
-            <button
-              className="cs-sheet-open"
-              onClick={handleOpenSelected}
-            >
-              Open dream
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <path d="M5 3l4 4-4 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-              </svg>
+          )}
+          <div className="cs-sheet-do">
+            <button className="btn-quiet" onClick={handleOpenSelected}>Open dream</button>
+            <button className="cs-sheet-close" onClick={() => setSelectedNode(null)} aria-label="Close">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </div>
-        </>
+        </div>
       )}
-
     </div>
   )
 }

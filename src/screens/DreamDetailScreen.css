@@ -317,5 +317,83 @@
 .dd-talk-title { font-size: 17px; font-weight: 500; color: var(--text-primary); }
 .dd-talk-sub { font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
 .dd-talk-mic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--lamp); color: var(--on-lamp); }
+
+/* ── The dream as a conversation ─────────────────────────── */
+/* The page scrolls above a fixed answer bar; the header still floats over the picture */
+.dd-chat { display: flex; flex-direction: column; }
+.dd-chat .dd-scroll { position: relative; inset: auto; flex: 1; min-height: 0; padding-bottom: 20px; }
+.dd-chat .dd-hero.has-image, .dd-chat .dd-hero.is-making { aspect-ratio: auto; height: min(52vh, 125vw); }
+.dd-chat .dd-title-section { padding-bottom: 12px; }
+.dd-chat .dd-facts { gap: 0 18px; }
+
+.dd-menu-item.is-quiet { color: var(--text-secondary); }
+.dd-menu-delete { display: grid; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--border); }
+.dd-menu-delete p { font-size: 14px; color: var(--text-secondary); }
+
+.dd-convo-head { padding: 8px 20px 12px; }
+.dd-convo-head .dd-section-title { margin-bottom: 2px; }
+.dd-convo-head p { font-size: 14px; color: var(--text-secondary); }
+.dc-msg.is-dream .word { white-space: normal; }
+.dd-talk-flow { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 0; }
+
+.dc-msg { max-width: 86%; animation: fade-in 0.3s ease both; }
+.dc-msg p { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dc-msg.is-user { align-self: flex-end; }
+.dc-msg.is-user p { padding: 10px 15px; border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg); background: var(--bg-card); }
+.dc-msg.is-dream { align-self: flex-start; padding-left: 14px; border-left: 2px solid var(--lamp); }
+.dc-msg.is-dream p { font-size: 18px; font-weight: 300; line-height: 1.5; letter-spacing: -0.005em; }
+.dc-msg.is-waiting p { display: flex; gap: 6px; padding: 10px 0; }
+.dc-msg.is-waiting span, .dd-school-wait span { width: 6px; height: 6px; border-radius: 50%; background: var(--lamp); animation: pulseDot 1.4s ease-in-out infinite; }
+.dc-msg.is-waiting span:nth-child(2), .dd-school-wait span:nth-child(2) { animation-delay: 0.2s; }
+.dc-msg.is-waiting span:nth-child(3), .dd-school-wait span:nth-child(3) { animation-delay: 0.4s; }
+
+/* The dream itself: their words, first in the conversation */
+.dc-msg.is-the-dream { max-width: 92%; display: grid; justify-items: end; gap: 6px; }
+.dc-msg.is-the-dream p { font-size: 17px; }
+.dc-msg.is-the-dream p.is-cut { display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
+.dd-said-label { font-size: 13px; color: var(--text-secondary); padding-right: 4px; }
+.dd-said-more { min-height: 36px; padding: 0 4px; font-size: 14px; font-weight: 500; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.dc-msg.is-the-dream .dd-said-note { background: none; padding: 0 4px; font-size: 14px; color: var(--text-secondary); }
+.dc-msg.is-the-dream .dd-transcript-pending { color: var(--text-secondary); }
+
+.dd-reader-turn { display: flex; flex-direction: column; gap: 14px; }
+
+.dc-error { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-secondary); }
+.dc-error button { min-height: 36px; font-size: 14px; font-weight: 600; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; flex: none; }
+
+.dd-start { align-self: flex-start; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600; }
+
+/* A reading through one school, asked for in the chat */
+.dd-school { padding: 18px 18px 22px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); animation: fade-in 0.3s ease both; }
+.dd-school.is-stars { padding: 18px; }
+.dd-school-name { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.dd-school-looks { margin: 4px 0 20px; font-size: 14px; color: var(--text-secondary); }
+.dd-school-writing { font-size: 16px; line-height: 1.55; color: var(--text-secondary); white-space: pre-wrap; }
+.dd-school-wait { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: 15px; color: var(--text-secondary); }
+.dd-school-wait span:last-of-type { margin-right: 6px; }
+.dd-school-again { display: grid; justify-items: start; gap: 10px; font-size: 14px; color: var(--text-secondary); }
+.dd-school-again button { min-height: 40px; padding: 0 18px; border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font-size: 15px; font-weight: 500; }
+
+/* The schools, offered as chips: nothing is read until one is asked for */
+.dd-schools { padding: 22px 0 4px; }
+.dd-schools-label { padding: 0 20px; margin-bottom: 10px; font-size: 14px; color: var(--text-secondary); }
+.dd-schools-row { display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 4px; scrollbar-width: none; }
+.dd-schools-row::-webkit-scrollbar { display: none; }
+.dd-school-chip { flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 15px; color: var(--text-primary); white-space: nowrap; }
+.dd-school-chip:active { background: var(--bg-card); }
+
+.dd-matches { padding: 18px 20px 0; }
+.dd-bottom { height: 1px; }
+
+.dc-bar { flex: none; padding: 10px 16px calc(10px + var(--safe-area-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
+.dc-bar .sot-switch { min-height: 28px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-msg, .dd-school { animation: none; }
+}
+/* Once the picture is scrolled away, the floating buttons get the night behind them */
+.dd-chat .dd-header { transition: background 0.2s; }
+.dd-chat.is-scrolled .dd-header { background: linear-gradient(180deg, var(--bg) 62%, transparent); }
 /* Likes and comments from others, on a shared dream */
+.dd-responses { padding: 0 20px; margin-top: 12px; }
 .dd-responses .liked-by { padding: 0; margin-bottom: 4px; }

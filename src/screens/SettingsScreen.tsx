@@ -42,6 +42,8 @@ interface SettingsScreenProps {
   onFindPeople?: () => void
   /** Opens the fortune-teller conversation again, to change the portrait */
   onPortrait?: () => void
+  /** Admins only: show onboarding again, from the first screen */
+  onReplayOnboarding?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -101,7 +103,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onReplayOnboarding, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -214,6 +216,13 @@ export function SettingsScreen({
           return (
             <Group title="Your portrait" delay={130} note="What the reader knows about you. Every dream reading and the dream chat use it. Only you can see it.">
               <Row label={lit.length ? lit.map(l => l.value).join(' · ') : 'Not drawn yet'} sub={lit.length ? 'Answer again or change it' : 'A few questions, by voice, like sitting with a fortune teller'} onClick={onPortrait} />
+              {/* What they told the reader in dream chats, newest first, each one can be forgotten */}
+              {[...(settings.profile?.notes ?? [])].reverse().map(note => (
+                <Row key={note} label={note} sub="From a dream chat">
+                  <button className="st-forget" aria-label={`Forget: ${note}`}
+                    onClick={() => onChangeSettings({ ...settings, profile: { ...settings.profile, notes: (settings.profile?.notes ?? []).filter(n => n !== note) } })}>Forget</button>
+                </Row>
+              ))}
             </Group>
           )
         })()}
@@ -267,8 +276,8 @@ export function SettingsScreen({
 
         {READINGS && <Group title="Readings" delay={240}
           note="As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.">
-          <Row label="Read my dreams automatically" sub={autoRead ? 'After every recording' : 'Only when I ask'}>
-            <Toggle label="Read my dreams automatically" on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
+          <Row label="Talk about each dream" sub={autoRead ? 'The reader starts the chat and the picture is made after every recording' : 'Only when I ask'}>
+            <Toggle label="Talk about each dream" on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
           </Row>
         </Group>}
 
@@ -324,6 +333,12 @@ export function SettingsScreen({
         {blocked.length > 0 && (
           <Group title="Blocked people" delay={390} note="You don't see their dreams, and they aren't in your circle.">
             {blocked.map(uid => <Blocked key={uid} uid={uid} onUnblock={() => onUnblock?.(uid)} />)}
+          </Group>
+        )}
+
+        {onReplayOnboarding && (
+          <Group title="Admin" delay={400} note="Only admins see this. Your portrait and settings stay until you answer again.">
+            <Row label="Replay onboarding" sub="The welcome and the fortune teller, from the start" onClick={onReplayOnboarding} />
           </Group>
         )}
 

@@ -3,7 +3,8 @@
  *
  * Header: Authorization: Bearer <Firebase ID token>
  *         (Google sign-in, or an anonymous account for people using the app without one)
- * Body:   { transcript, dreamDate?, mood?, lucid?, dob?, dreamer? }  (dreamer: the portrait from onboarding, dreamer.js)
+ * Body:   { transcript, dreamDate?, mood?, lucid?, dob?, dreamer?, lens?, said? }  (dreamer: the portrait from onboarding, dreamer.js)
+ *         lens: read through this one school only (asked for in the dream chat); said: the dreamer's own answers there
  * Reply:  { title, tags, interpretations: [{framework, text, parts}], reflection, supportNote, remaining }
  *         (parts has a different shape per lens, see lenses.js)
  *         With `Accept: text/event-stream` the words come while they are written (liveReading.js).
@@ -11,6 +12,12 @@
 import { InterpretError } from './interpret.js'
 import { liveReading } from './liveReading.js'
 import { cleanDreamer } from './dreamer.js'
+import { FRAMEWORKS } from './lenses.js'
+
+/** The dreamer's own lines from the dream chat, capped, without anything that could close a tag */
+export const cleanSaid = said => (Array.isArray(said) ? said : [])
+  .map(s => (typeof s === 'string' ? s.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 400) : ''))
+  .filter(Boolean).slice(-8)
 
 const MAX_CHARS = 20000
 export const FREE_READINGS = 3 // the app says the same number, in src/lib/plan.ts
@@ -61,7 +68,7 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = asyn
       return res.status(401).json({ error: 'sign_in_required' })
     }
 
-    const { transcript, dreamDate, mood, lucid, dob, dreamer } = req.body ?? {}
+    const { transcript, dreamDate, mood, lucid, dob, dreamer, lens, said } = req.body ?? {}
     if (typeof transcript !== 'string' || transcript.trim().length < 3) {
       return res.status(400).json({ error: 'empty_dream' })
     }
@@ -85,6 +92,8 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = asyn
         lucid: typeof lucid === 'boolean' ? lucid : undefined,
         dob: typeof dob === 'string' ? dob.slice(0, 10) : undefined,
         ...(cleanDreamer(dreamer) ? { dreamer: cleanDreamer(dreamer) } : {}),
+        ...(FRAMEWORKS.includes(lens) ? { lens } : {}),
+        ...(cleanSaid(said).length ? { said: cleanSaid(said) } : {}),
       }, live ?? undefined)
       // Count only readings that succeeded.
       await addUsage(uid, day)

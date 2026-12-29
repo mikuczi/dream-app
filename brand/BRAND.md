@@ -222,7 +222,6 @@ In a carousel, each slide ends in half a door that shows the next picture, so th
 These don't follow the brand. Don't copy them. Changing them needs Miki's OK.
 
 - **Admin page icon:** the browser tab icon in `admin/index.html` is still a purple moon.
-- **Star map:** `DreamConstellationScreen` has its own bright colours and glows.
 - **Patterns tab:** its icon is two sparkles.
 - **App description:** `index.html` and `public/manifest.json` say "explore your subconscious".
 

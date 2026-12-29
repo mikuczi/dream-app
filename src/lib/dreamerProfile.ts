@@ -28,9 +28,23 @@ export interface DreamerProfile {
   onMind?: string
   recurring?: string
   themes?: DreamTheme[]
-  /** The meaning style that sounded most like them: opened first under Meanings */
+  /** The meaning style that sounded most like them */
   lens?: Lens
+  /** What they told the reader in dream chats, as short facts ("Has a younger brother abroad"), oldest first */
+  notes?: string[]
   updatedAt?: number
+}
+
+/** The most facts kept from dream chats; the oldest go first */
+export const MAX_NOTES = 40
+
+/** Adds what the reader learned in a dream chat, without repeats. Returns the same profile when nothing is new. */
+export function addNotes(p: DreamerProfile | undefined, learned: string[]): DreamerProfile {
+  const have = p?.notes ?? []
+  const seen = new Set(have.map(n => n.toLowerCase()))
+  const fresh = learned.map(l => l.trim()).filter(l => l.length > 3 && !seen.has(l.toLowerCase()) && (seen.add(l.toLowerCase()), true))
+  if (!fresh.length) return p ?? {}
+  return { ...p, notes: [...have, ...fresh.map(l => clip(l, 160))].slice(-MAX_NOTES) }
 }
 
 export const LENSES: Lens[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative']
@@ -341,6 +355,7 @@ export interface DreamerForReading {
   recurring?: string
   themes?: DreamTheme[]
   lens?: Lens
+  notes?: string[]
 }
 
 export function forReading(p: DreamerProfile | undefined, dob?: string): DreamerForReading | undefined {
@@ -356,6 +371,9 @@ export function forReading(p: DreamerProfile | undefined, dob?: string): Dreamer
   const themes = (p?.themes ?? []).filter(t => THEMES.includes(t))
   if (themes.length) out.themes = themes
   if (p?.lens && LENSES.includes(p.lens)) out.lens = p.lens
+  // The newest things they told the reader count most
+  const notes = (p?.notes ?? []).filter(n => typeof n === 'string' && n.trim()).slice(-16)
+  if (notes.length) out.notes = notes
   return Object.keys(out).length ? out : undefined
 }
 
@@ -373,6 +391,7 @@ export function cleanProfile(raw: unknown): DreamerProfile {
   const recurring = text(r.recurring, 800); if (recurring) p.recurring = recurring
   if (Array.isArray(r.themes)) { const t = r.themes.filter((x): x is DreamTheme => THEMES.includes(x as DreamTheme)); if (t.length) p.themes = [...new Set(t)] }
   if (LENSES.includes(r.lens as Lens)) p.lens = r.lens as Lens
+  if (Array.isArray(r.notes)) { const n = r.notes.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => clip(x, 160)).slice(-MAX_NOTES); if (n.length) p.notes = n }
   if (typeof r.updatedAt === 'number') p.updatedAt = r.updatedAt
   return p
 }

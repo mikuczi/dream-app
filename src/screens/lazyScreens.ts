@@ -23,7 +23,6 @@ export const LibraryScreen          = lazy(() => import('./LibraryScreen').then(
 export const MeScreen               = lazy(() => import('./MeScreen').then(m => ({ default: m.MeScreen })))
 export const SocialScreen           = lazy(() => import('./SocialScreen').then(m => ({ default: m.SocialScreen })))
 export const DreamConstellationScreen = lazy(() => import('./DreamConstellationScreen').then(m => ({ default: m.DreamConstellationScreen })))
-export const DreamChatScreen        = lazy(() => import('./DreamChatScreen').then(m => ({ default: m.DreamChatScreen })))
 export const DreamDetailScreen      = lazy(() => import('./DreamDetailScreen').then(m => ({ default: m.DreamDetailScreen })))
 export const WhatsAppScreen         = lazy(() => import('./WhatsAppScreen').then(m => ({ default: m.WhatsAppScreen })))
 export const SettingsScreen         = lazy(() => import('./SettingsScreen').then(m => ({ default: m.SettingsScreen })))

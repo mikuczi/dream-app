@@ -36,10 +36,13 @@ export interface Dream {
   chat?: DreamChatMessage[]
 }
 
+/** The dream page is a conversation with the reader. 'dream' is the reader's side (kept for older saved chats). */
 export interface DreamChatMessage {
   role: 'user' | 'dream'
   text: string
   at: string
+  /** A reading through one school, asked for in the chat: shown as a card at this point of the conversation */
+  school?: DreamInterpretation['framework'] | 'stars'
 }
 
 export interface AstroDreamReading {

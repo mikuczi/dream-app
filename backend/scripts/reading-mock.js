@@ -19,18 +19,32 @@ app.use(express.json())
 
 // The oracle and the dream chat: canned answers, so the screens can be looked at. The real prompts still run.
 const ORACLE_SAMPLE = { remark: 'You make things with your hands and still bring work home. That kind of mind keeps building at night.', question: 'And the dog: does she sleep in your room?' }
-const CHAT_SAMPLES = [
-  'I put your brother at the checkout because he’s the one you still measure yourself against. You’re the firstborn, so I made you queue behind him for once.',
-  'The key was never his. I left it in his hand so you’d notice you hadn’t reached for it. What would you open, if it were yours?',
-  'You moved flats this month, and I’m still unpacking. The supermarket is the old neighbourhood, lit too brightly.',
+// The reader in the dream chat: an opening, then answers that join the dots, and one school when asked
+const CHAT_OPEN = {
+  reply: 'Your brother at the checkout, holding a key you didn’t reach for. For a firstborn that’s a strange swap: usually you’re the one carrying things. Who is he to you these days?',
+  reading: 'none', learned: [], title: 'The Key at the Checkout', mood: 'strange', tags: ['key', 'brother', 'supermarket', 'queue'], support_note: '',
+}
+const CHAT_TURNS = [
+  { reply: 'So he’s the one who left and you’re the one who stayed. Then the queue makes sense: you waited, he walked to the front. What would you have done with the key?', learned: ['Has a younger brother who moved abroad last year'] },
+  { reply: 'That’s the Gemini in you: two doors, and you want both open. When did you last let someone else hold the keys at work?', learned: ['Runs a small design studio'] },
+  { reply: 'Then this dream is less about him than about the move on your mind. Want me to read it through one school? Jung would have a lot to say about that key.', learned: [] },
 ]
+const SCHOOL_WORDS = [[/jung/i, 'jungian'], [/freud/i, 'freudian'], [/dream ?book|symbol/i, 'symbolic'], [/scien|brain/i, 'neuroscience'], [/story|film/i, 'narrative'], [/star|astro|horoscope|sign/i, 'stars']]
+const HAND_OVER = { jungian: 'Here is how Jung would read it.', freudian: 'Freud, then. He’d go straight for what it hides.', symbolic: 'The old dream books, picture by picture.', neuroscience: 'What sleep science would say.', narrative: 'As a film, then: where it turns.', stars: 'Your stars, then.' }
 let said = 0
 const talkClaude = {
   beta: { messages: { create: async req => {
     console.log('[mock]', req.system.slice(0, 40), '…', req.messages.length, 'messages')
-    if (req.system.startsWith('You are the reader')) return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(ORACLE_SAMPLE) }] }
+    if (req.system.startsWith('You are the reader in the onboarding')) return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(ORACLE_SAMPLE) }] }
     await new Promise(r => setTimeout(r, 900))
-    return { stop_reason: 'end_turn', content: [{ type: 'text', text: CHAT_SAMPLES[said++ % CHAT_SAMPLES.length] }] }
+    const answer = (() => {
+      if (req.output_config.format.schema.properties.title) return CHAT_OPEN
+      const last = req.messages[req.messages.length - 1].content
+      const school = SCHOOL_WORDS.find(([re]) => re.test(last))?.[1]
+      if (school && /read|way|through|what would|how would/i.test(last)) return { reply: HAND_OVER[school], reading: school, learned: [] }
+      return { reading: 'none', ...CHAT_TURNS[said++ % CHAT_TURNS.length] }
+    })()
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }] }
   } } },
 }
 const local = { verifyToken: async () => ({ uid: 'local-preview' }), getTier: async () => 'premium', getUsage: async () => 0, addUsage: async () => {} }
@@ -41,7 +55,10 @@ const fakeClaude = {
   beta: { messages: { create: async req => {
     console.log('[mock] user message:', req.messages[0].content.slice(0, 400))
     console.log('[mock] system prompt is', req.system.length, 'chars; schema lenses:', Object.keys(req.output_config.format.schema.properties.interpretations.properties).join(', '))
-    return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(SAMPLE_READING) }] }
+    const lenses = Object.keys(req.output_config.format.schema.properties.interpretations.properties)
+    await new Promise(r => setTimeout(r, 1500))
+    const reading = { ...SAMPLE_READING, interpretations: Object.fromEntries(lenses.map(l => [l, SAMPLE_READING.interpretations[l]])) }
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(reading) }] }
   } } },
 }
 
