@@ -3,7 +3,7 @@
 // speech model the phone has. In a browser it uses what the browser offers.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { canTranscribe, serverWritesDown, transcribePiece } from './transcribe'
-import { recordPieces, VOICE, type Pieces } from './voicePieces'
+import { isIOSWeb, recordPieces, VOICE, type Pieces } from './voicePieces'
 
 export interface VoiceLanguage { id: string; label: string }
 export interface VoiceResult { text: string; audio?: Blob }
@@ -230,7 +230,8 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   if (keepAudio && typeof MediaRecorder !== 'undefined') {
     // Safari has no webm and older Safari throws on a type it doesn't know: ask before choosing
     const mimeType = recordingType(t => MediaRecorder.isTypeSupported?.(t) ?? false)
-    try { recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32_000, ...(mimeType ? { mimeType } : {}) }) }
+    // 64 kbps: at 32 Safari's AAC smears quiet morning voices, and this is the copy OpenAI writes down
+    try { recorder = new MediaRecorder(stream, { audioBitsPerSecond: 64_000, ...(mimeType ? { mimeType } : {}) }) }
     catch { try { recorder = new MediaRecorder(stream) } catch { recorder = null } }
   }
   if (recorder) { recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }; recorder.start(1000) }
@@ -320,7 +321,10 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   // Wait for the start (or that failure) so the person sees why, instead of rings and no words.
   const problem = await new Promise<VoiceProblem | null>(resolve => {
     firstStart = resolve
-    cutPhrases()
+    // Phrases are only kept aside for the server when it can write them down. On an iPhone a second
+    // recorder next to Safari's own speech service makes Safari hear worse, so there it only starts
+    // once Safari has failed to write anything down (the full recording still has every word).
+    if (!isIOSWeb()) void serverCan.then(can => { if (can && live && !wordsCame && !serverWrites) cutPhrases() })
     listen()
     setTimeout(() => started(null), 3000)
   })

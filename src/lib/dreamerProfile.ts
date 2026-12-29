@@ -209,6 +209,47 @@ export function parseThemes(said: string): DreamTheme[] {
   return THEME_WORDS.filter(([, re]) => re.test(t)).map(([theme]) => theme)
 }
 
+/** The sentences of an answer, so a fact is only read from the sentence that states it */
+const sentences = (said: string) => said.toLowerCase().split(/(?<=[.!?;])\s+|\n+|,\s+(?=and |but |i |i'm |i’m )/)
+
+/** "I'm the eldest", "only child", "jestem najmłodsza": a birth order stated about themselves, never a sibling's */
+export function statedBirthOrder(said: string): BirthOrder | null {
+  for (const s of sentences(said)) {
+    const t = s.replace(/[’`]/g, "'")
+    if (/\b(an? |the )?only (child|kid)\b|\bno (brothers|sisters|siblings)\b|\bjedyna(k|czk)\w*/.test(t)) return 'only'
+    if (/\b(i'?m|i am|as|being)( the| a)? middle (child|one|kid|sibling)\b|\bśrodkow\w* (dzieck|z rodzeństwa)/.test(t)) return 'middle'
+    if (/\b(i'?m|i am|as|being) the (youngest|baby of the family)\b|\bjestem najmłodsz\w*/.test(t)) return 'youngest'
+    if (/\b(i'?m|i am|as|being) the (eldest|oldest|firstborn|first-born|first child)\b|\bjestem najstarsz\w*/.test(t)) return 'eldest'
+  }
+  return null
+}
+
+/** What else an open answer already tells: a birthday, the time of birth, birth order, dreams that come back */
+export interface WordsFacts { dob?: string; bornWhen?: BornWhen; birthOrder?: BirthOrder; themes?: DreamTheme[] }
+
+export function factsFromWords(said: string, today = new Date()): WordsFacts {
+  const out: WordsFacts = {}
+  if (!said.trim()) return out
+  for (const s of sentences(said)) {
+    if (/\bborn\b|birthday|urodzi|urodzin/.test(s)) {
+      const dob = parseBirthday(s, today)
+      if (dob && !out.dob) out.dob = dob
+      // "born at night", "born at 4 in the morning": a time of day said with "born", not a year
+      // A clock time only counts with am/pm or minutes, so the day of a date ("21 May") is never read as 9 pm
+      const clock = /\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b/.exec(s)
+      const when = /\bborn\b|urodzi/.test(s) ? parseBornWhen(clock ? clock[0] : s.replace(/\d+/g, ' ')) : null
+      if (when && when !== 'unknown' && !out.bornWhen && /(morning|afternoon|evening|night|dawn|dusk|noon|midnight|rano|wiecz|w nocy|nocą|po południu|\d\s*(am|pm|a\.m|p\.m)|\d:\d\d)/.test(s)) out.bornWhen = when
+    }
+    if (/dream|nightmare|śni|sen\b|sny\b|koszmar/.test(s)) {
+      const t = parseThemes(s)
+      if (t.length) out.themes = [...new Set([...(out.themes ?? []), ...t])]
+    }
+  }
+  const order = statedBirthOrder(said)
+  if (order) out.birthOrder = order
+  return out
+}
+
 /** Picks the follow-up a reader would ask after "tell me about yourself", when the AI isn't there to ask its own */
 export function localFollowUp(about: string): string {
   const t = about.toLowerCase()
@@ -284,6 +325,31 @@ export function remarkAfter(step: OracleStepId, p: DreamerProfile, dob?: string)
     case 'recurring':  return p.recurring ? 'That one has been knocking for a while. We’ll listen for it.' : 'No visitor that keeps coming back. Your dreams are still new.'
     case 'themes':     return p.themes?.length ? THEME_SAID[p.themes[0]] : 'None of the usual ones. Interesting.'
     case 'lens':       return p.lens ? LENS_LABELS[p.lens].said : 'All five, then.'
+  }
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** 1994-05-21 → "21 May 1994" */
+export const sayDate = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  return m ? `${Number(m[3])} ${MONTH_NAMES[Number(m[2]) - 1]} ${m[1]}` : iso
+}
+
+/**
+ * A question that was already answered (earlier in the conversation, or in a past onboarding) is not asked
+ * again: the reader checks it instead. Null when this one still has to be asked.
+ */
+export function confirmLine(step: OracleStepId, p: DreamerProfile, dob?: string): string | null {
+  switch (step) {
+    case 'birthday':   return dob && signOf(dob) ? `You were born on ${sayDate(dob)}, right?` : null
+    case 'bornWhen':   return !p.bornWhen ? null : p.bornWhen === 'unknown' ? 'Nobody knows what time you were born, right?'
+      : `You were born ${({ morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', night: 'at night' } as const)[p.bornWhen]}, right?`
+    case 'birthOrder': return p.birthOrder ? `You’re ${({ only: 'an only child', eldest: 'the firstborn', middle: 'a middle child', youngest: 'the youngest' } as const)[p.birthOrder]}, right?` : null
+    case 'onMind':     return p.onMind ? `On your mind this month: “${clip(p.onMind, 80)}” Still true?` : null
+    case 'recurring':  return p.recurring ? `The dream that keeps coming back: “${clip(p.recurring, 80)}” Right?` : null
+    case 'themes':     return p.themes?.length ? `${p.themes.map(t => THEME_LABELS[t]).join(', ')}. These come to you at night, right?` : null
+    case 'lens':       return p.lens ? `${LENS_LABELS[p.lens].label} sounded most like you. Keep it?` : null
+    default:           return null
   }
 }
 

@@ -1,6 +1,10 @@
 // Live words for browsers that can't write speech down themselves (Brave, Firefox, Arc and others).
 // The recording is cut where the person pauses, and each phrase goes to our server while they talk on.
 
+/** iPhone and iPad Safari: its speech service shares the microphone badly with a second recorder */
+export const isIOSWeb = (ua = typeof navigator === 'undefined' ? '' : navigator.userAgent, touch = typeof navigator === 'undefined' ? 0 : navigator.maxTouchPoints) =>
+  /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && touch > 1)
+
 /** Loudness (0–1) from which it counts as a voice */
 export const VOICE = 0.25
 

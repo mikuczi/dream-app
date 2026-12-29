@@ -63,6 +63,8 @@ const FREQUENCIES: { id: ReminderFrequency; label: string; week: number[] }[] = 
 ]
 
 const NATIVE = Capacitor.isNativePlatform()
+/** On the web the morning question goes into the phone's calendar (api/reminder.js): a browser can't wake anyone */
+const calendarLink = (time: string, frequency: ReminderFrequency) => `/api/reminder?t=${encodeURIComponent(time)}&f=${frequency === 'few-days' ? 'few-days' : 'daily'}`
 const d = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
 const clock = (t: string) => t.replace(/^0/, '')
 
@@ -99,6 +101,8 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   const [time, setTime] = useState('07:30')
   const [notifNote, setNotifNote] = useState('')
   const [notificationsAllowed, setNotificationsAllowed] = useState<boolean | undefined>(undefined)
+  /** Web: the time went into the phone's calendar */
+  const [inCalendar, setInCalendar] = useState<string | null>(null)
   const [dob, setDob] = useState('')
   const [whatsapp, setWhatsapp] = useState<boolean | null>(null)
   const [installing, setInstalling] = useState(false)
@@ -150,6 +154,12 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
         if (!ok) { setNotifNote('Notifications are off, so we can’t ask you. You can turn them on later in Settings.'); return }
       } else setNotificationsAllowed(false)
     }
+    // Web: "Ask me at 7:30" hands the phone a calendar event with an alert at that minute. Opened straight
+    // from the tap (before anything is awaited), so Safari doesn't block it.
+    if (step === 'reminders' && !NATIVE && frequency && frequency !== 'off' && inCalendar !== `${frequency} ${time}`) {
+      window.open(calendarLink(time, frequency), '_blank')
+      setInCalendar(`${frequency} ${time}`)
+    }
     if (step === 'ready') { finish(); return }
     go(index + 1)
   }
@@ -165,6 +175,7 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       case 'reminders':
         if (!frequency) return { label: 'Decide later', primary: false }
         if (frequency !== 'off' && NATIVE && notificationsAllowed === undefined) return { label: `Ask me at ${clock(time)}`, primary: true }
+        if (frequency !== 'off' && !NATIVE && inCalendar !== `${frequency} ${time}`) return { label: `Ask me at ${clock(time)}`, primary: true }
         return { label: 'Continue', primary: true }
       case 'whatsapp':  return whatsapp === null ? { label: 'Not now', primary: false } : { label: 'Continue', primary: true }
       case 'ready':     return { label: 'Open my journal', primary: true }
@@ -250,7 +261,7 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
             <h1 className="ob-q"><Words text="When do you wake up?" /></h1>
             <p className="ob-help rise" style={d(320)}>{NATIVE
               ? 'Dreams fade within minutes, so we’ll ask right then.'
-              : 'Dreams fade within minutes. Soon the iPhone app will ask you right then.'}</p>
+              : 'Dreams fade within minutes. We’ll put the question in your phone’s calendar, right when you wake up.'}</p>
             <div className="ob-answer rise" style={d(420)}>
               <p className={`ob-clock ${frequency && frequency !== 'off' ? 'is-on' : ''}`} aria-hidden="true">
                 {frequency === 'off' ? 'Sleep in' : clock(time)}{!frequency && <small>Drag the sun</small>}
@@ -287,8 +298,8 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
           <div className="ob-ready">
             <h1 className="ob-q"><Words text={hasAccount && username ? `Sleep well, ${username}.` : 'Sleep well.'} start={300} step={110} /></h1>
             <p className="ob-help rise" style={d(800)}>
-              {frequency && frequency !== 'off' && notificationsAllowed
-                ? `We’ll ask you at ${clock(time)}.`
+              {frequency && frequency !== 'off' && (notificationsAllowed || inCalendar)
+                ? NATIVE ? `We’ll ask you at ${clock(time)}.` : `Your calendar will ask you at ${clock(time)}.`
                 : 'When you wake up, tap the microphone and just talk.'}
             </p>
             {installSkipped && deferredPrompt && (

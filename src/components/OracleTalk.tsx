@@ -8,7 +8,7 @@ import { haptic } from '../lib/haptics'
 import { askOracle } from '../lib/talk'
 import {
   ORACLE_STEPS, BORN_READS, ORDER_READS, THEME_LABELS, LENS_LABELS, LENSES, THEMES,
-  signOf, parseBirthday, parseBornWhen, parseBirthOrder, parseThemes, localFollowUp,
+  signOf, parseBirthday, parseBornWhen, parseBirthOrder, parseThemes, localFollowUp, factsFromWords, confirmLine,
   portraitLights, portraitReading, remarkAfter, SIGN_GLYPH,
   type DreamerProfile, type BornWhen, type BirthOrder,
 } from '../lib/dreamerProfile'
@@ -33,6 +33,8 @@ const BORN_CHOICES: BornWhen[] = ['morning', 'afternoon', 'evening', 'night', 'u
 const ORDER_CHOICES: BirthOrder[] = ['eldest', 'middle', 'youngest', 'only']
 const BORN_SHORT: Record<BornWhen, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night', unknown: 'I don’t know' }
 const today = () => new Date().toISOString().slice(0, 10)
+/** How long a spoken answer stays on screen before the next question comes */
+const AFTER_VOICE = 1100
 
 /**
  * The fortune teller: one question at a time, answered by voice (or typed), with a portrait of you
@@ -47,8 +49,15 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
   const [thinking, setThinking] = useState(false)
   const [heard, setHeard] = useState('')        // what was said for a choice question that we couldn't place
   const [draft, setDraft] = useState('')        // the open answer being given
+  const [liveWords, setLiveWords] = useState('') // words still being spoken into it
   const [revealed, setRevealed] = useState(false)
+  /** Already answered before this question came: the reader only checks it ("You’re the firstborn, right?") */
+  const [check, setCheck] = useState<string | null>(null)
   const asked = useRef(0)
+  /** Moving on after a spoken answer: the newest next(), and the question it was said to */
+  const nextNow = useRef<() => Promise<void>>(async () => {})
+  const at = useRef(0)
+  at.current = revealed ? -1 : index
 
   const step = ORACLE_STEPS[index]
   const question = step.id === 'more' ? followUp : step.question
@@ -59,13 +68,15 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
   // The open answer already given, when coming back to a question
   useEffect(() => {
     setHeard('')
+    setLiveWords('')
     setDraft(step.id === 'about' ? p.about ?? '' : step.id === 'more' ? p.more?.a ?? '' : step.id === 'onMind' ? p.onMind ?? '' : step.id === 'recurring' ? p.recurring ?? '' : '')
+    setCheck(confirmLine(step.id, p, dob))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index])
 
   const answered = (() => {
     switch (step.id) {
-      case 'about': case 'more': case 'onMind': case 'recurring': return Boolean(draft.trim())
+      case 'about': case 'more': case 'onMind': case 'recurring': return Boolean(draft.trim() || liveWords.trim())
       case 'birthday':   return Boolean(sign)
       case 'bornWhen':   return Boolean(p.bornWhen)
       case 'birthOrder': return Boolean(p.birthOrder)
@@ -76,7 +87,8 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
 
   /** Saves the open answer for this step and returns the profile with it */
   function withDraft(): DreamerProfile {
-    const a = draft.trim()
+    // Tapping Continue mid-sentence keeps what was said so far
+    const a = [draft.trim(), liveWords.trim()].filter(Boolean).join(' ')
     switch (step.id) {
       case 'about':     return { ...p, about: a || undefined }
       case 'more':      return { ...p, more: a ? { q: followUp, a } : undefined }
@@ -86,9 +98,22 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
     }
   }
 
+  /** What an open answer already said about later questions (a birthday, born at night, the firstborn) fills them in, never over an answer */
+  function withFacts(now: DreamerProfile): DreamerProfile {
+    if (step.kind !== 'open') return now
+    const f = factsFromWords([draft, liveWords].join(' '))
+    if (f.dob && !signOf(dob)) setDob(f.dob)
+    return {
+      ...now,
+      bornWhen: now.bornWhen ?? f.bornWhen,
+      birthOrder: now.birthOrder ?? f.birthOrder,
+      themes: now.themes?.length ? now.themes : f.themes,
+    }
+  }
+
   async function next() {
     haptic(answered ? 'light' : 'selection')
-    const now = withDraft()
+    const now = withFacts(withDraft())
     setP(now)
     if (step.id === 'about') {
       // The reader thinks for a moment and asks about what you said
@@ -116,6 +141,13 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
     setIndex(index + 1)
   }
 
+  nextNow.current = next
+  /** A spoken answer moves on by itself, once it has been seen */
+  function moveOnAfterVoice() {
+    const said = at.current
+    setTimeout(() => { if (at.current === said) void nextNow.current() }, AFTER_VOICE)
+  }
+
   function back() {
     if (revealed) { setRevealed(false); return }
     if (index === 0) { onBack(); return }
@@ -130,6 +162,9 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
     if (step.id === 'bornWhen') { const b = parseBornWhen(words); if (b) setP(x => ({ ...x, bornWhen: b })) }
     if (step.id === 'birthOrder') { const o = parseBirthOrder(words); if (o) setP(x => ({ ...x, birthOrder: o })) }
     if (step.id === 'themes') { const t = parseThemes(words); if (t.length) setP(x => ({ ...x, themes: [...new Set([...(x.themes ?? []), ...t])] })) }
+    const understood = step.id === 'birthday' ? Boolean(parseBirthday(words)) : step.id === 'bornWhen' ? Boolean(parseBornWhen(words))
+      : step.id === 'birthOrder' ? Boolean(parseBirthOrder(words)) : step.id === 'themes' ? parseThemes(words).length > 0 : false
+    if (understood) moveOnAfterVoice()
   }
   const missed = heard && !answered
 
@@ -145,6 +180,7 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
   })()
 
   const cta = revealed ? { label: 'That’s me', primary: true }
+    : check ? { label: 'Yes, that’s right', primary: true }
     : thinking ? { label: 'Listening…', primary: false }
     : answered ? { label: index + 1 >= ORACLE_STEPS.length ? 'Show me my portrait' : 'Continue', primary: true }
     : { label: step.id === 'about' ? 'I’d rather not' : 'Skip this one', primary: false }
@@ -190,12 +226,19 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
       ) : (
         <section className={`or-stage is-${step.id}`} key={step.id}>
           {remark && <p className="or-remark rise" style={d(40)}>{remark}</p>}
-          <h1 className="or-q"><Words text={question} start={remark ? 520 : 120} /></h1>
+          <h1 className="or-q" key={check ? 'check' : 'ask'}><Words text={check ?? question} start={remark ? 520 : 120} /></h1>
+          {check ? (
+            <div className="or-answer rise" style={d(remark ? 900 : 480)}>
+              <p className="or-why">You told me already, so I won’t ask again.</p>
+              <button className="or-change" onClick={() => { haptic('selection'); setCheck(null) }}>No, change it</button>
+            </div>
+          ) : <>
           <p className="or-why rise" style={d(remark ? 900 : 480)}>{step.why}</p>
 
           <div className="or-answer rise" style={d(remark ? 1000 : 560)}>
             {(step.kind === 'open') && (
-              <SayOrType key={step.id} value={draft} onChange={setDraft} label={question} placeholder={step.hint ?? 'Tap and talk'} />
+              <SayOrType key={step.id} value={draft} onChange={setDraft} label={question} placeholder={step.hint ?? 'Tap and talk'}
+                onLive={setLiveWords} onSaid={words => { if (words.trim()) moveOnAfterVoice() }} />
             )}
 
             {step.id === 'birthday' && (
@@ -275,6 +318,7 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
             {missed && <p className="or-missed" role="status">I heard “{heard}”. Tap one above, or say it another way.</p>}
             {step.id === 'bornWhen' && p.bornWhen && <p className="or-said" key={p.bornWhen}>{BORN_READS[p.bornWhen].label}</p>}
           </div>
+          </>}
         </section>
       )}
 

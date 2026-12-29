@@ -76,3 +76,11 @@
   .or-light { transition: none; }
   .ob-cta.is-thinking { animation: none; }
 }
+
+/* Already answered: the reader checks instead of asking again */
+.or-change {
+  align-self: flex-start; min-height: 44px; padding: 0 18px; border-radius: 22px;
+  border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text-primary);
+  font: inherit; font-size: 15px; cursor: pointer;
+}
+.or-change:active { transform: scale(0.98); }

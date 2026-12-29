@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './VoiceInput.css'
 import { VoiceRings } from './VoiceRings'
 import { PROBLEM_TEXT } from './VoiceProblem'
 import { useVoice } from '../hooks/useVoice'
 import { canOpenSettings, openPhoneSettings } from '../lib/voice'
 import { haptic } from '../lib/haptics'
+import { canTranscribe, serverWritesDown, transcribe, transcribePiece } from '../lib/transcribe'
+
+/** Short answers go to the server's phrase route (150 a day); longer ones count as a full recording */
+const PIECE_LIMIT = 500 * 1024
 
 interface Props {
   value: string
@@ -28,19 +32,33 @@ interface Props {
   /** The text box got or lost the keyboard */
   onTyping?: (on: boolean) => void
   children?: ReactNode
+  /** After speaking, the recording is written down once more by OpenAI (web); the phone's words are the fallback */
+  careful?: boolean
 }
 
 /** A field you fill by speaking. Tap, talk, and it stops by itself when you do. */
-export function VoiceInput({ value, onChange, label, placeholder, kind = 'line', onSaid, onLive, onListening, autoStart, maxLength = 2000, typeable, onEnter, onTyping, children }: Props) {
-  const voice = useVoice()
+export function VoiceInput({ value, onChange, label, placeholder, kind = 'line', onSaid, onLive, onListening, autoStart, maxLength = 2000, typeable, onEnter, onTyping, children, careful = false }: Props) {
+  const voice = useVoice({ keepAudio: careful && canTranscribe })
   const { state, start, stop, heard } = voice
   const on = state === 'starting' || state === 'listening'
   const live = `${voice.text} ${voice.partial}`.trim()
   const latest = useRef({ value, onChange, onSaid, onLive, onListening })
   latest.current = { value, onChange, onSaid, onLive, onListening }
 
+  /** The phone's words, shown while OpenAI writes the recording down again */
+  const [polishing, setPolishing] = useState('')
+  const languages = useRef<string[]>([])
+  languages.current = [voice.language, ...voice.languages.map(l => l.id)].filter(Boolean)
+
   const finish = useCallback(async () => {
-    const { text } = await stop()
+    const result = await stop()
+    let text = result.text
+    if (result.audio && result.audio.size > 200 && await serverWritesDown()) {
+      setPolishing(result.text || '…')
+      const better = await (result.audio.size <= PIECE_LIMIT ? transcribePiece : transcribe)(result.audio, languages.current)
+        .finally(() => setPolishing(''))
+      if (better) text = better
+    }
     // Spoken titles, names and searches don't end in a full stop
     const words = (kind === 'note' ? text : text.replace(/[.。]+$/, '')).trim().slice(0, maxLength)
     if (!words) return
@@ -70,7 +88,9 @@ export function VoiceInput({ value, onChange, label, placeholder, kind = 'line',
     return () => clearInterval(timer)
   }, [state, live, kind, heard, finish])
 
-  const shown = on || state === 'finishing'
+  const shown = polishing
+    ? (kind === 'note' && value ? `${value} ${polishing}` : polishing)
+    : on || state === 'finishing'
     ? (kind === 'note' && value ? `${value} ${live}` : live)
     : value
   const hint = on ? 'Listening…' : voice.problem ? `${PROBLEM_TEXT[voice.problem]}${voice.problem === 'denied' && canOpenSettings ? ' Tap to open Settings.' : ''}` : placeholder

@@ -15,10 +15,12 @@ interface Props {
   sendLabel?: string
   /** Start listening straight away (when a question has just been asked) */
   autoStart?: boolean
+  /** The words while they are still being spoken ('' when the microphone stops) */
+  onLive?: (words: string) => void
 }
 
 /** Answer by voice first, with typing one tap away for when talking isn't possible */
-export function SayOrType({ value, onChange, onSaid, label, placeholder, line = false, sendLabel, autoStart = false }: Props) {
+export function SayOrType({ value, onChange, onSaid, label, placeholder, line = false, sendLabel, autoStart = false, onLive }: Props) {
   const [typing, setTyping] = useState(false)
   const [said, setSaid] = useState('')
   // A one-line answer keeps what was heard here, so it shows after speaking
@@ -46,7 +48,8 @@ export function SayOrType({ value, onChange, onSaid, label, placeholder, line = 
           {(line || sendLabel) && <button className="sot-send" onClick={send} disabled={!shown.trim()}>{sendLabel ?? 'Done'}</button>}
         </div>
       ) : (
-        <VoiceInput kind={line || sendLabel ? 'line' : 'note'} value={sendLabel ? '' : shown} label={label} placeholder={placeholder} maxLength={1500} autoStart={autoStart}
+        <VoiceInput careful kind={line || sendLabel ? 'line' : 'note'} value={sendLabel ? '' : shown} label={label} placeholder={placeholder} maxLength={1500} autoStart={autoStart}
+          onLive={onLive} onListening={on => { if (!on) onLive?.('') }}
           onChange={v => { if (!sendLabel) set(v) }}
           onSaid={words => { if (line) setSaid(words); onSaid?.(words) }} />
       )}
