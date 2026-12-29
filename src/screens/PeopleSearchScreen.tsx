@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './JournalScreen.css'
 import './PeopleScreen.css'
 import './PeopleSearchScreen.css'
@@ -6,8 +6,9 @@ import '../components/DreamPost.css'
 import { PostAvatar } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
 import { canSignIn } from '../lib/canSignIn'
-import { addRecent, personLine, removeRecent, searchKey, themeWords, topThemes, type FoundPerson, type RecentPerson, type SimilarPerson } from '../lib/people'
-import { loadRecent, searchPeople, storeRecent, suggestPeople } from '../lib/peopleSearch'
+import { addRecent, personLine, removeRecent, searchKey, type FoundPerson, type RecentPerson } from '../lib/people'
+import { loadRecent, searchPeople, storeRecent } from '../lib/peopleSearch'
+import { SuggestedPeople } from '../components/SuggestedPeople'
 import type { Dream } from '../types/dream'
 
 interface Props {
@@ -30,7 +31,6 @@ export function PeopleSearchScreen({ me, dreams, blocked, followingSet, onFollow
   const [results, setResults] = useState<FoundPerson[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [recent, setRecent] = useState<RecentPerson[]>(() => (me ? loadRecent(me) : []))
-  const [similar, setSimilar] = useState<SimilarPerson[] | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const asked = useRef(0)
 
@@ -50,19 +50,6 @@ export function PeopleSearchScreen({ me, dreams, blocked, followingSet, onFollow
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, me, blockedKey])
-
-  // Under an empty box: people whose shared dreams have the same pictures as mine
-  const myThemes = useMemo(() => topThemes(dreams, 5), [dreams])
-  useEffect(() => {
-    if (!me) return
-    let live = true
-    suggestPeople(myThemes, me, new Set([...blocked, ...followingSet]))
-      .then(s => { if (live) setSimilar(s) })
-      .catch(() => { if (live) setSimilar([]) })
-    return () => { live = false }
-    // Not again on every follow: someone just followed stays on the list, with "Following"
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me, myThemes.join(','), blockedKey])
 
   function open(p: RecentPerson) {
     if (me) {
@@ -132,7 +119,8 @@ export function PeopleSearchScreen({ me, dreams, blocked, followingSet, onFollow
                   <small>{p.username ? `${p.name} · ` : ''}{personLine(p)}</small>
                 </span>
               </button>
-              {followingSet.has(p.uid) && <span className="psearch-tag">Following</span>}
+              <button className={`people-follow ${followingSet.has(p.uid) ? 'is-on' : ''}`} onClick={() => onFollow(p.uid, p.name, p.username)}
+                aria-label={`${followingSet.has(p.uid) ? 'Unfollow' : 'Follow'} ${p.name}`}>{followingSet.has(p.uid) ? 'Following' : 'Follow'}</button>
             </li>
           ))}
         </ul>
@@ -156,35 +144,8 @@ export function PeopleSearchScreen({ me, dreams, blocked, followingSet, onFollow
             </section>
           )}
 
-          <section className="psearch-section">
-            <div className="psearch-section-head"><h2>People who dream like you</h2></div>
-            {similar === null ? (
-              <ul className="psearch-list">{[0, 1, 2].map(i => <li key={i} className="is-loading" aria-hidden="true"><span className="post-avatar" /><span className="psearch-name"><b /><small /></span></li>)}</ul>
-            ) : similar.length === 0 ? (
-              <p className="psearch-hint">{myThemes.length
-                ? 'Nobody has shared dreams like yours yet. Search for someone by name, or share a dream so others can find you.'
-                : 'Record a few dreams and we’ll show people who dream about the same things.'}</p>
-            ) : (
-              <ul className="psearch-list">
-                {similar.map(p => {
-                  const on = followingSet.has(p.uid)
-                  return (
-                    <li key={p.uid}>
-                      <button className="psearch-who" onClick={() => open(p)}>
-                        <PostAvatar name={p.name} photo={p.photoURL} />
-                        <span className="psearch-name">
-                          <b>{p.username || p.name}</b>
-                          <small className="is-why">Also dreams of {themeWords(p.shared, 2)}</small>
-                        </span>
-                      </button>
-                      <button className={`people-follow ${on ? 'is-on' : ''}`} onClick={() => onFollow(p.uid, p.name, p.username)} aria-label={`${on ? 'Unfollow' : 'Follow'} ${p.name}`}>{on ? 'Following' : 'Follow'}</button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-            <p className="psearch-note">Only dreams people share with everyone count. Yours stay on your phone.</p>
-          </section>
+          <SuggestedPeople me={me} dreams={dreams} blocked={blocked} followingSet={followingSet} onFollow={onFollow} onOpen={open} />
+          <p className="psearch-note">Only dreams people share with everyone count. Yours stay on your phone.</p>
         </>
       )}
     </div>

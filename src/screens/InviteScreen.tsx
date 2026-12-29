@@ -3,6 +3,8 @@ import './InviteScreen.css'
 import { DoorMark } from '../components/DoorMark'
 import { canSignIn } from '../lib/canSignIn'
 import { REWARD, loadInvites, sayInvitedBy, type Invites } from '../lib/invites'
+import { SuggestedPeople } from '../components/SuggestedPeople'
+import type { Dream } from '../types/dream'
 
 interface Props {
   hasAccount: boolean
@@ -12,11 +14,20 @@ interface Props {
   onShare: () => void
   onSignIn: () => void
   onBack: () => void
+  /** Signed in: people already in the app are suggested right away, with a Follow button */
+  me?: string
+  dreams?: Dream[]
+  blocked?: Set<string>
+  followingSet?: Set<string>
+  onFollow?: (uid: string, name: string, username: string) => void
+  onOpenPerson?: (uid: string) => void
 }
+
+const NONE = new Set<string>()
 
 const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-export function InviteScreen({ hasAccount, link, rewards, onShare, onSignIn, onBack }: Props) {
+export function InviteScreen({ hasAccount, link, rewards, onShare, onSignIn, onBack, me, dreams = [], blocked = NONE, followingSet = NONE, onFollow, onOpenPerson }: Props) {
   const [state, setState] = useState<Invites | null>(null)
   const [problem, setProblem] = useState('')
   const [name, setName] = useState('')
@@ -67,6 +78,13 @@ export function InviteScreen({ hasAccount, link, rewards, onShare, onSignIn, onB
         </>
       )}
 
+      {me && onFollow && (
+        <div className="invite-people">
+          <SuggestedPeople me={me} dreams={dreams} blocked={blocked} followingSet={followingSet} onFollow={onFollow}
+            onOpen={p => onOpenPerson?.(p.uid)} title="Already here: suggested for you" max={8} />
+        </div>
+      )}
+
       {gives && state && (
         <>
           <section className="invite-doors" aria-label={`${some(state.friends, 'friend', 'friends')} so far`}>
@@ -90,7 +108,7 @@ export function InviteScreen({ hasAccount, link, rewards, onShare, onSignIn, onB
               <label htmlFor="invite-name">Did a friend invite you?</label>
               <div>
                 <input id="invite-name" value={name} onChange={e => setName(e.target.value)} placeholder="Their username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={21} />
-                <button className="btn-quiet" disabled={!name.trim() || sending}>{sending ? 'Checking' : 'Add'}</button>
+                <button className="btn-primary invite-add" disabled={!name.trim() || sending}>{sending ? 'Checking' : 'Add'}</button>
               </div>
             </form>
           )}

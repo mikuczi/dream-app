@@ -124,6 +124,27 @@ export function similarPeople(mine: string[], people: FoundPerson[], skip: Set<s
   return (close.length ? close : scored).sort((a, b) => b.score - a.score || (b.dreams ?? 0) - (a.dreams ?? 0)).slice(0, max)
 }
 
+/**
+ * Suggested for you, like on Instagram: shown before anything is typed. People who dream like me come
+ * first; the rest of the list is filled with people who share the most, then those with a photo, so the
+ * list is never empty while there is anyone else in the app.
+ */
+export function suggestedPeople(mine: string[], people: FoundPerson[], skip: Set<string>, max = 12): SimilarPerson[] {
+  const near = mine.length ? similarPeople(mine, people, skip, max) : []
+  const taken = new Set([...skip, ...near.map(p => p.uid)])
+  const rest = people
+    .filter(p => !taken.has(p.uid))
+    .sort((a, b) => (b.dreams ?? 0) - (a.dreams ?? 0) || Number(!!b.photoURL) - Number(!!a.photoURL) || a.name.localeCompare(b.name))
+    .map(p => ({ ...p, shared: [] as string[], score: 0 }))
+  return [...near, ...rest].slice(0, max)
+}
+
+/** The small line under a suggested person */
+export function suggestionLine(p: SimilarPerson): string {
+  if (p.shared.length) return `Also dreams of ${themeWords(p.shared, 2)}`
+  return (p.dreams ?? 0) > 0 ? personLine(p) : 'New on Speak with Dreams'
+}
+
 // ── Recent searches: kept on this phone only, like Instagram's "Recent" ──
 
 export interface RecentPerson { uid: string; name: string; username: string; photoURL?: string }
