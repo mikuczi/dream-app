@@ -1,12 +1,12 @@
-// The oracle in onboarding and "Talk to your dream" (backend/talk.js).
+// The oracle in onboarding and the reader in the dream chat (backend/talk.js).
 import { idToken, ReadingError, readingMessage } from './analyze'
 import type { DreamerForReading } from './dreamerProfile'
-import type { Dream, DreamChatMessage, ZodiacSign } from '../types/dream'
+import type { Dream, DreamChatMessage, DreamInterpretation, DreamMood, ZodiacSign } from '../types/dream'
 
 const backend = () => import.meta.env.VITE_BACKEND_URL as string | undefined
 
 const MESSAGES: Record<string, string> = {
-  chat_daily_limit: 'Your dream needs a rest. Talk again tomorrow.',
+  chat_daily_limit: 'That’s enough talking for today. Come back tomorrow and we’ll carry on.',
   oracle_daily_limit: 'Let’s carry on.',
 }
 const message = (code: string) => MESSAGES[code] ?? readingMessage(code)
@@ -40,8 +40,32 @@ export async function askOracle(about: string, sign?: ZodiacSign | null): Promis
   return { remark: said.remark, question: said.question }
 }
 
-/** The dream answers the last thing said */
-export async function talkToDream(dream: Dream, dreamer: DreamerForReading | undefined, messages: DreamChatMessage[]): Promise<string> {
+export type School = DreamInterpretation['framework'] | 'stars'
+const SCHOOLS: School[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative', 'stars']
+const MOODS: DreamMood[] = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
+
+/** One turn of the reader in the dream chat */
+export interface ReaderTurn {
+  reply: string
+  /** They asked for a reading through this school */
+  reading: School | null
+  /** Short facts about them from what they just said, for their portrait */
+  learned: string[]
+  /** Only when the reader opens the conversation */
+  title?: string
+  mood?: DreamMood
+  tags?: string[]
+  supportNote?: string
+}
+
+/**
+ * The reader's next line in the dream chat. With no messages it opens the conversation (and names the dream).
+ */
+export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | undefined, messages: DreamChatMessage[]): Promise<ReaderTurn> {
+  // A reading card is the reader's turn too: it is sent as a short line, so the conversation keeps taking turns
+  const lines = messages
+    .map(m => (m.school && !m.text.trim() ? { ...m, text: `(The ${m.school} reading was shown here.)` } : m))
+    .filter(m => m.text.trim())
   const body = {
     dream: {
       title: dream.title,
@@ -53,9 +77,19 @@ export async function talkToDream(dream: Dream, dreamer: DreamerForReading | und
       reflection: dream.reflection,
     },
     dreamer,
-    messages: messages.slice(-20).map(m => ({ role: m.role, text: m.text })),
+    messages: lines.slice(-20).map(m => ({ role: m.role, text: m.text })),
+    ...(lines.length ? {} : { start: true }),
   }
-  const r = await post<{ reply?: unknown }>('/dream-chat', body)
+  const r = await post<Record<string, unknown>>('/dream-chat', body)
   if (typeof r.reply !== 'string' || !r.reply.trim()) throw new ReadingError('server_error', message('server_error'))
-  return r.reply.trim()
+  const turn: ReaderTurn = {
+    reply: r.reply.trim(),
+    reading: SCHOOLS.includes(r.reading as School) ? r.reading as School : null,
+    learned: Array.isArray(r.learned) ? r.learned.filter((l): l is string => typeof l === 'string' && l.trim().length > 3).slice(0, 3) : [],
+  }
+  if (typeof r.title === 'string' && r.title.trim()) turn.title = r.title.trim()
+  if (MOODS.includes(r.mood as DreamMood)) turn.mood = r.mood as DreamMood
+  if (Array.isArray(r.tags)) turn.tags = r.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map(t => t.trim().toLowerCase()).slice(0, 7)
+  if (typeof r.supportNote === 'string' && r.supportNote.trim()) turn.supportNote = r.supportNote.trim()
+  return turn
 }

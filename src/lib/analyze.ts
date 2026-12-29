@@ -45,15 +45,18 @@ export const readingMessage = (code: string) =>
 // anonymous Firebase account, which only identifies the device for daily limits.
 export async function idToken(): Promise<string> {
   // Looking at the design locally against the mocked server (never part of a real build)
-  if (!auth && import.meta.env.VITE_LOCAL_MOCK_API === '1') return 'local-preview'
+  if (import.meta.env.VITE_LOCAL_MOCK_API === '1') return 'local-preview'
   if (!auth) throw new ReadingError('not_connected', readingMessage('not_connected'))
   const user = auth.currentUser ?? (await signInAnonymously(auth).catch(() => null))?.user
   if (!user) throw new ReadingError('sign_in_required', readingMessage('sign_in_required'))
   return user.getIdToken()
 }
 
-/** Resolves to the whole reading. While it is written, useLiveReading has the words so far. */
-export async function requestReading(dream: Dream, dob?: string, dreamer?: DreamerForReading): Promise<DreamReading> {
+/**
+ * Resolves to the whole reading. While it is written, useLiveReading has the words so far.
+ * With `lens`, only that school (asked for in the dream chat); `said` is what they told the reader there.
+ */
+export async function requestReading(dream: Dream, dob?: string, dreamer?: DreamerForReading, lens?: DreamInterpretation['framework'], said?: string[]): Promise<DreamReading> {
   const backend = import.meta.env.VITE_BACKEND_URL
   if (!backend) throw new ReadingError('not_connected', readingMessage('not_connected'))
   const token = await idToken()
@@ -70,6 +73,8 @@ export async function requestReading(dream: Dream, dob?: string, dreamer?: Dream
         lucid: dream.lucid,
         dob: dob || undefined,
         dreamer,
+        lens,
+        said: said?.length ? said.slice(-8) : undefined,
       }),
     })
   } catch {
@@ -137,11 +142,14 @@ export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partia
   const tags = [...dream.tags]
   for (const t of reading.tags) if (!tags.some(x => x.toLowerCase() === t)) tags.push(t)
   // Firestore rejects undefined values, so optional fields are only added when present.
+  const fresh = reading.interpretations.map(i => ({
+    id: `${dream.id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now,
+    ...(i.parts ? { parts: i.parts } : {}),
+  }))
+  // A reading through one school sits next to the ones the dream already has
+  const kept = (dream.interpretations ?? []).filter(i => !fresh.some(f => f.framework === i.framework))
   const patch: Partial<Dream> = {
-    interpretations: reading.interpretations.map(i => ({
-      id: `${dream.id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now,
-      ...(i.parts ? { parts: i.parts } : {}),
-    })),
+    interpretations: [...kept, ...fresh],
     tags: tags.slice(0, 10),
     ...titleFromReading(dream, reading.title),
   }
