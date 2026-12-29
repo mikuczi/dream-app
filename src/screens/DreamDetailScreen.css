@@ -306,3 +306,14 @@
   .dd-transcript-pending, .dd-hero-img, .dd-lens .dd-interp-card, .dd-lens-panel { animation: none; }
 }
 .dd-interp-text { white-space: pre-line; }
+
+/* ── Talk to your dream: a lit row that opens the conversation ── */
+.dd-talk {
+  display: flex; align-items: center; gap: 14px; width: 100%; margin: 18px 0 4px; padding: 14px 14px 14px 18px;
+  border-radius: var(--radius-lg); background: var(--bg-card); border: 1px solid var(--border-strong); text-align: left;
+}
+.dd-talk:active { opacity: 0.85; }
+.dd-talk-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.dd-talk-title { font-size: 17px; font-weight: 500; color: var(--text-primary); }
+.dd-talk-sub { font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
+.dd-talk-mic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--lamp); color: var(--on-lamp); }

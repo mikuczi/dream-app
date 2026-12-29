@@ -1,0 +1,378 @@
+// The dreamer's portrait: what the fortune-teller onboarding learns about a person, and how it is read back.
+//
+// Each question comes from a school of dream reading and what it needs to know about the dreamer
+// (docs/dream-schools.md):
+//   about      Artemidorus (Oneirocritica): the same dream means different things for different people, so ask who they are
+//   bornWhen   astrology: a day chart or a night chart ("sect")
+//   birthOrder Adler: birth order shapes a person's style of life, and dreams rehearse it
+//   onMind     continuity hypothesis (Hall, Domhoff, Schredl) and Freud's day residue: waking concerns go into dreams
+//   recurring  Jung (a dream returns until it is heard) and threat simulation (Revonsuo): dreams that repeat
+//   themes     typical dreams (Nielsen's Typical Dreams Questionnaire): chased, falling, flying, late, teeth…
+//   lens       the five meaning styles already in the app (jungian, freudian, symbolic, neuroscience, narrative)
+//
+// Everything stays private, in the person's own settings. A reading gets a short, cleaned version (forReading).
+import type { DreamInterpretation, ZodiacSign } from '../types/dream'
+
+export type BornWhen = 'morning' | 'afternoon' | 'evening' | 'night' | 'unknown'
+export type BirthOrder = 'only' | 'eldest' | 'middle' | 'youngest'
+export type DreamTheme = 'chased' | 'falling' | 'flying' | 'late' | 'teeth' | 'water' | 'lost' | 'dead'
+export type Lens = DreamInterpretation['framework']
+
+export interface DreamerProfile {
+  /** "Tell me about yourself", in their own words */
+  about?: string
+  /** The oracle's own follow-up question and the answer to it */
+  more?: { q: string; a: string }
+  bornWhen?: BornWhen
+  birthOrder?: BirthOrder
+  onMind?: string
+  recurring?: string
+  themes?: DreamTheme[]
+  /** The meaning style that sounded most like them: opened first under Meanings */
+  lens?: Lens
+  updatedAt?: number
+}
+
+export const LENSES: Lens[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative']
+const BORN: BornWhen[] = ['morning', 'afternoon', 'evening', 'night', 'unknown']
+const ORDERS: BirthOrder[] = ['only', 'eldest', 'middle', 'youngest']
+export const THEMES: DreamTheme[] = ['chased', 'falling', 'flying', 'late', 'teeth', 'water', 'lost', 'dead']
+
+// ── What a fortune teller would say ─────────────────────────
+
+const SIGNS: ZodiacSign[] = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces']
+const SIGN_STARTS: [number, number][] = [[3, 21], [4, 20], [5, 21], [6, 21], [7, 23], [8, 23], [9, 23], [10, 23], [11, 22], [12, 22], [1, 20], [2, 19]]
+export const SIGN_GLYPH: Record<ZodiacSign, string> = {
+  aries: '♈', taurus: '♉', gemini: '♊', cancer: '♋', leo: '♌', virgo: '♍',
+  libra: '♎', scorpio: '♏', sagittarius: '♐', capricorn: '♑', aquarius: '♒', pisces: '♓',
+}
+
+/** The traits tradition gives each sign, and where they show up at night */
+export const SIGN_READS: Record<ZodiacSign, { trait: string; dreams: string; said: string }> = {
+  aries:       { trait: 'first in, impatient, brave', dreams: 'races, fights, doors you kick open', said: 'Aries. You go first and ask later, so your dreams will hand you races, fights and doors to kick open.' },
+  taurus:      { trait: 'steady, stubborn, loyal to what is yours', dreams: 'houses, food, things you are afraid to lose', said: 'Taurus. You hold on to what is yours, so watch for houses, food and things slipping out of your hands.' },
+  gemini:      { trait: 'two minds, quick, never one thing', dreams: 'doubles: twins, mirrors, two doors, two versions of you', said: 'Gemini. Two of you live in there, so your dreams will show doubles: twins, mirrors, a second door, a second you.' },
+  cancer:      { trait: 'soft inside a hard shell, home first', dreams: 'family houses, water, being looked after or looking after', said: 'Cancer. Home is your whole world, so expect old houses, water and family in rooms they never stood in.' },
+  leo:         { trait: 'warm, proud, wants to be seen', dreams: 'stages, crowds, being watched or ignored', said: 'Leo. You want to be seen, so your dreams will put you on stages, in crowds, and sometimes in a room where nobody looks.' },
+  virgo:       { trait: 'careful, fixing things, hard on yourself', dreams: 'tests, mess, things you can’t get right', said: 'Virgo. You fix things, so your dreams will hand you mess, tests and a task you can’t quite finish.' },
+  libra:       { trait: 'fair, torn, keeping the peace', dreams: 'choices, other people’s arguments, two paths', said: 'Libra. You keep the peace, so your dreams will make you choose: two paths, two people, someone else’s fight.' },
+  scorpio:     { trait: 'deep, private, all or nothing', dreams: 'secrets, locked rooms, the dead, water at night', said: 'Scorpio. You keep the door shut, so your dreams will open it: secrets, locked rooms, the people who are gone.' },
+  sagittarius: { trait: 'restless, honest, always leaving', dreams: 'journeys, trains, foreign places, open roads', said: 'Sagittarius. Part of you is always leaving, so expect trains, airports and places you’ve never been.' },
+  capricorn:   { trait: 'serious, climbing, carrying more than you show', dreams: 'buildings, stairs, work, being late', said: 'Capricorn. You carry more than you show, so your dreams will hand you stairs, buildings, work and the clock.' },
+  aquarius:    { trait: 'different, cool on the outside, a little apart', dreams: 'strangers, strange cities, flying, being the odd one', said: 'Aquarius. You stand a little apart, so your dreams will fly you over strange cities full of strangers.' },
+  pisces:      { trait: 'dreamy, open, feels everything', dreams: 'water, drowning and swimming, dissolving into others', said: 'Pisces. The dreamer of the zodiac. Expect water, a lot of it, and people melting into each other.' },
+}
+
+export const BORN_READS: Record<BornWhen, { label: string; said: string; trait: string }> = {
+  morning:   { label: 'Born in the morning', trait: 'a day chart, the sun rising: you face outward', said: 'A morning birth: the sun was coming up. You face the world first and think about it later, and your dreams do the thinking for you.' },
+  afternoon: { label: 'Born in the afternoon', trait: 'a day chart, the sun high: you live in plain sight', said: 'An afternoon birth, the sun at its highest. You live in plain sight, so your dreams are where you keep what nobody sees.' },
+  evening:   { label: 'Born in the evening', trait: 'a night chart, the sun going down: you live between two worlds', said: 'An evening birth, the light going. You live between two worlds, and you’ll remember your dreams more than most.' },
+  night:     { label: 'Born at night', trait: 'a night chart, the sun below you: you look inward', said: 'Born at night, with the sun under your feet. Astrologers call it a night chart: you look inward, and your dreams talk loudly.' },
+  unknown:   { label: 'Time unknown', trait: '', said: 'Nobody wrote it down. Fine: then the night will tell us.' },
+}
+
+export const ORDER_READS: Record<BirthOrder, { label: string; said: string; trait: string }> = {
+  only:     { label: 'Only child', trait: 'an only child: at ease with adults, used to your own company', said: 'An only child. You grew up among adults and your own thoughts, so your dreams are crowded with people you had to invent.' },
+  eldest:   { label: 'Firstborn', trait: 'the firstborn: responsible, in charge, the one who had to grow up first', said: 'The firstborn. You were in charge before you asked to be, so your dreams will make you carry things, protect people, be late for something important.' },
+  middle:   { label: 'Middle child', trait: 'a middle child: the peacemaker, easy to overlook', said: 'A middle child. You keep the peace and get overlooked, so your dreams will put you in crowded rooms where nobody hears you.' },
+  youngest: { label: 'The youngest', trait: 'the youngest: the charmer, free, a little looked after', said: 'The youngest. Everyone looked out for you, so your dreams will test you alone: lost, left behind, and finding your own way back.' },
+}
+
+export const THEME_LABELS: Record<DreamTheme, string> = {
+  chased: 'Being chased', falling: 'Falling', flying: 'Flying', late: 'Being late',
+  teeth: 'Teeth falling out', water: 'Water', lost: 'Lost somewhere', dead: 'Someone who died',
+}
+
+export const LENS_LABELS: Record<Lens, { label: string; pitch: string; said: string }> = {
+  jungian:      { label: 'The depths', pitch: 'Jung: what the dream is balancing in you', said: 'The depths. We’ll read you like Jung would: what your days leave out.' },
+  freudian:     { label: 'The unmasking', pitch: 'Freud: what the dream is hiding', said: 'The unmasking. We’ll read you like Freud would: what the dream disguises.' },
+  symbolic:     { label: 'The dream book', pitch: 'Old dream books: what the pictures mean', said: 'The dream book. We’ll read you like the old dream books: picture by picture.' },
+  neuroscience: { label: 'The lab notes', pitch: 'Sleep science: what your brain was sorting', said: 'The lab notes. We’ll read you like sleep science would: what your brain was sorting.' },
+  narrative:    { label: 'The story', pitch: 'The dream as a film: where it turns', said: 'The story. We’ll read your dreams like films: where they turn and how they end.' },
+}
+
+/** The sun sign for an ISO date (YYYY-MM-DD), or null */
+export function signOf(dob?: string): ZodiacSign | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob ?? '')
+  if (!m) return null
+  const md = Number(m[2]) * 100 + Number(m[3])
+  for (let i = SIGNS.length - 1; i >= 0; i--) {
+    // Walk back from pisces; capricorn (Dec 22) is the only sign that crosses the new year
+    const [mo, d] = SIGN_STARTS[i]
+    if (SIGNS[i] === 'capricorn') { if (md >= 1222 || md < 120) return 'capricorn'; continue }
+    const start = mo * 100 + d
+    const next = SIGN_STARTS[(i + 1) % 12]
+    const end = next[0] * 100 + next[1]
+    if (md >= start && (end > start ? md < end : true)) return SIGNS[i]
+  }
+  return null
+}
+
+// ── Understanding spoken answers ────────────────────────────
+
+const MONTHS: [RegExp, number][] = [
+  [/\b(jan(uary)?|stycz\w*|gennaio)\b/, 1], [/\b(feb(ruary)?|lut\w*|febbraio)\b/, 2], [/\b(mar(ch)?|marz\w*|marzo)\b/, 3],
+  [/\b(apr(il)?|kwie\w*|aprile)\b/, 4], [/\b(may|maj\w*|maggio)\b/, 5], [/\b(jun[e]?|czerw\w*|giugno)\b/, 6],
+  [/\b(jul[y]?|lip\w*|luglio)\b/, 7], [/\b(aug(ust)?|sierp\w*|agosto)\b/, 8], [/\b(sep(t(ember)?)?|wrze\w*|settembre)\b/, 9],
+  [/\b(oct(ober)?|pa[zź]dzier\w*|ottobre)\b/, 10], [/\b(nov(ember)?|listopad\w*|novembre)\b/, 11], [/\b(dec(ember)?|grud\w*|dicembre)\b/, 12],
+]
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** A birthday from what was said or typed: "21 May 1994", "May 21st, 1994", "21.05.1994", "1994-05-21". Null when unsure. */
+export function parseBirthday(said: string, today = new Date()): string | null {
+  const t = said.toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1')
+  let y: number | undefined, mo: number | undefined, d: number | undefined
+  const iso = /\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(t)
+  const eu = /\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/.exec(t)
+  if (iso) [y, mo, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+  else if (eu) {
+    [d, mo, y] = [Number(eu[1]), Number(eu[2]), Number(eu[3])]
+    // 05/21/1994 is American: the month can't be over 12
+    if (mo > 12 && d <= 12) [d, mo] = [mo, d]
+  } else {
+    const month = MONTHS.find(([re]) => re.test(t))
+    const year = /\b(19\d{2}|20\d{2})\b/.exec(t)
+    const day = t.replace(year?.[0] ?? '', ' ').match(/\b(\d{1,2})\b/)
+    if (month && year && day) [y, mo, d] = [Number(year[1]), month[1], Number(day[1])]
+  }
+  if (y === undefined || mo === undefined || d === undefined) return null
+  if (y < 100) y += y > today.getFullYear() % 100 ? 1900 : 2000
+  const date = new Date(Date.UTC(y, mo - 1, d))
+  if (date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null
+  if (y < 1900 || date.getTime() > today.getTime()) return null
+  return `${y}-${pad(mo)}-${pad(d)}`
+}
+
+/** Morning, afternoon, evening or night, from words or a clock time ("at 4 in the morning", "7:40 pm", "wieczorem") */
+export function parseBornWhen(said: string): BornWhen | null {
+  const t = said.toLowerCase()
+  if (/(don.?t|do not|no) (know|idea)|not sure|nie wiem|unknown|no clue/.test(t)) return 'unknown'
+  const clock = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/.exec(t)
+  if (clock && !/\b(19|20)\d{2}\b/.test(clock[0])) {
+    let h = Number(clock[1])
+    const pm = clock[3]?.startsWith('p') || /evening|night|afternoon|wiecz|po po/.test(t) && h < 12
+    if (pm && h < 12) h += 12
+    if (/(midnight|północ)/.test(t)) h = 0
+    if (h <= 24) {
+      if (h >= 5 && h < 12) return 'morning'
+      if (h >= 12 && h < 17) return 'afternoon'
+      if (h >= 17 && h < 22) return 'evening'
+      return 'night'
+    }
+  }
+  if (/night|midnight|dark|nocą|w nocy|północ|notte/.test(t)) return 'night'
+  if (/evening|dusk|sunset|wiecz|sera/.test(t)) return 'evening'
+  if (/afternoon|noon|lunch|po południu|południe|pomeriggio/.test(t)) return 'afternoon'
+  if (/morning|dawn|sunrise|early|rano|rana|świt|mattina/.test(t)) return 'morning'
+  return null
+}
+
+/** Where they come among brothers and sisters */
+export function parseBirthOrder(said: string): BirthOrder | null {
+  const t = said.toLowerCase()
+  if (/\bonly\b|no (brothers|sisters|siblings)|jedyna\w*|jedynak\w*|figlio unico|figlia unica/.test(t)) return 'only'
+  if (/middle|in between|środk\w*|w środku|mezzo|second of (three|four|five)|drug\w* z (trojga|trzech|czworga)/.test(t)) return 'middle'
+  if (/youngest|last|baby of|najmłodsz\w*|ostatni\w*|il più piccol|third|trzeci\w*/.test(t)) return 'youngest'
+  if (/first|eldest|oldest|older|najstarsz\w*|pierwsz\w*|il primo|la prima|primogenit/.test(t)) return 'eldest'
+  if (/second|drug\w*/.test(t)) return /of two|z dwojga|z dwóch/.test(t) ? 'youngest' : 'middle'
+  return null
+}
+
+const THEME_WORDS: [DreamTheme, RegExp][] = [
+  ['chased', /chas|run(ning)? (away|from)|hunted|goni|uciek/],
+  ['falling', /fall|falling|spada|upad/],
+  ['flying', /fly|flying|float|lata|unosz/],
+  ['late', /late|miss(ed|ing)? (the|a) (train|bus|plane|flight|exam)|exam|test|spóźn|egzamin/],
+  ['teeth', /teeth|tooth|zęb|zab/],
+  ['water', /water|sea|ocean|flood|swim|drown|wod|morz|powód/],
+  ['lost', /lost|can.?t find|maze|zgubi|szukam|labirynt/],
+  ['dead', /dead|died|passed away|grandm|grandf|zmarł|nieżyj|babci|dziadk/],
+]
+
+/** The typical dreams named in an answer */
+export function parseThemes(said: string): DreamTheme[] {
+  const t = said.toLowerCase()
+  return THEME_WORDS.filter(([, re]) => re.test(t)).map(([theme]) => theme)
+}
+
+/** Picks the follow-up a reader would ask after "tell me about yourself", when the AI isn't there to ask its own */
+export function localFollowUp(about: string): string {
+  const t = about.toLowerCase()
+  if (/\b(dog|cat|horse|pet|pies|psa|kot)\w*/.test(t)) return 'And the animal you live with: does it sleep near you at night?'
+  if (/(girlfriend|boyfriend|wife|husband|partner|married|dziewczyn|chłopak|żon|mąż|narzeczon)/.test(t)) return 'And the person next to you at night: do they ever turn up in your dreams?'
+  if (/(son|daughter|kids|children|baby|syn|córk|dzieci)/.test(t)) return 'Your children: do you dream about them, or about yourself at their age?'
+  if (/(moved|abroad|emigr|another country|new city|przeprowadz|za granic)/.test(t)) return 'You moved. Where do your dreams take place: here, or back there?'
+  if (/(work|job|company|startup|boss|business|prac|firm|szef)/.test(t)) return 'Work follows a lot of people to bed. Does it follow you?'
+  if (/(study|student|school|university|studi|szkoł|uczel)/.test(t)) return 'Do exams still find you at night, even the ones you already passed?'
+  return 'What do you think about just before you fall asleep?'
+}
+
+// ── The questions, in order ─────────────────────────────────
+
+export type OracleStepId = 'about' | 'more' | 'birthday' | 'bornWhen' | 'birthOrder' | 'onMind' | 'recurring' | 'themes' | 'lens'
+
+export interface OracleStep {
+  id: OracleStepId
+  question: string
+  /** Which school asks this, and why: shown small under the question */
+  why: string
+  kind: 'open' | 'date' | 'choice' | 'multi'
+  hint?: string
+}
+
+export const ORACLE_STEPS: OracleStep[] = [
+  { id: 'about', kind: 'open', question: 'Tell me about yourself.', hint: 'Who you are, what you do, who you live with',
+    why: 'Artemidorus, who wrote the oldest dream book we still have, said the same dream means one thing for a sailor and another for a king. So first: who are you?' },
+  { id: 'more', kind: 'open', question: '', hint: 'Say whatever comes',
+    why: 'A good reader keeps asking. Jung read every dream against the life the dreamer was living right then.' },
+  { id: 'birthday', kind: 'date', question: 'When were you born?', hint: 'Say it, like “21 May 1994”',
+    why: 'In astrology your sun sign is where a reading starts. People can see your sign, never the date.' },
+  { id: 'bornWhen', kind: 'choice', question: 'Were you born in the morning or at night?', hint: 'A time is even better',
+    why: 'Astrologers split charts into day and night births. A night chart is said to look inward.' },
+  { id: 'birthOrder', kind: 'choice', question: 'Are you the firstborn, a middle one, the youngest, or the only one?',
+    why: 'Alfred Adler, who worked with Freud, saw birth order shape how a person meets life, and dreams as rehearsals for it.' },
+  { id: 'onMind', kind: 'open', question: 'What’s been on your mind most this month?', hint: 'A person, a decision, a worry',
+    why: 'What fills your days fills your nights. Researchers call it the continuity hypothesis; Freud called it the day’s residue.' },
+  { id: 'recurring', kind: 'open', question: 'Is there a dream that keeps coming back?', hint: 'Tell it, or skip',
+    why: 'Jung thought a dream returns until its message is heard. Threat simulation theory says repeated danger dreams are practice.' },
+  { id: 'themes', kind: 'multi', question: 'Which of these come to you at night?',
+    why: 'Almost everyone has these. Sleep researchers count them with the Typical Dreams Questionnaire. Yours say what your mind keeps practising.' },
+  { id: 'lens', kind: 'choice', question: 'Which reader sounds like you?',
+    why: 'Each school reads a dream differently. You’ll get all five; this one opens first.' },
+]
+
+export const THEME_SAID: Record<DreamTheme, string> = {
+  chased: 'Being chased: something you won’t turn round and face yet.',
+  falling: 'Falling: a part of your life where you’ve let go of the rail.',
+  flying: 'Flying: you get out from above when the ground gets tight.',
+  late: 'Being late: someone is still marking you, and it might be you.',
+  teeth: 'Teeth: how you come across, and the fear of losing face.',
+  water: 'Water: feelings, and how deep you’re willing to go.',
+  lost: 'Lost: a choice you haven’t made, wearing the shape of a building.',
+  dead: 'The ones who are gone still visit. That’s rarer than you think.',
+}
+
+/**
+ * What the reader says back after an answer, before the next question. The AI writes the one after
+ * "tell me about yourself"; the rest come from tradition, so they are instant and work offline.
+ */
+export function remarkAfter(step: OracleStepId, p: DreamerProfile, dob?: string): string {
+  switch (step) {
+    case 'about':      return 'Mm. I can already see a few things.'
+    case 'more':       return 'Good. Now let’s ask the stars.'
+    case 'birthday': {
+      const sign = signOf(dob)
+      return sign ? SIGN_READS[sign].said : 'Keep your secrets. The night will tell me anyway.'
+    }
+    case 'bornWhen':   return p.bornWhen ? BORN_READS[p.bornWhen].said : 'Then the night will tell us.'
+    case 'birthOrder': return p.birthOrder ? ORDER_READS[p.birthOrder].said : 'Families are complicated. Fair enough.'
+    case 'onMind':     return p.onMind ? 'Then it will come at night too, in disguise. Watch for it.' : 'A quiet month. Your dreams won’t be.'
+    case 'recurring':  return p.recurring ? 'That one has been knocking for a while. We’ll listen for it.' : 'No visitor that keeps coming back. Your dreams are still new.'
+    case 'themes':     return p.themes?.length ? THEME_SAID[p.themes[0]] : 'None of the usual ones. Interesting.'
+    case 'lens':       return p.lens ? LENS_LABELS[p.lens].said : 'All five, then.'
+  }
+}
+
+// ── Reading the portrait back ───────────────────────────────
+
+export interface PortraitLight { id: 'sign' | 'bornWhen' | 'birthOrder' | 'about' | 'onMind' | 'recurring' | 'lens'; glyph: string; label: string; value?: string; lit: boolean }
+
+const clip = (s: string | undefined, n: number) => {
+  const t = (s ?? '').replace(/\s+/g, ' ').trim()
+  return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t
+}
+/** The start of what they said, cut at a word and marked when cut: "I design furniture in Warsaw…" */
+const firstWords = (s: string | undefined, max = 44) => {
+  const first = (s ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/)[0].replace(/[.!?]$/, '')
+  if (first.length <= max) return first
+  return `${first.slice(0, max).replace(/\s+\S*$/, '')}…`
+}
+
+/** The seven lights of the portrait, lit as answers come in */
+export function portraitLights(p: DreamerProfile, dob?: string): PortraitLight[] {
+  const sign = signOf(dob)
+  return [
+    { id: 'sign', glyph: sign ? SIGN_GLYPH[sign] : '✶', label: 'Sign', value: sign ? sign[0].toUpperCase() + sign.slice(1) : undefined, lit: Boolean(sign) },
+    { id: 'bornWhen', glyph: p.bornWhen === 'night' || p.bornWhen === 'evening' ? '☾' : '☀', label: 'Born', value: p.bornWhen && p.bornWhen !== 'unknown' ? p.bornWhen[0].toUpperCase() + p.bornWhen.slice(1) : p.bornWhen ? 'Unknown' : undefined, lit: Boolean(p.bornWhen) },
+    { id: 'birthOrder', glyph: '⁂', label: 'Family', value: p.birthOrder ? ORDER_READS[p.birthOrder].label : undefined, lit: Boolean(p.birthOrder) },
+    { id: 'about', glyph: '◐', label: 'You', value: p.about ? firstWords(p.about) : undefined, lit: Boolean(p.about) },
+    { id: 'onMind', glyph: '◎', label: 'On your mind', value: p.onMind ? firstWords(p.onMind) : undefined, lit: Boolean(p.onMind) },
+    { id: 'recurring', glyph: '↻', label: 'Comes back', value: p.recurring ? firstWords(p.recurring) : p.themes?.length ? THEME_LABELS[p.themes[0]] : undefined, lit: Boolean(p.recurring || p.themes?.length) },
+    { id: 'lens', glyph: '◇', label: 'Reader', value: p.lens ? LENS_LABELS[p.lens].label : undefined, lit: Boolean(p.lens) },
+  ]
+}
+
+/** How far the portrait is, 0 to 1 */
+export const portraitDone = (p: DreamerProfile, dob?: string) => {
+  const lights = portraitLights(p, dob)
+  return lights.filter(l => l.lit).length / lights.length
+}
+
+/**
+ * The reveal at the end: what a fortune teller would say, put together from the answers.
+ * Plain stereotypes, said with confidence, tied to dreams. Never a prediction.
+ */
+export function portraitReading(p: DreamerProfile, dob?: string): { headline: string; lines: string[] } {
+  const sign = signOf(dob)
+  const who = [
+    sign && sign[0].toUpperCase() + sign.slice(1),
+    p.bornWhen && p.bornWhen !== 'unknown' && ({ morning: 'born in the morning', afternoon: 'born in the afternoon', evening: 'born at dusk', night: 'born at night' } as const)[p.bornWhen],
+    p.birthOrder && ({ only: 'an only child', eldest: 'the firstborn', middle: 'a middle child', youngest: 'the youngest' } as const)[p.birthOrder],
+  ].filter(Boolean) as string[]
+  const headline = who.length ? `${who.join(', ')}.` : 'Here’s what I see.'
+  const lines: string[] = []
+  if (sign) lines.push(`You’re ${SIGN_READS[sign].trait}. At night that turns into ${SIGN_READS[sign].dreams}.`)
+  if (p.birthOrder) lines.push(`${ORDER_READS[p.birthOrder].trait[0].toUpperCase()}${ORDER_READS[p.birthOrder].trait.slice(1)}. It shows in who carries what in your dreams.`)
+  if (p.onMind) lines.push(`Right now “${clip(p.onMind, 60)}” is on your mind. Expect it at night, in disguise.`)
+  if (p.recurring) lines.push(`The dream that keeps coming back (“${clip(p.recurring, 50)}”) hasn’t been heard yet. We’ll listen for it.`)
+  else if (p.themes?.length) lines.push(`${p.themes.map(t => THEME_LABELS[t].toLowerCase()).join(', ')}: your mind keeps practising ${p.themes.length > 1 ? 'these' : 'this'}.`)
+  if (p.lens) lines.push(LENS_LABELS[p.lens].said)
+  return { headline, lines: lines.slice(0, 5) }
+}
+
+/** The private part a reading gets: a short, clean copy. Never the birthday itself. */
+export interface DreamerForReading {
+  sign?: ZodiacSign
+  bornWhen?: Exclude<BornWhen, 'unknown'>
+  birthOrder?: BirthOrder
+  about?: string
+  more?: string
+  onMind?: string
+  recurring?: string
+  themes?: DreamTheme[]
+  lens?: Lens
+}
+
+export function forReading(p: DreamerProfile | undefined, dob?: string): DreamerForReading | undefined {
+  const sign = signOf(dob)
+  const out: DreamerForReading = {}
+  if (sign) out.sign = sign
+  if (p?.bornWhen && p.bornWhen !== 'unknown' && BORN.includes(p.bornWhen)) out.bornWhen = p.bornWhen
+  if (p?.birthOrder && ORDERS.includes(p.birthOrder)) out.birthOrder = p.birthOrder
+  if (p?.about) out.about = clip(p.about, 600)
+  if (p?.more?.a) out.more = clip(`${p.more.q} ${p.more.a}`, 400)
+  if (p?.onMind) out.onMind = clip(p.onMind, 300)
+  if (p?.recurring) out.recurring = clip(p.recurring, 400)
+  const themes = (p?.themes ?? []).filter(t => THEMES.includes(t))
+  if (themes.length) out.themes = themes
+  if (p?.lens && LENSES.includes(p.lens)) out.lens = p.lens
+  return Object.keys(out).length ? out : undefined
+}
+
+/** A profile with only known values, from whatever was stored */
+export function cleanProfile(raw: unknown): DreamerProfile {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const text = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? clip(v, n) : undefined)
+  const p: DreamerProfile = {}
+  const about = text(r.about, 1200); if (about) p.about = about
+  const m = r.more as { q?: unknown; a?: unknown } | undefined
+  if (m && typeof m.q === 'string' && typeof m.a === 'string' && m.a.trim()) p.more = { q: clip(m.q, 200), a: clip(m.a, 800) }
+  if (BORN.includes(r.bornWhen as BornWhen)) p.bornWhen = r.bornWhen as BornWhen
+  if (ORDERS.includes(r.birthOrder as BirthOrder)) p.birthOrder = r.birthOrder as BirthOrder
+  const onMind = text(r.onMind, 600); if (onMind) p.onMind = onMind
+  const recurring = text(r.recurring, 800); if (recurring) p.recurring = recurring
+  if (Array.isArray(r.themes)) { const t = r.themes.filter((x): x is DreamTheme => THEMES.includes(x as DreamTheme)); if (t.length) p.themes = [...new Set(t)] }
+  if (LENSES.includes(r.lens as Lens)) p.lens = r.lens as Lens
+  if (typeof r.updatedAt === 'number') p.updatedAt = r.updatedAt
+  return p
+}

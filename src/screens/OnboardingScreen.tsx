@@ -4,14 +4,15 @@ import './OnboardingScreen.css'
 import { Aura, type AuraTone } from '../components/Aura'
 import { DoorLogo } from '../components/DoorLogo'
 import { EyeSlider } from '../components/EyeSlider'
+import { OracleTalk } from '../components/OracleTalk'
 import { Words } from '../components/Glyphs'
 import { StylePicker } from '../components/StylePicker'
 import { SunDial } from '../components/SunDial'
 import { Tick } from '../components/Tick'
 import { canChooseStyle } from '../data/pictureStyles'
 import { haptic } from '../lib/haptics'
-import { getZodiacSign } from '../utils/astro'
 import { askNotificationPermission } from '../lib/reminders'
+import type { DreamerProfile } from '../lib/dreamerProfile'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
 
 export interface OnboardingResult {
@@ -26,6 +27,8 @@ export interface OnboardingResult {
   dob?: string
   /** How dream pictures should look (data/pictureStyles) */
   imageStyle?: string
+  /** The portrait from the fortune-teller conversation (lib/dreamerProfile) */
+  profile?: DreamerProfile
 }
 
 interface OnboardingScreenProps {
@@ -41,7 +44,7 @@ interface OnboardingScreenProps {
   claimUsername?: (name: string) => Promise<'ok' | 'taken' | 'invalid' | 'offline'>
 }
 
-type StepId = 'welcome' | 'name' | 'recall' | 'goals' | 'style' | 'reminders' | 'birthday' | 'whatsapp' | 'ready'
+type StepId = 'welcome' | 'name' | 'oracle' | 'recall' | 'style' | 'reminders' | 'whatsapp' | 'ready'
 
 /** From an eye that sleeps to one that is wide open */
 const RECALL = [
@@ -50,14 +53,6 @@ const RECALL = [
   { label: 'Some mornings', reply: 'Plenty to begin with.' },
   { label: 'Most mornings', reply: 'You’ll fill this up fast.' },
   { label: 'Every morning', reply: 'Lucky you.' },
-]
-
-const GOALS = [
-  { id: 'recall',   label: 'I forget them by breakfast' },
-  { id: 'symbols',  label: 'I wonder what they mean' },
-  { id: 'patterns', label: 'I keep having the same one' },
-  { id: 'lucid',    label: 'I want to steer them' },
-  { id: 'share',    label: 'I want to tell my friends' },
 ]
 
 /** A week of mornings, a door for each: lit means we ask */
@@ -86,8 +81,8 @@ function Option({ on, onClick, label, sub, multi, delay }: { on: boolean; onClic
 
 export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, offerWhatsApp = true, claimUsername }: OnboardingScreenProps) {
   const steps = useMemo<StepId[]>(
-    () => ['welcome', ...(hasAccount ? ['name' as const] : []), 'recall', 'goals', ...(canChooseStyle ? ['style' as const] : []),
-      'reminders', 'birthday', ...(offerWhatsApp ? ['whatsapp' as const] : []), 'ready'],
+    () => ['welcome', ...(hasAccount ? ['name' as const] : []), 'oracle', 'recall', ...(canChooseStyle ? ['style' as const] : []),
+      'reminders', ...(offerWhatsApp ? ['whatsapp' as const] : []), 'ready'],
     [hasAccount, offerWhatsApp],
   )
   const [index, setIndex] = useState(0)
@@ -98,7 +93,7 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   const [nameError, setNameError] = useState('')
   const [checking, setChecking] = useState(false)
   const [recall, setRecall] = useState<number | null>(null)
-  const [goals, setGoals] = useState<string[]>([])
+  const [profile, setProfile] = useState<DreamerProfile | undefined>()
   const [imageStyle, setImageStyle] = useState<string | undefined>()
   const [frequency, setFrequency] = useState<ReminderFrequency | null>(null)
   const [time, setTime] = useState('07:30')
@@ -108,8 +103,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   const [whatsapp, setWhatsapp] = useState<boolean | null>(null)
   const [installing, setInstalling] = useState(false)
 
-  const sign = useMemo(() => (/^\d{4}-\d{2}-\d{2}$/.test(dob) ? getZodiacSign(dob) : null), [dob])
-  const today = new Date().toISOString().slice(0, 10)
 
   useEffect(() => {
     if (!leaving) return
@@ -129,8 +122,8 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
     onDone({
       username: hasAccount && /^[a-z0-9_]{2,20}$/.test(username) ? username : undefined,
       recall: recall ?? undefined,
-      goals,
       imageStyle,
+      profile,
       reminders: frequency ? { frequency, time } : undefined,
       notificationsAllowed,
       dob: dob || undefined,
@@ -167,13 +160,12 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       case 'welcome':   return { label: 'Set up my journal', primary: true }
       case 'name':      return username ? { label: checking ? 'Checking' : 'Continue', primary: true } : { label: 'Skip for now', primary: false }
       case 'recall':    return recall === null ? { label: 'Not sure', primary: false } : { label: 'Continue', primary: true }
-      case 'goals':     return goals.length ? { label: 'Continue', primary: true } : { label: 'None of these', primary: false }
+      case 'oracle':    return { label: 'Continue', primary: true }
       case 'style':     return imageStyle ? { label: 'Continue', primary: true } : { label: 'Decide later', primary: false }
       case 'reminders':
         if (!frequency) return { label: 'Decide later', primary: false }
         if (frequency !== 'off' && NATIVE && notificationsAllowed === undefined) return { label: `Ask me at ${clock(time)}`, primary: true }
         return { label: 'Continue', primary: true }
-      case 'birthday':  return dob ? { label: 'Continue', primary: true } : { label: 'I’d rather not say', primary: false }
       case 'whatsapp':  return whatsapp === null ? { label: 'Not now', primary: false } : { label: 'Continue', primary: true }
       case 'ready':     return { label: 'Open my journal', primary: true }
     }
@@ -189,11 +181,9 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   const light: { tone: AuraTone; strength: number } = (() => {
     switch (step) {
       case 'recall':    return { tone: recall !== null && recall > 2 ? 'dusk' : 'night', strength: recall === null ? 0.6 : 0.34 + recall * 0.13 }
-      case 'goals':     return { tone: 'dusk', strength: 0.55 }
       case 'style':     return { tone: 'night', strength: 0.4 }
       case 'reminders': return frequency === 'off' ? { tone: 'night', strength: 0.5 }
         : { tone: time < '06:30' ? 'dusk' : time < '09:00' ? 'dawn' : 'morning', strength: 0.55 }
-      case 'birthday':  return { tone: 'water', strength: 0.6 }
       case 'whatsapp':  return { tone: 'water', strength: 0.5 }
       case 'ready':     return { tone: 'dawn', strength: 0.9 }
       default:          return { tone: 'night', strength: 0.75 }
@@ -246,19 +236,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
             </div>
           </>
         )
-      case 'goals':
-        return (
-          <>
-            <h1 className="ob-q"><Words text="Which of these is you?" /></h1>
-            <p className="ob-help rise" style={d(320)}>Pick as many as you like.</p>
-            <div className="ob-answer ob-options" role="group" aria-label="What brings you here">
-              {GOALS.map((g, i) => (
-                <Option key={g.id} multi on={goals.includes(g.id)} label={g.label} delay={380 + i * 70}
-                  onClick={() => setGoals(p => (p.includes(g.id) ? p.filter(x => x !== g.id) : [...p, g.id]))} />
-              ))}
-            </div>
-          </>
-        )
       case 'style':
         return (
           <>
@@ -292,23 +269,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
             </div>
           </>
         )
-      case 'birthday':
-        return (
-          <>
-            <h1 className="ob-q"><Words text="When were you born?" /></h1>
-            <p className="ob-help rise" style={d(320)}>We use it when we read your dreams. People can see your star sign, never the date.</p>
-            <div className="ob-answer rise" style={d(420)}>
-              {sign && (
-                <div className="ob-sign" key={sign.sign}>
-                  <span className="ob-sign-glyph" aria-hidden="true">{sign.symbol}{'\uFE0E'}</span>
-                  <span className="ob-sign-name">{sign.sign}</span>
-                </div>
-              )}
-              <input className="ob-date" type="date" max={today} min="1900-01-01" value={dob}
-                onChange={e => { setDob(e.target.value); if (e.target.value) haptic('light') }} aria-label="Date of birth" />
-            </div>
-          </>
-        )
       case 'whatsapp':
         return (
           <>
@@ -320,6 +280,8 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
             </div>
           </>
         )
+      case 'oracle':
+        return null
       case 'ready':
         return (
           <div className="ob-ready">
@@ -338,6 +300,16 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
           </div>
         )
     }
+  }
+
+  // The fortune teller has its own questions, portrait and button
+  if (step === 'oracle') {
+    return (
+      <div className="ob">
+        <OracleTalk initial={profile} dob={dob} onExit={() => go(index + 1)} onBack={() => go(index - 1)}
+          onDone={(p, born) => { setProfile(p); setDob(born ?? ''); go(index + 1) }} />
+      </div>
+    )
   }
 
   return (

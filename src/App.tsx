@@ -40,6 +40,8 @@ import {
   resolveUsername, profileLink, type UserSettings,
 } from './lib/userSettings'
 import type { OnboardingResult } from './screens/OnboardingScreen'
+import { OracleTalk } from './components/OracleTalk'
+import { forReading, type DreamerProfile } from './lib/dreamerProfile'
 
 // Eagerly loaded (needed for auth flow)
 import { LoginScreen }          from './screens/LoginScreen'
@@ -52,7 +54,7 @@ import {
   NotificationsScreen, PeopleScreen, GalleryScreen, MySymbolsScreen, MyCharactersScreen,
   MyPlacesScreen, CollectionsScreen, DashboardScreen, DreamerDigestScreen, DraftsScreen,
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
-  SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
+  SocialScreen, DreamConstellationScreen, DreamDetailScreen, DreamChatScreen, WhatsAppScreen, SettingsScreen,
   AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
   DreamCircleScreen, PatternsScreen, DreamMatchesScreen, PeopleSearchScreen,
 } from './screens/lazyScreens'
@@ -179,6 +181,8 @@ export function App() {
   // Dream matches for the open dream: null while looking
   const [matches, setMatches] = useState<{ dreamId: string; list: DreamMatch[] | null; problem?: string } | null>(null)
   const [matchesOpen, setMatchesOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [portraitOpen, setPortraitOpen] = useState(false)
 
   // A dream sent from WhatsApp shows up while it's still being processed. Say when one
   // starts arriving and when it's ready, so a half-finished card doesn't look broken.
@@ -573,6 +577,7 @@ export function App() {
       recall: data.recall ?? settings.recall,
       goals: data.goals?.length ? data.goals : settings.goals,
       ...(data.imageStyle && { imageStyle: data.imageStyle }),
+      ...(data.profile && { profile: { ...data.profile, updatedAt: Date.now() } }),
       onboardedAt: Date.now(),
     }
     updateSettings(next)
@@ -661,6 +666,16 @@ export function App() {
   const dob = user?.dob || settings.dob
   const birth = useMemo(() => dob ? { date: dob, time: settings.birthTime, place: findPlace(settings.birthPlace) } : null,
     [dob, settings.birthTime, settings.birthPlace])
+
+  // The portrait from onboarding, as readings and the dream chat get it (the sign, never the birthday)
+  const dreamer = useMemo(() => forReading(settings.profile, dob), [settings.profile, dob])
+  // A conversation belongs to one dream: opening another starts on its page
+  useEffect(() => { setChatOpen(false) }, [focusDream?.id])
+  function savePortrait(profile: DreamerProfile, born?: string) {
+    const next = { ...settings, profile: { ...profile, updatedAt: Date.now() }, ...(born ? { dob: born } : {}) }
+    updateSettings(next)
+    if (born && born !== dob) updateProfile({ dob: born }, next)
+  }
 
   async function runSky(dream: Dream) {
     if (!birth) return
@@ -790,7 +805,7 @@ export function App() {
     setReadingIds(s => new Set(s).add(dream.id))
     setReadingErrors(({ [dream.id]: _, ...rest }) => rest)
     try {
-      const reading = await requestReading(dream, user?.dob)
+      const reading = await requestReading(dream, user?.dob, dreamer)
       const now = dreamsNow.current.find(d => d.id === dream.id) ?? dream
       const patch = readingToDreamPatch(now, reading)
       updateDream(dream.id, patch)
@@ -1303,6 +1318,8 @@ export function App() {
             onOpenSettings={() => setOverlay('settings')}
             matches={matches?.dreamId === focusDream.id ? matches.list : null}
             onOpenMatches={() => setMatchesOpen(true)}
+            preferredLens={settings.profile?.lens}
+            onTalk={HAS_SERVER ? () => setChatOpen(true) : undefined}
             onAddMore={() => { setDreamTab('dream'); setOverlay('log') }}
             onBack={() => { setOverlay(null); setFocusDream(null) }}
             onSetVisibility={handleSetVisibility}
@@ -1348,6 +1365,7 @@ export function App() {
             blocked={[...blocked]}
             onUnblock={handleUnblock}
             onFindPeople={() => { setOverlay(null); setPeopleSearchOpen(true) }}
+            onPortrait={() => setPortraitOpen(true)}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}
             onDeleteAccount={async () => {
@@ -1420,6 +1438,25 @@ export function App() {
             onSignIn={() => { setTwinOpen(false); setAppState('login') }}
             onBack={() => setTwinOpen(false)}
           />
+        </div>
+      )}
+
+      {chatOpen && overlay === 'dreamdetail' && focusDream && (
+        <div className="overlay-screen screen-enter">
+          <DreamChatScreen
+            dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
+            dreamer={dreamer}
+            onSave={chat => updateDream(focusDream.id, { chat })}
+            onBack={() => setChatOpen(false)}
+          />
+        </div>
+      )}
+
+      {portraitOpen && (
+        <div className="overlay-screen screen-enter">
+          <OracleTalk initial={settings.profile} dob={dob}
+            onExit={() => setPortraitOpen(false)}
+            onDone={(profile, born) => { savePortrait(profile, born); setPortraitOpen(false) }} />
         </div>
       )}
 

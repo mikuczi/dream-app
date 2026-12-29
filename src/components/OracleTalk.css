@@ -1,0 +1,78 @@
+/* The fortune teller: a question, what it said back, and a portrait of you that lights up */
+.or { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text-primary); overflow: hidden; }
+
+.or-top { position: relative; z-index: 2; flex: none; display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; padding: calc(var(--top) + 4px) 14px 0; }
+
+/* ── The portrait: seven lights ─────────────────────────── */
+.or-lights { justify-self: center; display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.or-light {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--border-strong); color: var(--text-tertiary); font-size: 15px; line-height: 1;
+  transition: color 0.6s var(--ease-out), border-color 0.6s var(--ease-out), box-shadow 0.6s var(--ease-out), background-color 0.6s var(--ease-out);
+}
+.or-light.is-lit {
+  color: var(--on-lamp); background: var(--lamp); border-color: var(--lamp);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--lamp) 45%, transparent);
+}
+
+/* ── One question ────────────────────────────────────────── */
+.or-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 22px 24px 20px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; animation: fade-in 0.3s ease both; }
+.or-stage::-webkit-scrollbar { display: none; }
+
+.or-remark {
+  max-width: 34ch; margin-bottom: 18px; padding-left: 14px; border-left: 2px solid var(--lamp);
+  font-size: 17px; line-height: 1.45; color: var(--text-primary); text-wrap: pretty;
+}
+.or-q { font-size: clamp(32px, 9.6vw, 42px); font-weight: 300; line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance; }
+.or-why { margin-top: 14px; max-width: 38ch; font-size: 14px; line-height: 1.45; color: var(--text-secondary); text-wrap: pretty; }
+.or-answer { margin-top: auto; padding-top: 22px; display: flex; flex-direction: column; gap: 14px; }
+
+.or-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.or-chip {
+  min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--border-strong);
+  font-size: 16px; color: var(--text-secondary); transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+.or-chip.is-on { background: var(--lamp); border-color: var(--lamp); color: var(--on-lamp); }
+
+.or-sign { display: flex; align-items: center; gap: 14px; animation: rise-in 0.7s var(--ease-out) both; }
+.or-sign-glyph { font-size: 56px; line-height: 1; color: var(--lamp); }
+.or-sign-name { font-size: 28px; font-weight: 300; letter-spacing: -0.02em; text-transform: capitalize; }
+.or-date-row { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-secondary); }
+.or-date { flex: 1; min-width: 0; min-height: 40px; border-bottom: 1px solid var(--text-tertiary); font-family: var(--font-ui); font-size: 18px; color: var(--text-primary); color-scheme: dark; }
+.or-date:focus { border-color: var(--lamp); }
+
+.or-missed, .or-said { font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
+.or-said { animation: fade-in 0.35s ease both; }
+
+/* ── The reveal ──────────────────────────────────────────── */
+.or-reveal { padding-top: 14px; }
+.or-kicker { font-size: 15px; color: var(--text-secondary); margin-bottom: 8px; }
+.or-portrait { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--border-strong); }
+.or-portrait li { display: grid; grid-template-columns: 28px 112px 1fr; align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.or-portrait-glyph { color: var(--lamp); font-size: 17px; text-align: center; }
+.or-portrait-label { font-size: 14px; color: var(--text-secondary); }
+.or-portrait-value { font-size: 16px; line-height: 1.35; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
+.or-reading { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+.or-reading p { font-size: 17px; line-height: 1.5; color: var(--text-primary); text-wrap: pretty; }
+.or-reading p:first-child { font-size: 19px; }
+.or-reveal .or-why { margin-top: 20px; padding-bottom: 8px; }
+
+.ob-cta.is-thinking { animation: pulseDot 1.4s ease-in-out infinite; }
+
+@media (max-height: 740px) {
+  .or-stage { padding: 12px 24px 14px; }
+  .or-q { font-size: 30px; }
+  .or-remark { font-size: 16px; margin-bottom: 12px; }
+  .or-why { margin-top: 8px; font-size: 13px; }
+  .or-answer { padding-top: 14px; gap: 10px; }
+  .or-chip { min-height: 40px; font-size: 15px; }
+  .or-light { width: 26px; height: 26px; font-size: 13px; }
+}
+@media (max-width: 360px) {
+  .or-lights { gap: 4px; }
+  .or-light { width: 26px; height: 26px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .or-light { transition: none; }
+  .ob-cta.is-thinking { animation: none; }
+}

@@ -4,6 +4,7 @@ import { auth, signInAnonymously } from './firebase'
 import { endLiveReading, followReading } from './liveReading'
 import { titleFromReading } from './newDream'
 import type { Dream, DreamInterpretation, LensParts } from '../types/dream'
+import type { DreamerForReading } from './dreamerProfile'
 
 export interface DreamReading {
   title: string
@@ -52,7 +53,7 @@ export async function idToken(): Promise<string> {
 }
 
 /** Resolves to the whole reading. While it is written, useLiveReading has the words so far. */
-export async function requestReading(dream: Dream, dob?: string): Promise<DreamReading> {
+export async function requestReading(dream: Dream, dob?: string, dreamer?: DreamerForReading): Promise<DreamReading> {
   const backend = import.meta.env.VITE_BACKEND_URL
   if (!backend) throw new ReadingError('not_connected', readingMessage('not_connected'))
   const token = await idToken()
@@ -68,6 +69,7 @@ export async function requestReading(dream: Dream, dob?: string): Promise<DreamR
         mood: dream.mood,
         lucid: dream.lucid,
         dob: dob || undefined,
+        dreamer,
       }),
     })
   } catch {

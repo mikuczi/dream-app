@@ -1,3 +1,4 @@
+import { portraitLights } from '../lib/dreamerProfile'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import './SettingsScreen.css'
@@ -39,6 +40,8 @@ interface SettingsScreenProps {
   onUnblock?: (uid: string) => void
   /** People search, like on Instagram */
   onFindPeople?: () => void
+  /** Opens the fortune-teller conversation again, to change the portrait */
+  onPortrait?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -98,7 +101,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -206,6 +209,15 @@ export function SettingsScreen({
           </Group>
         )}
 
+        {onPortrait && (() => {
+          const lit = portraitLights(settings.profile ?? {}, user?.dob || settings.dob).filter(l => l.lit && l.id !== 'about' && l.id !== 'onMind' && l.id !== 'recurring')
+          return (
+            <Group title="Your portrait" delay={130} note="What the reader knows about you. Every dream reading and the dream chat use it. Only you can see it.">
+              <Row label={lit.length ? lit.map(l => l.value).join(' · ') : 'Not drawn yet'} sub={lit.length ? 'Answer again or change it' : 'A few questions, by voice, like sitting with a fortune teller'} onClick={onPortrait} />
+            </Group>
+          )
+        })()}
+
         <Group title="Your plan" delay={150}>
           <Row label={tester ? 'Tester' : paid ? 'Premium' : 'Free'} sub={tester ? 'No limits' : 'As many dreams as you like'} />
           {READINGS && <Row label="AI readings" sub={paid ? 'For every dream' : `${FREE_READINGS}, then 1 a month`} />}
@@ -254,7 +266,7 @@ export function SettingsScreen({
         )}
 
         {READINGS && <Group title="Readings" delay={240}
-          note="As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday if you gave one. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.">
+          note="As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.">
           <Row label="Read my dreams automatically" sub={autoRead ? 'After every recording' : 'Only when I ask'}>
             <Toggle label="Read my dreams automatically" on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
           </Row>

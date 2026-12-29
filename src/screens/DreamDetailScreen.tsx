@@ -53,6 +53,10 @@ interface DreamDetailScreenProps {
   /** People who shared a dream close to this one. Null while looking or when matches are off. */
   matches?: DreamMatch[] | null
   onOpenMatches?: () => void
+  /** The meaning style picked in the portrait: its tab opens first */
+  preferredLens?: DreamInterpretation['framework']
+  /** Opens "Talk to your dream" (only once it has been read) */
+  onTalk?: () => void
 }
 
 /** The written readings come from our server. Until it is online only the eight questions are shown. */
@@ -97,7 +101,7 @@ const longDate = (iso: string) =>
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, preferredLens, onTalk }: DreamDetailScreenProps) {
   const [tab,           setTab]           = useState<DreamTab>(openOn)
   const [lens,          setLens]          = useState<DreamInterpretation['framework'] | null>(null)
   const interpretations = dream.interpretations ?? []
@@ -280,6 +284,18 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               <p className="dd-transcript">{dream.transcript}</p>
             )}
 
+            {onTalk && interpretations.length > 0 && (
+              <button className="dd-talk" onClick={onTalk}>
+                <span className="dd-talk-text">
+                  <span className="dd-talk-title">{dream.chat?.length ? 'Go on talking to your dream' : 'Talk to your dream'}</span>
+                  <span className="dd-talk-sub">{dream.chat?.length ? `${dream.chat.length} messages so far` : 'Ask it why. It answers, knowing its reading and you.'}</span>
+                </span>
+                <span className="dd-talk-mic" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
+                </span>
+              </button>
+            )}
+
             {/* Somebody dreamt something close to this */}
             {matches && matches.length > 0 && onOpenMatches && (
               <button className="dm-teaser" onClick={onOpenMatches}>
@@ -359,7 +375,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               <div className="dd-interpretations" aria-busy={Boolean(writing)}>
                 {supportNote && <p className="dd-support-note">{supportNote}</p>}
                 {(() => {
-                  const open = orderedInterpretations.find(i => i.framework === lens) ?? orderedInterpretations[0]
+                  const open = orderedInterpretations.find(i => i.framework === (lens ?? preferredLens)) ?? orderedInterpretations[0]
                   if (!open) return null
                   return (
                     <div className="dd-lens">
@@ -385,6 +401,17 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                     </div>
                   )
                 })()}
+                {!writing && onTalk && (
+                  <button className="dd-talk" onClick={onTalk}>
+                    <span className="dd-talk-text">
+                      <span className="dd-talk-title">{dream.chat?.length ? 'Go on talking to your dream' : 'Talk to your dream'}</span>
+                      <span className="dd-talk-sub">Ask it why. It answers, knowing its reading and you.</span>
+                    </span>
+                    <span className="dd-talk-mic" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
+                    </span>
+                  </button>
+                )}
                 {(writing || dream.reflection) && (
                   <div className="dd-reflection">
                     <p className="dd-interp-framework">To carry with you today</p>

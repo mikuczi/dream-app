@@ -32,6 +32,14 @@ export interface Dream {
   bookmarked?: boolean
   /** The second reading: this dream against the dreamer's sky (Co-Star style). Private, like the dream. */
   astro?: AstroDreamReading
+  /** "Talk to your dream": the conversation with it. Private, like the dream. */
+  chat?: DreamChatMessage[]
+}
+
+export interface DreamChatMessage {
+  role: 'user' | 'dream'
+  text: string
+  at: string
 }
 
 export interface AstroDreamReading {

@@ -6,6 +6,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { instructions, LENSES, ORIGINAL } from './readingGuide.js'
 import { LENS_SCHEMA, cleanLens } from './lenses.js'
+import { dreamerBlock } from './dreamer.js'
 
 export const FRAMEWORKS = LENSES
 const MOODS = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
@@ -32,14 +33,15 @@ export class InterpretError extends Error {
   constructor(code, message) { super(message); this.code = code }
 }
 
-function buildUserMessage({ transcript, dreamDate, mood, lucid, dob }) {
+export function buildUserMessage({ transcript, dreamDate, mood, lucid, dob, dreamer }) {
   const context = [
     dreamDate && `Dreamt on: ${dreamDate}`,
     mood && `How it felt to the dreamer: ${mood}`,
     typeof lucid === 'boolean' && `Lucid: ${lucid ? 'yes, they knew they were dreaming' : 'no'}`,
     dob && `Dreamer's date of birth: ${dob}`,
   ].filter(Boolean).join('\n')
-  return `${context ? context + '\n\n' : ''}<dream>\n${transcript}\n</dream>`
+  const about = dreamerBlock(dreamer)
+  return `${context ? context + '\n\n' : ''}${about ? about + '\n\n' : ''}<dream>\n${transcript}\n</dream>`
 }
 
 /** Checks the model's JSON and returns a clean copy, or throws. */
@@ -65,7 +67,7 @@ export function validateReading(raw) {
 }
 
 /**
- * @param {object} dream  { transcript, dreamDate?, mood?, lucid?, dob? }
+ * @param {object} dream  { transcript, dreamDate?, mood?, lucid?, dob?, dreamer? } (dreamer from dreamer.js cleanDreamer)
  * @param {Anthropic} [client]  injectable for tests
  * @param {object} [how]
  * @param {object} [how.guide]  the instructions, model and effort (readingGuide.js)

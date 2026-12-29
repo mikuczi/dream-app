@@ -4,6 +4,7 @@
  *   readings, readingUsd    readings that worked, and what they cost
  *   failed, failedUsd       paid for, but nothing usable came back
  *   tries, tryUsd           tried out in the admin dashboard
+ *   talks, talkUsd          the onboarding oracle and "Talk to your dream" (talk.js)
  *   notes                   WhatsApp voice notes written down (the app's own recordings are in transcribe_usage)
  *   tokensIn, tokensOut
  *   versions.v3 = { n, usd } the same readings, by version of the instructions (readingGuide.js)
@@ -34,6 +35,10 @@ export function createCosts({ db, FieldValue, now = Date.now }) {
     trying: ({ model, usage }) => {
       const { usd, tokensIn, tokensOut } = costOf(model, usage)
       return add({ tries: 1, tryUsd: usd, tokensIn, tokensOut })
+    },
+    talk: ({ model, usage }) => {
+      const { usd, tokensIn, tokensOut } = costOf(model, usage)
+      return add({ talks: 1, talkUsd: usd, tokensIn, tokensOut })
     },
     voiceNote: () => add({ notes: 1 }),
   }

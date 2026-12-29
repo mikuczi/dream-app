@@ -1,6 +1,7 @@
 import { doc, getDoc, setDoc, runTransaction, deleteDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { DEFAULT_REMINDERS, type ReminderPrefs } from '../utils/reminderSchedule'
+import type { DreamerProfile } from './dreamerProfile'
 
 /**
  * Each person's own settings. Kept in users/{uid}/private/settings, which only that
@@ -25,6 +26,8 @@ export interface UserSettings {
   /** How often they remember dreams, 0 (almost never) to 4 (every night) */
   recall?: number
   goals?: string[]
+  /** The portrait from the fortune-teller onboarding (lib/dreamerProfile). Private: readings and the dream chat use it. */
+  profile?: DreamerProfile
   /** How dream pictures look (data/pictureStyles). Missing = Grain. */
   imageStyle?: string
   /** When they asked to hear about the dream course (ISO). Missing = don't write to them. */

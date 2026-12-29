@@ -1,0 +1,18 @@
+/* Voice first, typing one tap away */
+.sot { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.sot-type { display: flex; align-items: flex-end; gap: 8px; }
+.sot-field {
+  flex: 1; min-width: 0; min-height: 48px; padding: 13px 18px;
+  border-radius: var(--radius-lg); background: var(--bg-card); color: var(--text-primary);
+  font-family: var(--font-ui); font-size: 16px; line-height: 1.4; resize: none; outline: none;
+  border: 1px solid transparent; caret-color: var(--lamp);
+}
+.sot-field.is-line { border-radius: 24px; }
+.sot-field:focus { border-color: var(--border-strong); }
+.sot-field::placeholder { color: var(--text-secondary); }
+.sot-send {
+  flex: none; min-width: 64px; min-height: 48px; padding: 0 16px; border-radius: 24px;
+  background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600;
+}
+.sot-send:disabled { background: var(--border-strong); color: var(--text-secondary); }
+.sot-switch { align-self: flex-start; min-height: 36px; padding: 0 2px; font-size: 14px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }

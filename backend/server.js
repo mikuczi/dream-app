@@ -20,6 +20,7 @@ import { downloadMedia, transcribeAudio } from './transcribe.js'
 import { interpretDream }  from './interpret.js'
 import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
 import { astroHandler, readAgainstSky } from './astroReading.js'
+import { oracleHandler, dreamChatHandler, askOracle, talkToDream } from './talk.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
 import { forgetImageHandler, imageHandler } from './imageRoute.js'
 import { anyMakerReady, makeDreamImage } from './pictureMakers.js'
@@ -315,6 +316,24 @@ app.post('/astro-reading', needs(accounts, () => Boolean(process.env.ANTHROPIC_A
   getUsage: async (uid, day) => (await astroDoc(uid, day).get()).data()?.count ?? 0,
   addUsage: (uid, day) => astroDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
   read: (dream, clean) => readAgainstSky(dream, clean),
+}))
+
+// The fortune teller in onboarding, and "Talk to your dream" (backend/talk.js). Counted apart from readings.
+const talkDoc = (kind, uid, day) => db.collection(`${kind}_usage`).doc(`${uid}_${day}`)
+const talkUsage = kind => ({
+  getUsage: async (uid, day) => (await talkDoc(kind, uid, day).get()).data()?.count ?? 0,
+  addUsage: (uid, day) => talkDoc(kind, uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
+})
+app.post('/oracle', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), oracleHandler({
+  verifyToken: token => adminAuth.verifyIdToken(token),
+  ...talkUsage('oracle'),
+  ask: input => askOracle(input, undefined, { onSpent: spent => costs.talk(spent) }),
+}))
+app.post('/dream-chat', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), dreamChatHandler({
+  verifyToken: token => adminAuth.verifyIdToken(token),
+  getTier: tierOf,
+  ...talkUsage('chat'),
+  talk: clean => talkToDream(clean, undefined, { onSpent: spent => costs.talk(spent) }),
 }))
 
 const spokenDoc = (uid, day) => db.collection('transcribe_usage').doc(`${uid}_${day}`)
