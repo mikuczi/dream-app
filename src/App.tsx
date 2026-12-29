@@ -1353,7 +1353,9 @@ export function App() {
       {overlay === 'invite' && (
         <div className="overlay-screen screen-enter">
           <InviteScreen hasAccount={Boolean(fbUser)} rewards={HAS_SERVER} link={inviteLink()} onShare={handleInvite}
-            onSignIn={() => { setOverlay(null); setAppState('login') }} onBack={() => setOverlay(null)} />
+            onSignIn={() => { setOverlay(null); setAppState('login') }} onBack={() => setOverlay(null)}
+            me={fbUser?.uid ?? (PEOPLE_PREVIEW ? 'preview-me' : undefined)} dreams={dreams} blocked={blocked}
+            followingSet={followingSet} onFollow={handleFollow} onOpenPerson={openProfile} />
         </div>
       )}
 

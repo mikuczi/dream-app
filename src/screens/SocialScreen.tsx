@@ -188,7 +188,12 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     if (!focusInDb) setLocalComments(prev => [...prev, { text, time: 'Just now' }])
     setCommentInput('')
     if (focusInDb && currentUserId) {
-      addComment(focusDream.id, comment).catch(() => {})
+      // A comment that didn't save comes back into the box with a word, instead of vanishing
+      addComment(focusDream.id, comment).catch(err => {
+        console.warn('[comment] not saved:', (err as { code?: string })?.code ?? err)
+        setCommentInput(prev => prev || text)
+        setCommentProblem('That comment didn’t go through. Try again.')
+      })
       const notif: AppNotification = {
         id: `comment_${comment.id}`,
         type: 'comment',
@@ -602,7 +607,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                   </div>
                 ))}
                 <div className="feed-detail-comment-input-row">
-                  <VoiceInput value={commentInput} onChange={setCommentInput} label="Comment" placeholder="Say something about it" maxLength={500}>
+                  <VoiceInput typeable value={commentInput} onChange={setCommentInput} onEnter={submitComment} label="Comment" placeholder="Write or say something about it" maxLength={500}>
                     {commentInput && <button className="voice-input-side" onClick={submitComment}>Send</button>}
                   </VoiceInput>
                 </div>

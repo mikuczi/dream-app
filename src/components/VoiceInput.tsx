@@ -21,11 +21,17 @@ interface Props {
   onListening?: (on: boolean) => void
   autoStart?: boolean
   maxLength?: number
+  /** A text box you can type in too, with the mic as its own button (comments, replies) */
+  typeable?: boolean
+  /** Enter pressed while typing */
+  onEnter?: () => void
+  /** The text box got or lost the keyboard */
+  onTyping?: (on: boolean) => void
   children?: ReactNode
 }
 
 /** A field you fill by speaking. Tap, talk, and it stops by itself when you do. */
-export function VoiceInput({ value, onChange, label, placeholder, kind = 'line', onSaid, onLive, onListening, autoStart, maxLength = 2000, children }: Props) {
+export function VoiceInput({ value, onChange, label, placeholder, kind = 'line', onSaid, onLive, onListening, autoStart, maxLength = 2000, typeable, onEnter, onTyping, children }: Props) {
   const voice = useVoice()
   const { state, start, stop, heard } = voice
   const on = state === 'starting' || state === 'listening'
@@ -69,17 +75,44 @@ export function VoiceInput({ value, onChange, label, placeholder, kind = 'line',
     : value
   const hint = on ? 'Listening…' : voice.problem ? `${PROBLEM_TEXT[voice.problem]}${voice.problem === 'denied' && canOpenSettings ? ' Tap to open Settings.' : ''}` : placeholder
 
+  const mic = (
+    <span className="voice-input-mic">
+      {on && <VoiceRings level={voice.level} active rings={6} className="voice-input-rings" />}
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+      </svg>
+    </span>
+  )
+
+  // Type or speak: a real text box, and the mic beside it
+  if (typeable) {
+    const speaking = on || state === 'finishing'
+    return (
+      <div className={`voice-input is-${kind} is-typeable ${on ? 'is-on' : ''}`}>
+        <div className="voice-input-main">
+          {speaking ? (
+            <span className={`voice-input-text ${shown ? '' : 'is-hint'}`} aria-live="polite">{shown || hint}</span>
+          ) : (
+            <input className="voice-input-field" type="text" value={value} maxLength={maxLength}
+              placeholder={voice.problem ? hint : placeholder} aria-label={label} enterKeyHint="send" autoComplete="off"
+              onChange={e => onChange(e.target.value)}
+              onFocus={() => onTyping?.(true)} onBlur={() => onTyping?.(false)}
+              onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter?.() } }} />
+          )}
+          <button type="button" className="voice-input-mic-btn" onClick={toggle}
+            aria-label={on ? `Stop, ${label}` : `Speak your ${label.toLowerCase()}`}>{mic}</button>
+        </div>
+        {!on && children}
+      </div>
+    )
+  }
+
   return (
     <div className={`voice-input is-${kind} ${on ? 'is-on' : ''}`}>
       <button type="button" className="voice-input-main" onClick={toggle}
         aria-label={on ? `Stop, ${label}` : `${label}. ${value || placeholder}. Tap to speak`}>
         <span className={`voice-input-text ${shown ? '' : 'is-hint'}`} aria-live="polite">{shown || hint}</span>
-        <span className="voice-input-mic">
-          {on && <VoiceRings level={voice.level} active rings={6} className="voice-input-rings" />}
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-            <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-          </svg>
-        </span>
+        {mic}
       </button>
       {!on && children}
     </div>

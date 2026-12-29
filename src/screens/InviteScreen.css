@@ -19,5 +19,8 @@
 .invite-say > div { display: flex; gap: 10px; margin-top: 12px; }
 .invite-say input { flex: 1; min-width: 0; min-height: 52px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--bg-elevated); color: var(--text-primary); font: inherit; font-size: 17px; }
 .invite-say input::placeholder { color: var(--text-secondary); }
-.invite-say .btn-quiet { width: auto; }
+.invite-say .invite-add { flex: none; width: auto; min-width: 88px; }
+/* Always clearly a button, even before a name is typed */
+.invite-say .invite-add:disabled { opacity: 0.5; }
+.invite-people { margin: 32px -20px 0; text-align: left; }
 .invite-problem { margin-top: 14px; font-size: 15px; color: var(--text-secondary); }

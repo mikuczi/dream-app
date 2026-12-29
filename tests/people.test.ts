@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addRecent, findableKeys, fold, personLine, publicCard, rankPeople, removeRecent, RECENT_MAX, searchKey, similarPeople, topThemes } from '../src/lib/people.ts'
+import { addRecent, findableKeys, fold, personLine, publicCard, rankPeople, removeRecent, RECENT_MAX, searchKey, similarPeople, suggestedPeople, suggestionLine, topThemes } from '../src/lib/people.ts'
 import type { Dream } from '../src/types/dream'
 
 const dream = (id: string, transcript: string, visibility: Dream['visibility'], tags: string[] = []) =>
@@ -82,4 +82,23 @@ test('recent searches: newest first, once each, capped', () => {
   assert.deepEqual(removeRecent(list, '1').map(r => r.uid), ['2'])
   for (let i = 0; i < 30; i++) list = addRecent(list, { uid: `x${i}`, name: 'X', username: 'x' })
   assert.equal(list.length, RECENT_MAX)
+})
+
+test('suggested for you: shows people before anything is typed, dreamers like me first, never me or the skipped', () => {
+  const people = [
+    { uid: 'a', name: 'Ala', username: 'a', dreams: 3, themes: ['water', 'house'] },
+    { uid: 'b', name: 'Bo', username: 'b', dreams: 5, themes: ['teeth'] },
+    { uid: 'c', name: 'Cy', username: 'c', dreams: 0, themes: [], photoURL: 'x.jpg' },
+    { uid: 'd', name: 'Di', username: 'd', dreams: 0, themes: [] },
+    { uid: 'me', name: 'Me', username: 'me', dreams: 2, themes: ['water', 'house'] },
+    { uid: 'blocked', name: 'X', username: 'x', dreams: 9, themes: ['water', 'house'] },
+  ]
+  const skip = new Set(['me', 'blocked'])
+  assert.deepEqual(suggestedPeople(['water', 'house'], people, skip).map(p => p.uid), ['a', 'b', 'c', 'd'])
+  // No dreams of my own yet: still a full list, most shared first, then with a photo
+  assert.deepEqual(suggestedPeople([], people, skip).map(p => p.uid), ['b', 'a', 'c', 'd'])
+  assert.equal(suggestedPeople([], people, skip, 2).length, 2)
+  const [a, , , d] = suggestedPeople(['water', 'house'], people, skip)
+  assert.match(suggestionLine(a), /^Also dreams of/)
+  assert.equal(suggestionLine(d), 'New on Speak with Dreams')
 })

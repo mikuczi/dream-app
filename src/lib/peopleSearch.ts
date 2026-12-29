@@ -5,7 +5,7 @@
 // Turning "Let people find me" off deletes the card, so the person can't be found or suggested.
 import { collection, deleteDoc, doc, getDocs, limit, query, setDoc, where, orderBy } from 'firebase/firestore'
 import { db } from './firebase'
-import { publicCard, rankPeople, searchKey, similarPeople, type FoundPerson, type PublicCard, type RecentPerson, type SimilarPerson } from './people'
+import { publicCard, rankPeople, searchKey, similarPeople, suggestedPeople, type FoundPerson, type PublicCard, type RecentPerson, type SimilarPerson } from './people'
 import type { Dream, FeedPost } from '../types/dream'
 
 export const PEOPLE_PREVIEW = import.meta.env.VITE_PEOPLE_PREVIEW === '1'
@@ -86,6 +86,23 @@ export async function suggestPeople(myThemes: string[], me: string | undefined, 
   }
   const near = similarPeople(myThemes, pool, new Set([...skip, ...(me ? [me] : [])]), max + 4)
   return withoutBlocked(near, me, new Set()).slice(0, max)
+}
+
+/**
+ * Suggested for you, shown before anything is typed: people who dream like me first, then everyone else
+ * who made a card lately. One read of up to 200 cards; never empty while anyone else is in the app.
+ */
+export async function suggestForMe(myThemes: string[], me: string | undefined, skip: Set<string>, max = 12): Promise<SimilarPerson[]> {
+  let pool: FoundPerson[]
+  if (PEOPLE_PREVIEW) pool = (await preview()).PEOPLE
+  else {
+    if (!db) return []
+    const cards = collection(db, 'profiles')
+    const snap = await getDocs(query(cards, orderBy('updatedAt', 'desc'), limit(200)))
+      .catch(() => getDocs(query(cards, limit(200))))
+    pool = snap.docs.map(d => toPerson(d.id, d.data())).filter((p): p is FoundPerson => p !== null)
+  }
+  return suggestedPeople(myThemes, pool, new Set([...skip, ...(me ? [me] : [])]), max)
 }
 
 // ── A person's profile ──
