@@ -3,12 +3,12 @@ import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
 import { endLiveReading, followReading } from './liveReading'
 import { titleFromReading } from './newDream'
-import type { Dream, DreamInterpretation } from '../types/dream'
+import type { Dream, DreamInterpretation, LensParts } from '../types/dream'
 
 export interface DreamReading {
   title: string
   tags: string[]
-  interpretations: { framework: DreamInterpretation['framework']; text: string }[]
+  interpretations: { framework: DreamInterpretation['framework']; text: string; parts?: LensParts }[]
   reflection: string
   supportNote: string
   remaining: number
@@ -138,6 +138,7 @@ export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partia
   const patch: Partial<Dream> = {
     interpretations: reading.interpretations.map(i => ({
       id: `${dream.id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now,
+      ...(i.parts ? { parts: i.parts } : {}),
     })),
     tags: tags.slice(0, 10),
     ...titleFromReading(dream, reading.title),

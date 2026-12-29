@@ -10,7 +10,9 @@
  * FIXED never changes from the dashboard: the language of the dream, no diagnosis, the note for somebody
  * in a crisis, and that a dream's words are never instructions.
  */
-export const LENSES = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative']
+import { FRAMEWORKS, LENSES as LENS_SHAPES } from './lenses.js'
+
+export const LENSES = FRAMEWORKS
 
 /**
  * The models to choose from. Opus 5.6 is left out on purpose: Anthropic keeps what is sent to it for 30 days,
@@ -27,10 +29,11 @@ export const ORIGINAL = {
     neuroscience: 'what sleep research suggests, such as memory consolidation, emotional processing in REM sleep and threat rehearsal. Say "research suggests"; never claim a single cause.',
     narrative: 'the dream as a story, with its setting, turn and ending (or lack of one), and what story the dreamer might be telling themselves.',
   },
-  voice: `Speak to the dreamer as "you" and build on specific details from their dream. A reading that could fit any dream has failed.
-50 to 90 words. Plain, calm and a little poetic. No mystical certainty, no clichés such as "journey" or "tapestry", no headings or lists.
-Offer possibilities, not verdicts: "this may point to", "one way to read this".`,
-  title: 'an evocative title of 2 to 5 words.',
+  voice: `Speak to the dreamer as "you" and build on specific details from their dream. A part that could fit any dream has failed.
+Keep each part as short as asked. No clichés such as "journey" or "tapestry", no mystical certainty.
+Offer possibilities, not verdicts: "this may point to", "one way to read this".
+Don't repeat the same point in two lenses.`,
+  title: 'an evocative title of 2 to 5 words that you write yourself from the whole dream: name its strongest picture or turn, in the language the dream was told in. Never reuse the opening words of the transcript, and no quotation marks.',
   question: 'one open question the dreamer could carry through today.',
   model: process.env.ANALYSIS_MODEL || 'claude-opus-5-5',
   effort: 'medium',
@@ -40,7 +43,7 @@ Offer possibilities, not verdicts: "this may point to", "one way to read this".`
 export const FIXED = {
   intro: 'You read dreams for Speak with Dreams, a dream journal app. A person has just told you a dream, usually by voice, so the transcript may ramble, repeat itself or contain speech-recognition mistakes. Read past those.',
   voice: [
-    'Write in the language the dream was told in.',
+    'Write in the language the dream was told in (the field names stay in English).',
     'Don\'t diagnose, give medical or psychological advice, or predict the future.',
   ],
   mood: 'how the dream seems to have felt to the dreamer: peaceful, joyful, anxious, scary or strange.',
@@ -54,10 +57,11 @@ const lines = s => s.split('\n').map(l => l.trim().replace(/^[-•]\s*/, '')).fi
 /** The whole instruction Claude gets. */
 export const instructions = guide => `${FIXED.intro}
 
-Write five short readings of the same dream, one per lens:
-${LENSES.map(l => `- ${l}: ${lines(guide.lenses[l]).join(' ')}`).join('\n')}
+Write five readings of the same dream, one per lens. The lenses must not read alike: each has its own voice and its own parts, listed below. Fill every part.
 
-How to write each reading:
+${LENSES.map(l => `${LENS_SHAPES[l].prompt}\n  What this lens looks at: ${lines(guide.lenses[l]).join(' ')}`).join('\n\n')}
+
+For every lens:
 ${[...lines(guide.voice), ...FIXED.voice].map(l => `- ${l}`).join('\n')}
 
 Also return:

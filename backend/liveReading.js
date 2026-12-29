@@ -36,6 +36,22 @@ export function readSoFar(json) {
   }
 }
 
+// Fields that only pick a layout (lenses.js), not words for the dreamer
+const LAYOUT_ONLY = new Set(['mechanism', 'kind', 'stage', 'charge', 'act'])
+
+/** A lens's words so far as plain text: a lens is either a string or its parts (lenses.js), read in order. */
+export function wordsOf(value) {
+  if (typeof value === 'string') return value
+  const out = []
+  const walk = (v, key) => {
+    if (typeof v === 'string') { if (!LAYOUT_ONLY.has(key) && v.trim()) out.push(v) }
+    else if (Array.isArray(v)) v.forEach(x => walk(x, key))
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k)
+  }
+  walk(value, '')
+  return out.join('\n\n')
+}
+
 /** @param {import('express').Response} res */
 export function liveReading(res) {
   const send = event => {
@@ -55,8 +71,12 @@ export function liveReading(res) {
       if (!soFar) return
       // The note comes before the lenses, and is sent once it's whole
       if (soFar.interpretations && !note && soFar.support_note?.trim()) send({ supportNote: note = soFar.support_note.trim() })
-      for (const [framework, text] of Object.entries(soFar.interpretations ?? {})) {
-        const more = text.slice(sent[framework]?.length ?? 0)
+      for (const [framework, value] of Object.entries(soFar.interpretations ?? {})) {
+        const text = wordsOf(value)
+        const before = sent[framework] ?? ''
+        // Only words added at the end are sent; a lens whose words so far changed shape waits for the next piece
+        if (!text.startsWith(before)) continue
+        const more = text.slice(before.length)
         if (more) send({ framework, more })
         sent[framework] = text
       }

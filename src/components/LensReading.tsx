@@ -1,0 +1,252 @@
+// One reading of a dream, drawn the way its lens thinks: Jungian as a cast of figures and a
+// balance, Freudian as disguises taken off, Symbolic as a dream dictionary, Science as lab
+// notes with a night of sleep, Story as a timeline. Older readings are plain text.
+import type { ReactNode } from 'react'
+import './LensReading.css'
+import type {
+  DreamInterpretation, FreudianParts, JungianParts, NarrativeParts, NeuroscienceParts, SymbolicParts,
+} from '../types/dream'
+
+export function LensReading({ interp }: { interp: DreamInterpretation }) {
+  const p = interp.parts
+  if (!p) return <p className="dd-interp-text">{interp.text}</p>
+  switch (interp.framework) {
+    case 'jungian':      return <Jungian p={p as JungianParts} />
+    case 'freudian':     return <Freudian p={p as FreudianParts} />
+    case 'symbolic':     return <Symbolic p={p as SymbolicParts} />
+    case 'neuroscience': return <Science p={p as NeuroscienceParts} />
+    case 'narrative':    return <Story p={p as NarrativeParts} />
+  }
+}
+
+/* ── Jungian: who appears, the shadow, the balance, a question ── */
+function Jungian({ p }: { p: JungianParts }) {
+  return (
+    <div className="lens lens--jung">
+      <p className="lens-lead">{p.gist}</p>
+
+      <section>
+        <h3 className="lens-label">Who appears</h3>
+        <div className="jung-cast">
+          {p.figures.map((f, i) => (
+            <div className="jung-figure" key={i}>
+              <p className="jung-in-dream">{f.in_dream}</p>
+              <p className="jung-archetype"><span className="lens-mark" aria-hidden />{f.archetype}</p>
+              <p className="jung-why">{f.why}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="jung-shadow">
+        <svg className="lens-icon" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 0 0 16" className="fill" /></svg>
+        <div>
+          <h3 className="lens-label">Your shadow</h3>
+          <p className="lens-body">{p.shadow}</p>
+        </div>
+      </section>
+
+      <section>
+        <h3 className="lens-label">What the dream balances</h3>
+        <div className="jung-balance">
+          <div>
+            <p className="jung-side">Awake you lean toward</p>
+            <p className="jung-weight">{p.compensation.waking}</p>
+          </div>
+          <svg className="jung-fulcrum" viewBox="0 0 24 40" aria-hidden><path d="M12 2v26M5 36l7-8 7 8z" /></svg>
+          <div>
+            <p className="jung-side">The dream adds</p>
+            <p className="jung-weight">{p.compensation.dream_adds}</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="jung-question">
+        <h3 className="lens-label">Sit with this</h3>
+        <p>{p.question}</p>
+      </section>
+    </div>
+  )
+}
+
+/* ── Freudian: the wish underneath, the disguises, yesterday, what was hidden ── */
+const MECHANISM: Record<FreudianParts['disguises'][number]['mechanism'], string> = {
+  condensation: 'Several things in one',
+  displacement: 'Feeling moved elsewhere',
+  symbolisation: 'An idea made a picture',
+  reversal: 'Turned into its opposite',
+}
+function Freudian({ p }: { p: FreudianParts }) {
+  return (
+    <div className="lens lens--freud">
+      <p className="lens-small">{p.gist}</p>
+
+      <section className="freud-wish">
+        <h3 className="lens-label">Underneath it all</h3>
+        <p>{p.wish}</p>
+      </section>
+
+      <section>
+        <h3 className="lens-label">What the dream dressed up</h3>
+        <ul className="freud-pairs">
+          {p.disguises.map((d, i) => (
+            <li key={i}>
+              <div className="freud-pair">
+                <span className="freud-dreamt">{d.dreamt}</span>
+                <svg className="lens-icon freud-arrow" viewBox="0 0 24 24" aria-label="stands for"><path d="M4 12h15M14 7l5 5-5 5" /></svg>
+                <span className="freud-means">{d.stands_for}</span>
+              </div>
+              <span className="lens-chip"><span className="lens-mark" aria-hidden />{MECHANISM[d.mechanism]}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="freud-notes">
+        <section className="freud-note">
+          <svg className="lens-icon" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>
+          <div>
+            <h3 className="lens-label">Left over from yesterday</h3>
+            <p className="lens-body">{p.day_residue}</p>
+          </div>
+        </section>
+        <section className="freud-note">
+          <span className="freud-redacted" aria-hidden><i /><i /><i /></span>
+          <div>
+            <h3 className="lens-label">Kept out of the picture</h3>
+            <p className="lens-body">{p.censored}</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+/* ── Symbolic: a dream dictionary, one entry per symbol ── */
+function Symbolic({ p }: { p: SymbolicParts }) {
+  return (
+    <div className="lens lens--sym">
+      <p className="lens-body sym-gist">{p.gist}</p>
+      <ol className="sym-entries">
+        {p.symbols.map((s, i) => (
+          <li className="sym-entry" key={i}>
+            <p className="sym-head"><span className="sym-num">{i + 1}</span>{s.symbol}</p>
+            <dl className="sym-lore">
+              {s.lore.map((l, j) => (
+                <div key={j}><dt>{l.source}</dt><dd>{l.meaning}</dd></div>
+              ))}
+            </dl>
+            <p className="sym-you"><span className="lens-mark" aria-hidden /><span><b>For you</b> {s.for_you}</span></p>
+          </li>
+        ))}
+      </ol>
+      <section className="sym-thread">
+        <svg className="lens-icon" viewBox="0 0 48 12" aria-hidden><circle cx="6" cy="6" r="3" /><circle cx="24" cy="6" r="3" /><circle cx="42" cy="6" r="3" /><path d="M9 6h12M27 6h12" /></svg>
+        <h3 className="lens-label">Read together</h3>
+        <p>{p.thread}</p>
+      </section>
+    </div>
+  )
+}
+
+/* ── Science: a night of sleep, emotional load, processes, one finding ── */
+const STAGE = { rem: 'REM sleep', nrem: 'Deep, non-REM sleep', unclear: 'Hard to say' } as const
+const CHARGE = { low: 'Low', medium: 'Medium', high: 'High' } as const
+const PROCESS: Record<NeuroscienceParts['processes'][number]['kind'], { name: string; icon: ReactNode }> = {
+  memory:      { name: 'Filing memories',          icon: <path d="M5 6h14v12H5zM5 10h14M10 14h4" /> },
+  emotion:     { name: 'Processing feelings',      icon: <path d="M3 12h4l2-5 4 10 2-5h6" /> },
+  threat:      { name: 'Rehearsing a danger',      icon: <path d="M12 4l9 16H3zM12 10v4M12 17v.5" /> },
+  association: { name: 'Linking old and new',      icon: <><circle cx="7" cy="12" r="3" /><circle cx="17" cy="12" r="3" /><path d="M10 12h4" /></> },
+  problem:     { name: 'Working on a problem',     icon: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z" /> },
+}
+// A typical night: wake 6, REM 14, light 24, deep 40. REM spans and deep spans are drawn on top.
+const NIGHT = '0,6 10,24 20,32 30,40 48,40 56,32 62,14 70,14 76,32 86,40 100,40 108,32 116,14 128,14 134,32 146,40 152,32 166,32 172,14 190,14 196,32 216,32 222,14 246,14 252,24 262,32 270,14 292,14 300,6'
+const REM_SPANS = [[62, 70], [116, 128], [172, 190], [222, 246], [270, 292]]
+const DEEP_SPANS = [[30, 48], [86, 100]]
+function Science({ p }: { p: NeuroscienceParts }) {
+  const lit = { low: 1, medium: 2, high: 3 }[p.charge]
+  const spans = p.stage.stage === 'rem' ? REM_SPANS : p.stage.stage === 'nrem' ? DEEP_SPANS : []
+  const y = p.stage.stage === 'rem' ? 14 : 40
+  return (
+    <div className="lens lens--sci">
+      <div className="sci-stats">
+        <div className="sci-tile sci-night">
+          <p className="lens-label">Likely dreamt in</p>
+          <p className="sci-value">{STAGE[p.stage.stage]}</p>
+          <svg className="sci-hypno" viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden>
+            <polyline points={NIGHT} />
+            {spans.map(([a, b]) => <line key={a} x1={a} x2={b} y1={y} y2={y} className="lit" />)}
+          </svg>
+          <p className="sci-axis"><span>Fall asleep</span><span>Wake</span></p>
+        </div>
+        <div className="sci-tile">
+          <p className="lens-label">Emotional load</p>
+          <p className="sci-value">{CHARGE[p.charge]}</p>
+          <div className="sci-meter" aria-hidden>{[1, 2, 3].map(n => <i key={n} className={n <= lit ? 'on' : ''} />)}</div>
+        </div>
+      </div>
+
+      <p className="sci-gist">{p.gist}</p>
+
+      <ul className="sci-processes">
+        {p.processes.map((x, i) => (
+          <li key={i}>
+            <svg className="lens-icon sci-icon" viewBox="0 0 24 24" aria-hidden>{PROCESS[x.kind].icon}</svg>
+            <div>
+              <p className="sci-process">{PROCESS[x.kind].name}</p>
+              {x.from_dream && <p className="sci-seen">Seen in: {x.from_dream}</p>}
+              <p className="sci-text">{x.text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <p className="sci-why">{p.stage.why}</p>
+
+      <section className="sci-fact">
+        <p className="lens-label"><span className="lens-mark" aria-hidden />One finding</p>
+        <p>{p.fact}</p>
+      </section>
+    </div>
+  )
+}
+
+/* ── Story: logline, the beats on a line, where it turns, another ending ── */
+const ACT: Record<NarrativeParts['beats'][number]['act'], string> = {
+  opening: 'Opening', rising: 'Rising', turn: 'The turn', climax: 'Climax', ending: 'Ending', 'cut off': 'Cut off',
+}
+function Story({ p }: { p: NarrativeParts }) {
+  return (
+    <div className="lens lens--story">
+      <section>
+        <h3 className="lens-label">In one line</h3>
+        <p className="lens-lead">{p.gist}</p>
+      </section>
+
+      <ol className="story-line">
+        {p.beats.map((b, i) => (
+          <li key={i} className={`story-beat story-beat--${b.act.replace(' ', '-')}`}>
+            <span className="story-dot" aria-hidden />
+            <p className="story-act">{ACT[b.act]}</p>
+            <p className="story-text">{b.text}</p>
+          </li>
+        ))}
+      </ol>
+
+      <section className="story-turn">
+        <h3 className="lens-label">Where it turns</h3>
+        <p>“{p.turning_point.replace(/^[“"]|[”"]$/g, '')}”</p>
+      </section>
+
+      <section className="story-other">
+        <h3 className="lens-label">Another ending</h3>
+        <p className="lens-body">{p.other_ending}</p>
+      </section>
+
+      <section>
+        <h3 className="lens-label">The story you might be telling yourself</h3>
+        <p className="lens-body">{p.your_story}</p>
+      </section>
+    </div>
+  )
+}

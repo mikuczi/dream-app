@@ -1,7 +1,9 @@
 /** A stand-in for the Claude API on this computer, so the real SDK can be tested without a key or a bill. */
 import http from 'node:http'
+import { SAMPLE_READING } from '../scripts/sampleReading.js'
 
-export const ANSWER = {
+/** An answer from before the lenses had parts: every lens one string. readSoFar works on any JSON. */
+export const PLAIN_ANSWER = {
   title: 'The Red Boat', mood: 'peaceful', tags: ['boat', 'sea'], support_note: '',
   interpretations: {
     jungian: 'You step into a "red" boat.\nThe sea may be what you don’t know yet.',
@@ -12,6 +14,9 @@ export const ANSWER = {
   },
   reflection: 'Where to?',
 }
+
+/** What Claude answers now: every lens with its own parts (lenses.js). */
+export const ANSWER = { ...PLAIN_ANSWER, interpretations: structuredClone(SAMPLE_READING.interpretations) }
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
 

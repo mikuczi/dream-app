@@ -4,7 +4,8 @@
  * Header: Authorization: Bearer <Firebase ID token>
  *         (Google sign-in, or an anonymous account for people using the app without one)
  * Body:   { transcript, dreamDate?, mood?, lucid?, dob? }
- * Reply:  { title, tags, interpretations: [{framework, text}], reflection, supportNote, remaining }
+ * Reply:  { title, tags, interpretations: [{framework, text, parts}], reflection, supportNote, remaining }
+ *         (parts has a different shape per lens, see lenses.js)
  *         With `Accept: text/event-stream` the words come while they are written (liveReading.js).
  */
 import { InterpretError } from './interpret.js'

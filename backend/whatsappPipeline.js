@@ -57,7 +57,7 @@ export function toJournalDream({ id, transcript, createdAt, reading, status = 'r
     source: 'whatsapp',
     status,
     ...(reading ? {
-      interpretations: reading.interpretations.map(i => ({ id: `${id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now })),
+      interpretations: reading.interpretations.map(i => ({ id: `${id}-${i.framework}`, framework: i.framework, text: i.text, ...(i.parts ? { parts: i.parts } : {}), createdAt: now })),
       reflection: reading.reflection || undefined,
       supportNote: reading.supportNote || undefined,
     } : {}),
