@@ -4,6 +4,8 @@ import './DreamDetailScreen.css'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
 import { DoorLogo } from '../components/DoorLogo'
 import { SayOrType } from '../components/SayOrType'
+import { Words } from '../components/Glyphs'
+import { WORD_STEP, writtenAfter, asksSomething } from '../lib/conversation'
 import type { Dream, DreamChatMessage, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { ShareDreamSheet } from './ShareDreamSheet'
 import { LensReading } from '../components/LensReading'
@@ -145,6 +147,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   const [showShare, setShowShare] = useState(false)
   const [storyShared, setStoryShared] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  // The reader's line that arrived while the page is open writes itself on; then the mic opens for the answer
+  const [fresh, setFresh] = useState<number | null>(null)
+  const [listen, setListen] = useState(false)
+  const listenTimer = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(listenTimer.current), [])
   const bottom = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const live = useLiveReading(dream.id)
@@ -173,10 +180,15 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     if (!canTalk) return
     setError('')
     setWaiting(true)
+    setListen(false)
+    clearTimeout(listenTimer.current)
     try {
       const turn = await talkAboutDream(dream, dreamer, before)
       const line: DreamChatMessage = { role: 'dream', text: turn.reply, at: new Date().toISOString(), ...(turn.reading ? { school: turn.reading } : {}) }
       setChat([...chatNow.current, line])
+      setFresh(chatNow.current.length - 1)
+      // A question: once it has been written on, the mic is already listening for the answer
+      if (!turn.reading && asksSomething(turn.reply)) listenTimer.current = setTimeout(() => setListen(true), writtenAfter(turn.reply))
       onTalked?.(dream, turn)
       haptic('selection')
       if (turn.reading) startSchool(turn.reading)
@@ -198,6 +210,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     const text = words.trim()
     if (!text || waiting) return
     haptic('light')
+    setListen(false)
     const next = [...chatNow.current, { role: 'user' as const, text, at: new Date().toISOString() }]
     setChat(next)
     setDraft('')
@@ -219,6 +232,8 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   function askSchool(school: School) {
     if (waiting) return
     haptic('light')
+    setListen(false)
+    clearTimeout(listenTimer.current)
     const at = new Date().toISOString()
     setChat([...chatNow.current, { role: 'user', text: SCHOOL_ASK[school], at }, { role: 'dream', text: '', at, school }])
     startSchool(school)
@@ -374,6 +389,10 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         </div>
 
         {/* ── The conversation ────────────────────────── */}
+        <div className="dd-convo-head">
+          <h2 className="dd-section-title">Conversation</h2>
+          {canTalk && told && <p>Speak with your dream. It asks, you answer out loud.</p>}
+        </div>
         <div className="dd-talk-flow" aria-live="polite">
           {/* The dream, as they told it */}
           <div className="dc-msg is-user is-the-dream">
@@ -383,6 +402,10 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 <p className={longDream && !dreamOpen ? 'is-cut' : ''}>{dream.transcript}</p>
                 {longDream && <button className="dd-said-more" onClick={() => setDreamOpen(v => !v)}>{dreamOpen ? 'Less' : 'All of it'}</button>}
                 {dream.notes && <p className="dd-said-note">Note: {dream.notes}</p>}
+                {/* Reflections from before the conversation, kept with the dream */}
+                {(dream.comments ?? []).filter(c => c.userId === 'me' && c.text.trim()).map(c => (
+                  <p key={c.id} className="dd-said-note">Note: {c.text}</p>
+                ))}
               </>
             ) : (
               <p className={`dd-transcript-pending ${stage === 'failed' ? 'is-failed' : ''}`} role="status">{STAGE_LABEL[stage as 'transcribing' | 'failed']}</p>
@@ -396,7 +419,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               ? <div key={i} className="dc-msg is-user"><p>{m.text}</p></div>
               : (
                 <div key={i} className="dd-reader-turn">
-                  {m.text && <div className="dc-msg is-dream"><p>{m.text}</p></div>}
+                  {m.text && (
+                    <div className="dc-msg is-dream">
+                      {i === fresh ? <p aria-label={m.text}><span aria-hidden="true"><Words text={m.text} step={WORD_STEP} /></span></p> : <p>{m.text}</p>}
+                    </div>
+                  )}
                   {m.school && schoolCard(m.school)}
                 </div>
               )
@@ -459,8 +486,8 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
       {canTalk && told && (
         <footer className="dc-bar">
-          <SayOrType line={false} sendLabel="Send" value={draft} onChange={setDraft} onSaid={say}
-            label="Answer the reader" placeholder={chat.length ? 'Answer, or ask for a reading' : 'Say something about it'} />
+          <SayOrType line={false} sendLabel="Send" value={draft} onChange={setDraft} onSaid={say} autoStart={listen && !waiting}
+            label="Answer the reader" placeholder={chat.length ? 'Tap and answer, or ask for a reading' : 'Say something about it'} />
         </footer>
       )}
 

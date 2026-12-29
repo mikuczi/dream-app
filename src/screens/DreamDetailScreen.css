@@ -330,6 +330,10 @@
 .dd-menu-delete { display: grid; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--border); }
 .dd-menu-delete p { font-size: 14px; color: var(--text-secondary); }
 
+.dd-convo-head { padding: 8px 20px 12px; }
+.dd-convo-head .dd-section-title { margin-bottom: 2px; }
+.dd-convo-head p { font-size: 14px; color: var(--text-secondary); }
+.dc-msg.is-dream .word { white-space: normal; }
 .dd-talk-flow { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 0; }
 
 .dc-msg { max-width: 86%; animation: fade-in 0.3s ease both; }
