@@ -218,3 +218,25 @@ export interface TryResult {
   /** In the demo nothing is sent to Claude. */
   madeUp: boolean
 }
+
+// ── Errors (backend/errors.js) ──
+export type ErrorSource = 'app' | 'admin' | 'server'
+export interface Named { name: string; count: number }
+export interface ErrorGroup {
+  fingerprint: string; message: string; source: ErrorSource; kind: string; count: number; people: number
+  first: string; last: string; last24: number; status: number | null; pages: Named[]; browsers: Named[]
+}
+export interface ErrorEntry {
+  id: string; at: string; source: ErrorSource; kind: string; message: string; stack: string | null; page: string | null
+  method: string | null; status: number | null; browser: string | null; os: string | null; platform: string | null
+  version: string | null; signedIn: boolean; fingerprint: string
+}
+export interface ErrorsData {
+  range: number; keepDays: number
+  counts: { last24: number; prev24: number; last7: number; prev7: number; people24: number; people7: number; groups24: number; bySource: Record<ErrorSource, number>; lastAt: string | null }
+  trend: ({ day: string } & Record<ErrorSource, number>)[]
+  hours: ({ hour: string } & Record<ErrorSource, number>)[]
+  groups: ErrorGroup[]
+  pages: Named[]; browsers: Named[]; systems: Named[]
+  recent: ErrorEntry[]
+}

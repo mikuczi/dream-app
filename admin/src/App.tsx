@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { Activity, BookOpen, ChartNoAxesColumn, KeyRound, LayoutGrid, LogOut, MessagesSquare, Users, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, BookOpen, Bug, ChartNoAxesColumn, KeyRound, LayoutGrid, LogOut, MessagesSquare, Users, WalletCards, type LucideIcon } from 'lucide-react'
 import { ApiError, apiGet, DEMO, errorText, setLostAccessHandler, setTokenProvider } from './lib/api'
 import { auth, firebaseConfigured, signInWithGoogle, signOut, watchUser, type User } from './lib/firebase'
 import type { Me } from './lib/types'
@@ -17,6 +17,8 @@ import { Readings } from './pages/Readings'
 import { Access } from './pages/Access'
 import { Wall } from './pages/Wall'
 import { ActivityLog } from './pages/Activity'
+import { Errors } from './pages/Errors'
+import { Crash } from './components/Crash'
 
 export default function App() {
   return (
@@ -182,7 +184,7 @@ function Root() {
 
 // ── Routes: #/overview, #/people, #/people/<uid>, #/subscriptions/<uid> … ──
 
-type Page = 'overview' | 'people' | 'subscriptions' | 'analytics' | 'readings' | 'access' | 'wall' | 'activity'
+type Page = 'overview' | 'people' | 'subscriptions' | 'analytics' | 'readings' | 'errors' | 'access' | 'wall' | 'activity'
 
 const NAV: { page: Page; label: string; Icon: LucideIcon; adminOnly: boolean }[] = [
   { page: 'overview', label: 'Overview', Icon: LayoutGrid, adminOnly: true },
@@ -190,6 +192,7 @@ const NAV: { page: Page; label: string; Icon: LucideIcon; adminOnly: boolean }[]
   { page: 'subscriptions', label: 'Subscriptions', Icon: WalletCards, adminOnly: true },
   { page: 'analytics', label: 'Analytics', Icon: ChartNoAxesColumn, adminOnly: true },
   { page: 'readings', label: 'Dream readings', Icon: BookOpen, adminOnly: true },
+  { page: 'errors', label: 'Errors', Icon: Bug, adminOnly: true },
   { page: 'access', label: 'Access', Icon: KeyRound, adminOnly: true },
   { page: 'wall', label: 'Wall', Icon: MessagesSquare, adminOnly: false },
   { page: 'activity', label: 'Activity', Icon: Activity, adminOnly: true },
@@ -273,6 +276,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           {page === 'subscriptions' && <Subscriptions me={me} uid={route.page === 'subscriptions' ? route.uid : null} />}
           {page === 'analytics' && <Analytics />}
           {page === 'readings' && <Readings />}
+          {page === 'errors' && <Crash><Errors /></Crash>}
           {page === 'access' && <Access me={me} />}
           {page === 'wall' && <Wall me={me} />}
           {page === 'activity' && <ActivityLog me={me} />}

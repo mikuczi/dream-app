@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client'
 import './styles/global.css'
 import './styles/system.css'
 import { App } from './App'
+import { Crash } from './components/Crash'
+import { watchErrors } from './lib/errorReport'
+
+// What breaks is sent to our own server and shows in the admin dashboard (src/lib/errorReport.ts).
+watchErrors()
 
 // ── Local Google sign-in ─────────────────────────────────
 // Firebase Auth allows "localhost" but not "127.0.0.1" (auth/unauthorized-domain),
@@ -36,6 +41,8 @@ if (!rootElement) throw new Error('Root element not found')
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <Crash>
+      <App />
+    </Crash>
   </StrictMode>
 )

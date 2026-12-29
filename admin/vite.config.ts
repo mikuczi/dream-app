@@ -14,7 +14,7 @@ function demoApi(): Plugin {
     async configureServer(server) {
       const { createDemoApp } = await import(pathToFileURL(resolve(here, '../backend/admin/demo.js')).href)
       const app = await createDemoApp()
-      server.middlewares.use((req, res, next) => (req.url?.startsWith('/admin/api/') ? app(req, res, next) : next()))
+      server.middlewares.use((req, res, next) => (req.url?.startsWith('/admin/api/') || req.url === '/errors' ? app(req, res, next) : next()))
     },
   }
 }
