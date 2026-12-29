@@ -3,12 +3,12 @@ import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
 import { endLiveReading, followReading } from './liveReading'
 import { titleFromReading } from './newDream'
-import type { Dream, DreamInterpretation } from '../types/dream'
+import type { Dream, DreamInterpretation, LensParts } from '../types/dream'
 
 export interface DreamReading {
   title: string
   tags: string[]
-  interpretations: { framework: DreamInterpretation['framework']; text: string }[]
+  interpretations: { framework: DreamInterpretation['framework']; text: string; parts?: LensParts }[]
   reflection: string
   supportNote: string
   remaining: number
@@ -34,6 +34,8 @@ const MESSAGES: Record<string, string> = {
   image_refusal: 'This dream couldn’t be pictured.',
   image_timeout: 'The picture took too long. Try again.',
   image_busy: 'Lots of pictures being made right now. Try again in a minute.',
+  astro_daily_limit: 'That’s today’s sky readings. More tomorrow.',
+  no_chart: 'Add your birthday first.',
 }
 export const readingMessage = (code: string) =>
   MESSAGES[code] ?? (code.startsWith('image_') ? 'The picture didn’t come through. Try again.' : 'Something went wrong reading this dream.')
@@ -41,6 +43,8 @@ export const readingMessage = (code: string) =>
 // Signed-in users use their account. People using the app without one get an
 // anonymous Firebase account, which only identifies the device for daily limits.
 export async function idToken(): Promise<string> {
+  // Looking at the design locally against the mocked server (never part of a real build)
+  if (!auth && import.meta.env.VITE_LOCAL_MOCK_API === '1') return 'local-preview'
   if (!auth) throw new ReadingError('not_connected', readingMessage('not_connected'))
   const user = auth.currentUser ?? (await signInAnonymously(auth).catch(() => null))?.user
   if (!user) throw new ReadingError('sign_in_required', readingMessage('sign_in_required'))
@@ -134,6 +138,7 @@ export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partia
   const patch: Partial<Dream> = {
     interpretations: reading.interpretations.map(i => ({
       id: `${dream.id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now,
+      ...(i.parts ? { parts: i.parts } : {}),
     })),
     tags: tags.slice(0, 10),
     ...titleFromReading(dream, reading.title),

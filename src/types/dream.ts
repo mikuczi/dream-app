@@ -30,14 +30,67 @@ export interface Dream {
   supportNote?: string          // gentle pointer to support, only when the dream mentions a crisis
   comments?: Comment[]
   bookmarked?: boolean
+  /** The second reading: this dream against the dreamer's sky (Co-Star style). Private, like the dream. */
+  astro?: AstroDreamReading
+}
+
+export interface AstroDreamReading {
+  headline: string
+  lines: string[]
+  why: { about: string; text: string }[]
+  do: string[]
+  dont: string[]
+  /** "sun in capricorn, moon in aries, capricorn rising": what it was read against */
+  chart: string
+  /** When the sky was read (the night of the dream) */
+  skyAt: string
+  createdAt: string
 }
 
 export interface DreamInterpretation {
   id: string
   framework: 'jungian' | 'freudian' | 'symbolic' | 'narrative' | 'neuroscience'
+  /** The reading as plain prose. Older readings have only this. */
   text: string
+  /** The lens's own parts (each lens has its own shape, made in backend/lenses.js). */
+  parts?: LensParts
   createdAt: string
 }
+
+export interface JungianParts {
+  gist: string
+  figures: { in_dream: string; archetype: string; why: string }[]
+  shadow: string
+  compensation: { waking: string; dream_adds: string }
+  question: string
+}
+export interface FreudianParts {
+  gist: string
+  wish: string
+  disguises: { dreamt: string; stands_for: string; mechanism: 'condensation' | 'displacement' | 'symbolisation' | 'reversal' }[]
+  day_residue: string
+  censored: string
+}
+export interface SymbolicParts {
+  gist: string
+  symbols: { symbol: string; lore: { source: string; meaning: string }[]; for_you: string }[]
+  thread: string
+}
+export interface NeuroscienceParts {
+  gist: string
+  processes: { kind: 'memory' | 'emotion' | 'threat' | 'association' | 'problem'; from_dream: string; text: string }[]
+  stage: { stage: 'rem' | 'nrem' | 'unclear'; why: string }
+  charge: 'low' | 'medium' | 'high'
+  fact: string
+}
+export interface NarrativeParts {
+  gist: string
+  beats: { act: 'opening' | 'turn' | 'rising' | 'climax' | 'ending' | 'cut off'; text: string }[]
+  turning_point: string
+  other_ending: string
+  your_story: string
+}
+export type LensParts = JungianParts | FreudianParts | SymbolicParts | NeuroscienceParts | NarrativeParts
 
 export interface Comment {
   id: string
@@ -106,6 +159,8 @@ export interface FeedPost {
   createdAt: string
   likeCount?: number
   commentCount?: number
+  /** The author turned dream matches off: this post is never offered as "close to yours" */
+  noMatch?: boolean
 }
 
 // ── AI & Analysis ─────────────────────────────────────────

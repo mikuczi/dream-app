@@ -25,6 +25,13 @@
   transition: color 0.15s; -webkit-tap-highlight-color: transparent;
 }
 .social-main-tab.active { color: var(--text-primary); }
+.social-find {
+  position: absolute; left: 8px; bottom: 0;
+  width: 44px; height: 44px; display: grid; place-items: center; color: var(--text-primary);
+  -webkit-tap-highlight-color: transparent;
+}
+.social-find svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.social-find:active { opacity: 0.6; }
 .social-main-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lamp); }
 
 /* The bell is a plain icon next to the tabs, without its circle */

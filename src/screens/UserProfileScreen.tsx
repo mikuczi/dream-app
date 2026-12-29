@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import './UserProfileScreen.css'
-import { fetchPublicProfile, fetchPublicFeed, subscribeFollowers, subscribeFollowing } from '../lib/firestore'
+import { fetchPublicProfile, subscribeFollowers, subscribeFollowing } from '../lib/firestore'
+import { fetchSharedDreams, previewProfile } from '../lib/peopleSearch'
 import { canFollow, followerLabel } from '../lib/followGraph'
 import type { FeedPost } from '../types/dream'
 import { MoodMark } from '../components/MoodMark'
 import { SafetyMenu } from '../components/SafetyMenu'
-import { behindPicture, pictureIn, wallBackground } from '../lib/feedPicture'
+import { behindPicture, hasPicture, pictureIn, wallBackground } from '../lib/feedPicture'
 import { LazyPicture } from '../components/LazyPicture'
 import '../components/DreamPost.css'
 import { PeopleScreen, type PeopleTab } from './PeopleScreen'
@@ -32,6 +33,8 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
   const [followers, setFollowers] = useState<string[]>([])
   const [following, setFollowing] = useState<string[]>([])
   const [list, setList] = useState<PeopleTab | null>(null)
+  /** The dream opened from the grid */
+  const [openDream, setOpenDream] = useState<FeedPost | null>(null)
 
   // Live, so a follow shows up on this profile the moment it is saved
   useEffect(() => {
@@ -40,14 +43,19 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
     return () => { stopFollowers(); stopFollowing() }
   }, [targetUid])
 
+  // Only dreams this person shared with everyone: never circle posts, never their journal
   useEffect(() => {
-    Promise.all([
-      fetchPublicProfile(targetUid),
-      fetchPublicFeed(20),
-    ]).then(([prof, feed]) => {
+    let live = true
+    previewProfile(targetUid).then(async shown => {
+      if (shown) return shown
+      const [prof, shared] = await Promise.all([fetchPublicProfile(targetUid), fetchSharedDreams(targetUid).catch(() => [])])
+      return { profile: prof, dreams: shared }
+    }).then(({ profile: prof, dreams: shared }) => {
+      if (!live) return
       setProfile(prof)
-      setDreams(feed.filter(p => p.authorId === targetUid))
-    }).catch(() => {}).finally(() => setLoading(false))
+      setDreams(shared.filter(p => p.visibility === 'public'))
+    }).catch(() => {}).finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
   }, [targetUid])
 
   return (
@@ -96,6 +104,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
               )}
 
               <div className="userprofile-counts">
+                <span><b>{dreams.length}</b>{dreams.length === 1 ? 'Dream' : 'Dreams'}</span>
                 <button onClick={() => setList('followers')}><b>{followers.length}</b>{followerLabel(followers.length)}</button>
                 <button onClick={() => setList('following')}><b>{following.length}</b>Following</button>
               </div>
@@ -113,27 +122,20 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
             {/* Public dreams */}
             <div className="userprofile-dreams-header">
               <span className="userprofile-dreams-title">Dreams they share</span>
-              <span className="userprofile-dreams-count">{dreams.length}</span>
             </div>
 
             {dreams.length === 0 ? (
               <div className="userprofile-empty">
-                <p>No public dreams yet.</p>
+                <p>No shared dreams yet.</p>
               </div>
             ) : (
-              <div className="userprofile-dreams">
+              <div className="userprofile-grid">
                 {dreams.map(d => {
                   const visual = wallBackground(d.imageUrl, d.mood)
-                  const picture = pictureIn(visual)
                   return (
-                    <article key={d.id} className={`userprofile-dream ${picture ? '' : 'is-words'}`}>
-                      {picture && <div className="post-picture" style={{ background: behindPicture(visual) }}><LazyPicture src={picture} /></div>}
-                      <div className="userprofile-dream-body">
-                        <h3 className="post-title">{d.title}</h3>
-                        <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={20} /></span>
-                        <p className="post-text">{d.transcript.slice(0, 160)}{d.transcript.length > 160 ? '…' : ''}</p>
-                      </div>
-                    </article>
+                    <button key={d.id} className={`userprofile-tile ${hasPicture(visual) ? '' : 'is-words'}`} style={{ background: visual }} onClick={() => setOpenDream(d)} aria-label={d.title}>
+                      <span>{d.title}</span>
+                    </button>
                   )
                 })}
               </div>
@@ -147,6 +149,35 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
           </div>
         )}
       </div>
+
+      {openDream && profile && (() => {
+        const d = openDream
+        const visual = wallBackground(d.imageUrl, d.mood)
+        const picture = pictureIn(visual)
+        return (
+          <div className="userprofile-screen overlay-screen screen-enter">
+            <div className="userprofile-header">
+              <button className="userprofile-back" onClick={() => setOpenDream(null)} aria-label="Back to profile">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </button>
+              <span className="userprofile-header-title">{profile.username ? `@${profile.username}` : profile.name}</span>
+              <div style={{ width: 36 }} />
+            </div>
+            <div className="userprofile-scroll">
+              <article className={`userprofile-dream ${picture ? '' : 'is-words'}`}>
+                {picture && <div className="post-picture" style={{ background: behindPicture(visual) }}><LazyPicture src={picture} /></div>}
+                <div className="userprofile-dream-body">
+                  <h3 className="post-title">{d.title}</h3>
+                  <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={20} /></span>
+                  <p className="post-text userprofile-dream-full">{d.transcript}</p>
+                  <p className="userprofile-dream-date">{new Date(d.createdAt).toLocaleDateString('en', { day: 'numeric', month: 'long' })}</p>
+                </div>
+              </article>
+              <div style={{ height: 80 }} />
+            </div>
+          </div>
+        )
+      })()}
 
       {list && profile && (
         <div className="overlay-screen screen-enter">

@@ -19,6 +19,7 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { downloadMedia, transcribeAudio } from './transcribe.js'
 import { interpretDream }  from './interpret.js'
 import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
+import { astroHandler, readAgainstSky } from './astroReading.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
 import { forgetImageHandler, imageHandler } from './imageRoute.js'
 import { anyMakerReady, makeDreamImage } from './pictureMakers.js'
@@ -306,6 +307,16 @@ app.post('/analyze', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY
 }))
 
 // ── Writing down a dream recorded in the app (OpenAI) ─────
+// The dream read against the dreamer's sky (Co-Star style). Counted apart from the dream readings.
+const astroDoc = (uid, day) => db.collection('astro_usage').doc(`${uid}_${day}`)
+app.post('/astro-reading', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), astroHandler({
+  verifyToken: token => adminAuth.verifyIdToken(token),
+  getTier: async uid => (await db.collection('users').doc(uid).get()).data()?.tier ?? null,
+  getUsage: async (uid, day) => (await astroDoc(uid, day).get()).data()?.count ?? 0,
+  addUsage: (uid, day) => astroDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
+  read: (dream, clean) => readAgainstSky(dream, clean),
+}))
+
 const spokenDoc = (uid, day) => db.collection('transcribe_usage').doc(`${uid}_${day}`)
 app.post('/transcribe', needs(accounts, () => Boolean(process.env.OPENAI_API_KEY)), audioBody, transcribeHandler({
   verifyToken: token => {

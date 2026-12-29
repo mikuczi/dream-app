@@ -16,6 +16,7 @@ import { HAS_STORE, managePlan, restorePlan } from '../lib/store'
 import { fetchPublicProfile } from '../lib/firestore'
 import type { DeleteResult } from '../lib/deleteAccount'
 import { SITE } from '../lib/site'
+import { BIRTH_PLACES } from '../data/birthPlaces'
 
 type ProfileResult = 'ok' | 'taken' | 'invalid' | 'offline'
 
@@ -36,6 +37,8 @@ interface SettingsScreenProps {
   /** People they blocked */
   blocked?: string[]
   onUnblock?: (uid: string) => void
+  /** People search, like on Instagram */
+  onFindPeople?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -95,7 +98,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -271,6 +274,26 @@ export function SettingsScreen({
           <Row label="Show my star sign" sub={sign ? `${sign.sign[0].toUpperCase()}${sign.sign.slice(1)}, on your profile` : 'Add a birthday first'}>
             <Toggle label="Show my star sign" on={settings.showSign} onChange={v => onChangeSettings({ ...settings, showSign: v })} />
           </Row>
+          <Row label="Birth time" sub="For your moon and rising sign. Never shown.">
+            <input className="st-time" type="time" value={settings.birthTime ?? ''} onChange={e => onChangeSettings({ ...settings, birthTime: e.target.value || undefined })} aria-label="Birth time" />
+          </Row>
+          <Row label="Birth place" sub="The nearest city is close enough">
+            <select className="st-select st-place" value={settings.birthPlace ?? ''} aria-label="Birth place"
+              onChange={e => onChangeSettings({ ...settings, birthPlace: e.target.value || undefined })}>
+              <option value="">Not set</option>
+              {BIRTH_PLACES.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+            </select>
+          </Row>
+          {hasAccount && (
+            <Row label="Dream matches" sub={settings.matches !== false ? 'See dreams close to mine, and let mine be found' : 'Off. Nobody is matched with your dreams'}>
+              <Toggle label="Dream matches" on={settings.matches !== false} onChange={v => onChangeSettings({ ...settings, matches: v })} />
+            </Row>
+          )}
+          {hasAccount && (
+            <Row label="Let people find me" sub={settings.findable !== false ? 'Your name and the dreams you share with everyone show up in search' : 'Nobody can find you in search'}>
+              <Toggle label="Let people find me" on={settings.findable !== false} onChange={v => onChangeSettings({ ...settings, findable: v })} />
+            </Row>
+          )}
           {/* Turned on from Patterns, where it says what others see. Here it can only be turned off. */}
           {settings.twin && (
             <Row label="Dream twin" sub="Others looking for a twin can find you">
@@ -280,6 +303,7 @@ export function SettingsScreen({
         </Group>
 
         <Group title="Friends" delay={360}>
+          {onFindPeople && <Row label="Find people" sub="Search by name, or meet people who dream like you" onClick={onFindPeople} />}
           <Row label="Invite a friend" sub="10 more readings and pictures for you both" onClick={onInvite} />
           {onWhatsApp && <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />}
           {onWrapped && <Row label="Dreams wrapped" sub="Your year in dreams" onClick={onWrapped} />}

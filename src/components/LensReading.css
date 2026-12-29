@@ -1,0 +1,121 @@
+/* One look per lens. Shared: labels, marks, icons. Each lens picks one dream colour,
+   used only for small marks next to a word (brand: dream colours are marks, never text or grounds). */
+.lens { --lens-accent: var(--lamp); display: flex; flex-direction: column; gap: 26px; font-family: var(--font-ui); color: var(--text-primary); }
+.lens--jung  { --lens-accent: var(--dream-violet); }
+.lens--freud { --lens-accent: var(--dream-rose); }
+.lens--sym   { --lens-accent: var(--dream-pink); }
+.lens--sci   { --lens-accent: var(--dream-teal); }
+.lens--story { --lens-accent: var(--lamp); }
+.lens section { display: flex; flex-direction: column; }
+.lens p { margin: 0; }
+
+.lens-label { font-size: 14px; font-weight: 500; color: var(--text-secondary); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.lens-lead { font-size: 24px; font-weight: 300; line-height: 1.25; letter-spacing: -0.02em; }
+.lens-body { font-size: 17px; line-height: 1.5; }
+.lens-small { font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.lens-mark { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--lens-accent); display: inline-block; }
+.lens-icon { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--text-secondary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lens-icon .fill { fill: var(--text-secondary); stroke: none; }
+.lens-chip {
+  display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+  padding: 5px 11px; border-radius: 100px; background: var(--bg-card); border: 1px solid var(--border);
+  font-size: 13px; color: var(--text-secondary);
+}
+
+/* ── Jungian: a cast of figures, the shadow, a balance ── */
+.jung-cast { display: flex; flex-direction: column; gap: 10px; }
+.jung-figure {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.jung-in-dream { font-size: 13px; color: var(--text-secondary); }
+.jung-archetype { font-size: 22px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.15; display: flex; align-items: center; gap: 9px; }
+.jung-why { font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
+.jung-shadow {
+  flex-direction: row !important; gap: 14px; align-items: flex-start; padding: 18px;
+  background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+}
+.jung-balance { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 14px; align-items: end; }
+.jung-balance > div { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--border-strong); }
+.jung-balance > div:last-child { text-align: right; }
+.jung-side { font-size: 13px; color: var(--text-secondary); }
+.jung-weight { font-size: 17px; line-height: 1.35; }
+.jung-fulcrum { width: 24px; height: 40px; fill: none; stroke: var(--lens-accent); stroke-width: 1.6; stroke-linejoin: round; }
+.jung-question p { font-size: 22px; font-weight: 300; line-height: 1.3; letter-spacing: -0.015em; padding-left: 16px; border-left: 2px solid var(--lens-accent); }
+
+/* ── Freudian: one big wish, then a decoder of pairs ── */
+.freud-wish { padding: 22px 0; border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); }
+.freud-wish p { font-size: 28px; font-weight: 300; line-height: 1.2; letter-spacing: -0.025em; }
+.freud-pairs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.freud-pairs li { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.freud-pairs li:first-child { padding-top: 2px; }
+.freud-pair { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 10px; align-items: center; }
+.freud-dreamt { font-size: 15px; color: var(--text-secondary); }
+.freud-means { font-size: 17px; font-weight: 500; line-height: 1.3; }
+.freud-arrow { stroke: var(--lens-accent); }
+.freud-notes { display: flex; flex-direction: column; gap: 10px; }
+.freud-note {
+  flex-direction: row !important; gap: 12px; align-items: flex-start; padding: 16px;
+  background: var(--bg-card); border-radius: var(--radius-md);
+}
+.freud-note .lens-body { font-size: 15px; }
+.freud-redacted { flex: none; width: 24px; display: flex; flex-direction: column; gap: 4px; padding-top: 5px; }
+.freud-redacted i { display: block; height: 4px; border-radius: 2px; background: var(--text-tertiary); }
+.freud-redacted i:nth-child(2) { width: 70%; }
+.freud-redacted i:nth-child(3) { width: 85%; }
+
+/* ── Symbolic: a dream dictionary ── */
+.sym-gist { color: var(--text-secondary); }
+.sym-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sym-entry { padding: 18px 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+.sym-entry:last-child { border-bottom: 1px solid var(--border); }
+.sym-head { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; display: flex; align-items: baseline; gap: 12px; }
+.sym-num { font-size: 13px; font-weight: 500; color: var(--text-tertiary); font-variant-numeric: tabular-nums; min-width: 14px; }
+.sym-lore { margin: 0 0 0 26px; display: flex; flex-direction: column; gap: 8px; }
+.sym-lore div { display: grid; grid-template-columns: minmax(90px, 34%) 1fr; gap: 12px; }
+.sym-lore dt { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+.sym-lore dd { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
+.sym-you { margin-left: 26px !important; display: flex; gap: 10px; align-items: baseline; font-size: 17px; line-height: 1.45; }
+.sym-you b { font-weight: 500; margin-right: 4px; }
+.sym-thread { align-items: center; text-align: center; padding: 6px 8px 0; }
+.sym-thread .lens-icon { width: 48px; height: 12px; margin-bottom: 12px; stroke: var(--lens-accent); }
+.sym-thread p { font-size: 19px; font-weight: 300; line-height: 1.4; }
+
+/* ── Science: lab notes ── */
+.sci-stats { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
+.sci-tile { padding: 14px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); display: flex; flex-direction: column; }
+.sci-tile .lens-label { font-size: 13px; margin-bottom: 4px; }
+.sci-value { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.sci-hypno { width: 100%; height: 40px; margin-top: 12px; overflow: visible; }
+.sci-hypno polyline { fill: none; stroke: var(--text-tertiary); stroke-width: 1.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.sci-hypno .lit { stroke: var(--lens-accent); stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.sci-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-tertiary); margin-top: 6px !important; }
+.sci-meter { display: flex; gap: 4px; margin-top: auto; padding-top: 12px; }
+.sci-meter i { flex: 1; height: 6px; border-radius: 3px; background: var(--border-strong); }
+.sci-meter i.on { background: var(--lens-accent); }
+.sci-gist { font-size: 17px; line-height: 1.5; }
+.sci-processes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.sci-processes li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; }
+.sci-icon { width: 36px; height: 36px; padding: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); stroke: var(--lens-accent); }
+.sci-process { font-size: 15px; font-weight: 500; }
+.sci-seen { font-size: 13px; color: var(--text-secondary); margin-top: 2px !important; }
+.sci-text { font-size: 15px; line-height: 1.5; color: var(--text-secondary); margin-top: 6px !important; }
+.sci-why { font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.sci-fact { padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+.sci-fact .lens-label { margin-bottom: 6px; }
+.sci-fact p:last-child { font-size: 15px; line-height: 1.5; }
+
+/* ── Story: a timeline ── */
+.story-line { list-style: none; margin: 0; padding: 0; position: relative; }
+.story-beat { position: relative; padding: 0 0 20px 30px; }
+.story-beat::before { content: ''; position: absolute; left: 6px; top: 14px; bottom: -2px; width: 1px; background: var(--border-strong); }
+.story-beat:last-child::before { display: none; }
+.story-dot { position: absolute; left: 0; top: 4px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--text-secondary); background: var(--bg); }
+.story-act { font-size: 13px; color: var(--text-secondary); margin-bottom: 3px !important; }
+.story-text { font-size: 17px; line-height: 1.45; }
+.story-beat--turn .story-dot, .story-beat--climax .story-dot { background: var(--lamp); border-color: var(--lamp); }
+.story-beat--turn .story-act { color: var(--text-primary); font-weight: 500; }
+.story-beat--cut-off .story-dot { border-style: dashed; }
+.story-beat--cut-off .story-text { color: var(--text-secondary); }
+.story-turn p { font-size: 24px; font-weight: 300; line-height: 1.25; letter-spacing: -0.02em; }
+.story-other { padding: 16px 18px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); }

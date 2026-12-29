@@ -1,0 +1,47 @@
+/* Dream matches: people who dreamt something close to one of your dreams */
+.dm { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; }
+.dm-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: var(--top) 14px 0; }
+.dm-scroll { flex: 1; overflow-y: auto; padding: calc(var(--top) + 64px) 20px calc(var(--safe-area-bottom, 0px) + 48px); max-width: var(--screen-max); width: 100%; margin: 0 auto; }
+
+.dm-of { font-size: 15px; color: var(--text-secondary); }
+.dm-title { margin-top: 10px; font-size: 40px; font-weight: 300; line-height: 1.02; letter-spacing: -0.035em; color: var(--text-primary); text-wrap: balance; }
+.dm-lede { margin-top: 14px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+.dm-empty { display: flex; justify-content: center; padding: 48px 0 8px; }
+
+.dm-list { list-style: none; margin: 28px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.dm-card { display: grid; grid-template-columns: 84px 1fr; gap: 14px; padding: 14px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); }
+
+/* The picture stands in a door: tall, almost square corners */
+.dm-pic { width: 84px; height: 132px; border-radius: 4px; overflow: hidden; background: var(--bg-card); }
+.dm-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dm-pic-empty { display: block; width: 100%; height: 100%; background: var(--bg-card); }
+
+.dm-body { min-width: 0; display: flex; flex-direction: column; }
+.dm-who { display: flex; align-items: center; gap: 8px; min-height: 28px; text-align: left; }
+.dm-avatar { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; flex: 0 0 auto; display: grid; place-items: center; background: var(--bg-card); font-size: 12px; font-weight: 600; color: var(--text-primary); }
+.dm-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.dm-name { font-size: 15px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-when { font-size: 14px; color: var(--text-secondary); white-space: nowrap; }
+
+.dm-dream-title { margin-top: 8px; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; color: var(--text-primary); }
+.dm-why { margin-top: 4px; font-size: 15px; line-height: 1.4; color: var(--lamp); }
+.dm-text { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dm-text.is-open { display: block; -webkit-line-clamp: unset; }
+
+.dm-do { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.dm-link { font-size: 15px; font-weight: 500; color: var(--text-primary); min-height: 36px; }
+.dm-follow { margin-left: auto; min-height: 36px; padding: 0 16px; border-radius: 999px; background: var(--bg-card); color: var(--text-primary); font-size: 14px; font-weight: 600; }
+.dm-follow.is-on { background: transparent; border: 1px solid var(--border-strong); color: var(--text-secondary); }
+
+.dm-settings { display: block; margin-top: 28px; text-align: left; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+
+/* The short version on a dream's page */
+.dm-teaser { display: flex; align-items: center; gap: 12px; width: 100%; margin: -16px 0 36px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); text-align: left; }
+.dm-faces { display: flex; flex: 0 0 auto; }
+.dm-faces .dm-avatar { width: 30px; height: 30px; border: 2px solid var(--bg-elevated); }
+.dm-faces .dm-avatar + .dm-avatar { margin-left: -10px; }
+.dm-teaser-text { flex: 1; min-width: 0; }
+.dm-teaser-title { display: block; font-size: 15px; font-weight: 500; color: var(--text-primary); }
+.dm-teaser-line { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
+.dm-teaser .st-chevron, .dm-chev { color: var(--text-secondary); font-size: 20px; }
+.dm-faces .dm-avatar { outline: 1px solid var(--border-strong); outline-offset: -1px; }

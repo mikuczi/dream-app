@@ -7,8 +7,13 @@ import { DoorLogo } from '../components/DoorLogo'
 import type { Dream, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { DREAM_SYMBOLS } from '../data/symbols'
 import { ShareDreamSheet } from './ShareDreamSheet'
+import { LensReading } from '../components/LensReading'
 import { EightWays } from '../components/EightWays'
 import { useLiveReading } from '../lib/liveReading'
+import { DreamSky } from '../components/DreamSky'
+import type { Birth } from '../lib/sky'
+import { matchLine, type DreamMatch } from '../lib/matches'
+import './DreamMatchesScreen.css'
 
 interface DreamDetailScreenProps {
   dream: Dream
@@ -37,13 +42,24 @@ interface DreamDetailScreenProps {
   openOn?: DreamTab
   /** Just told: offer to tell another one */
   onAnother?: () => void
+  /** For the reading against the sky: null until a birthday is given */
+  birth?: Birth | null
+  /** A sky reading for this dream is in progress, and why the last one didn't come */
+  skyReading?: boolean
+  skyError?: string | null
+  onRequestSky?: (dream: Dream) => void
+  onBirthday?: (dob: string) => void
+  onOpenSettings?: () => void
+  /** People who shared a dream close to this one. Null while looking or when matches are off. */
+  matches?: DreamMatch[] | null
+  onOpenMatches?: () => void
 }
 
 /** The written readings come from our server. Until it is online only the eight questions are shown. */
 const CAN_READ = Boolean(import.meta.env.VITE_BACKEND_URL)
 
-export type DreamTab = 'dream' | 'interpretations' | 'tags'
-const TAB_LABELS: Record<DreamTab, string> = { dream: 'Dream', interpretations: 'Meanings', tags: 'Symbols' }
+export type DreamTab = 'dream' | 'interpretations' | 'sky' | 'tags'
+const TAB_LABELS: Record<DreamTab, string> = { dream: 'Dream', interpretations: 'Meanings', sky: 'Stars', tags: 'Symbols' }
 
 
 const FRAMEWORKS: DreamInterpretation['framework'][] = [
@@ -54,8 +70,17 @@ const FRAMEWORK_LABELS: Record<DreamInterpretation['framework'], string> = {
   jungian:      'Jungian',
   freudian:     'Freudian',
   symbolic:     'Symbolic',
-  narrative:    'Narrative',
-  neuroscience: 'Neuroscience',
+  neuroscience: 'Science',
+  narrative:    'Story',
+}
+
+/** What each lens looks at, under its name */
+const FRAMEWORK_LOOKS_AT: Record<DreamInterpretation['framework'], string> = {
+  jungian:      'Archetypes, the shadow and what your days leave out',
+  freudian:     'Wishes, disguises and what was left over from the day',
+  symbolic:     'What these pictures have meant across cultures',
+  neuroscience: 'What sleep research suggests',
+  narrative:    'The dream as a story: where it starts, turns and ends',
 }
 
 // Gradient artworks per mood — high contrast dark backgrounds
@@ -72,8 +97,9 @@ const longDate = (iso: string) =>
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, reading = false, onRequestReading, readingError: autoReadingError = null, imaging = false, imageError = null, onRequestImage, onAddMore, openOn = 'dream', onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches }: DreamDetailScreenProps) {
   const [tab,           setTab]           = useState<DreamTab>(openOn)
+  const [lens,          setLens]          = useState<DreamInterpretation['framework'] | null>(null)
   const interpretations = dream.interpretations ?? []
   const live = useLiveReading(dream.id)
   const writing = interpretations.length === 0 ? live : undefined
@@ -112,8 +138,8 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   }
 
   // Show the lenses in the app's usual order; while the reading is being written, the words so far
-  const orderedInterpretations = writing
-    ? FRAMEWORKS.filter(f => writing.lenses[f]).map(f => ({ id: `${dream.id}-${f}`, framework: f, text: writing.lenses[f] }))
+  const orderedInterpretations: DreamInterpretation[] = writing
+    ? FRAMEWORKS.filter(f => writing.lenses[f]).map(f => ({ id: `${dream.id}-${f}`, framework: f, text: writing.lenses[f] ?? '', createdAt: dream.createdAt }))
     : [...interpretations].sort((a, b) => FRAMEWORKS.indexOf(a.framework) - FRAMEWORKS.indexOf(b.framework))
   const supportNote = writing ? writing.supportNote : dream.supportNote
 
@@ -230,7 +256,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
         {/* ── Tab bar ─────────────────────────────────── */}
         <div className="dd-tabs">
-          {(['dream', 'interpretations', 'tags'] as DreamTab[]).map(t => (
+          {(['dream', 'interpretations', 'sky', 'tags'] as DreamTab[]).map(t => (
             <button
               key={t}
               className={`dd-tab ${tab === t ? 'active' : ''}`}
@@ -252,6 +278,22 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               </p>
             ) : (
               <p className="dd-transcript">{dream.transcript}</p>
+            )}
+
+            {/* Somebody dreamt something close to this */}
+            {matches && matches.length > 0 && onOpenMatches && (
+              <button className="dm-teaser" onClick={onOpenMatches}>
+                <span className="dm-faces" aria-hidden="true">
+                  {matches.slice(0, 3).map(m => (
+                    <span key={m.post.id} className="dm-avatar">{m.post.authorPhoto ? <img src={m.post.authorPhoto} alt="" /> : (m.post.authorName || 'D').charAt(0)}</span>
+                  ))}
+                </span>
+                <span className="dm-teaser-text">
+                  <span className="dm-teaser-title">{matches.length === 1 ? 'Somebody dreamt something close' : `${matches.length} people dreamt something close`}</span>
+                  <span className="dm-teaser-line">{matchLine(matches[0])}</span>
+                </span>
+                <span className="dm-chev" aria-hidden="true">›</span>
+              </button>
             )}
 
             {/* Notes */}
@@ -316,24 +358,61 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
             ) : (
               <div className="dd-interpretations" aria-busy={Boolean(writing)}>
                 {supportNote && <p className="dd-support-note">{supportNote}</p>}
+                {(() => {
+                  const open = orderedInterpretations.find(i => i.framework === lens) ?? orderedInterpretations[0]
+                  if (!open) return null
+                  return (
+                    <div className="dd-lens">
+                      <div className="dd-lens-tabs" role="tablist" aria-label="Ways to read this dream">
+                        {orderedInterpretations.map(interp => (
+                          <button
+                            key={interp.id}
+                            role="tab"
+                            id={`dd-lens-${interp.framework}`}
+                            aria-selected={interp === open}
+                            aria-controls="dd-lens-panel"
+                            className={`dd-lens-tab dd-lens-tab--${interp.framework} ${interp === open ? 'active' : ''}`}
+                            onClick={() => setLens(interp.framework)}
+                          >
+                            {FRAMEWORK_LABELS[interp.framework]}
+                          </button>
+                        ))}
+                      </div>
+                      <div className={open.parts ? 'dd-lens-panel' : 'dd-interp-card'} role="tabpanel" id="dd-lens-panel" aria-labelledby={`dd-lens-${open.framework}`} key={open.framework}>
+                        <p className="dd-interp-framework">{FRAMEWORK_LOOKS_AT[open.framework]}</p>
+                        <LensReading interp={open} />
+                      </div>
+                    </div>
+                  )
+                })()}
                 {(writing || dream.reflection) && (
                   <div className="dd-reflection">
-                    <p className="dd-interp-framework">TO CARRY WITH YOU TODAY</p>
+                    <p className="dd-interp-framework">To carry with you today</p>
                     {/* Written last. Its place is kept, so the page doesn't move under somebody who is reading */}
                     {writing
                       ? <p className="dd-reflection-text is-coming" role="status">Reading your dream…</p>
                       : <p className="dd-reflection-text">{dream.reflection}</p>}
                   </div>
                 )}
-                {orderedInterpretations.map(interp => (
-                  <div key={interp.id} className="dd-interp-card">
-                    <p className="dd-interp-framework">{FRAMEWORK_LABELS[interp.framework].toUpperCase()}</p>
-                    <p className="dd-interp-text">{interp.text}</p>
-                  </div>
-                ))}
               </div>
             )}
             {dream.transcript && <EightWays said={dream.transcript} />}
+          </div>
+        )}
+
+        {/* ── STARS tab: the dream against the dreamer's sky ── */}
+        {tab === 'sky' && (
+          <div className="dd-tab-content">
+            <DreamSky
+              dream={dream}
+              birth={birth}
+              canRead={CAN_READ && Boolean(onRequestSky)}
+              reading={skyReading}
+              error={skyError}
+              onRequest={() => onRequestSky?.(dream)}
+              onBirthday={dob => onBirthday?.(dob)}
+              onOpenSettings={() => onOpenSettings?.()}
+            />
           </div>
         )}
 

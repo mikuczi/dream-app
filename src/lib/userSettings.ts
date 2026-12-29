@@ -16,6 +16,12 @@ export interface UserSettings {
   showSign: boolean
   /** Birthday, ISO date. Private: used only for readings. */
   dob?: string
+  /** Time of birth, "HH:MM" local time. Private: only for the moon and rising sign, worked out on the phone. */
+  birthTime?: string
+  /** Place of birth, a name from data/birthPlaces. Private, like the time. */
+  birthPlace?: string
+  /** Dream matches: see shared dreams close to mine, and let my shared dreams be matched. On unless turned off. */
+  matches?: boolean
   /** How often they remember dreams, 0 (almost never) to 4 (every night) */
   recall?: number
   goals?: string[]
@@ -25,6 +31,8 @@ export interface UserSettings {
   courseNews?: string | null
   /** They asked for a dream twin, so others can be matched with them too. Off unless they say so. */
   twin?: boolean
+  /** Others can find me in people search and in "people who dream like you". Missing = yes, like Instagram. */
+  findable?: boolean
   updatedAt?: number
   /** Set once onboarding is finished, so a second device skips it */
   onboardedAt?: number

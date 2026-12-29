@@ -114,6 +114,34 @@ service cloud.firestore {
       allow read: if member();
     }
 
+    // ── Blocks ─────────────────────────────────────────────
+    // A person may look up one entry only: their own, in somebody else's blocked list, to know
+    // whether that person shut them out (dream matches never offer someone who blocked you).
+    // Nobody can list anyone's blocks. Writing stays with the owner (rule below).
+    match /users/{uid}/blocked/{bid} {
+      allow get: if member() && request.auth.uid == bid;
+    }
+
+    // ── Public cards: what people search finds ─────────────
+    // Each person writes only their own card, and it can hold only fields a profile already shows
+    // (name, username, photo) plus the count and pictures of dreams they shared with everyone.
+    // No email, birthday or dream text can be stored here, so search can never show them.
+    // Members can read and search cards. Deleting the card ("Let people find me" off) hides the person.
+    function cardOk(d) {
+      return d.keys().hasOnly(['name', 'username', 'photoURL', 'findable', 'dreams', 'themes', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.username is string && d.username.size() <= 20
+        && (d.photoURL == null || (d.photoURL is string && d.photoURL.size() < 2048 && !d.photoURL.matches('^data:.*')))
+        && d.findable is list && d.findable.size() <= 120
+        && d.dreams is int && d.dreams >= 0
+        && d.themes is list && d.themes.size() <= 5;
+    }
+    match /profiles/{uid} {
+      allow read: if member();
+      allow create, update: if member() && request.auth.uid == uid && cardOk(request.resource.data);
+      allow delete: if request.auth.uid == uid;
+    }
+
     // ── User subcollections (dreams, chatHistory, etc.) ────
     // Only the owner can access their own subcollections. Invitations are left out of writing:
     // somebody who could write their own could let themselves into any circle.

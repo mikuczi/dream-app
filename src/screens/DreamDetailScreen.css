@@ -146,10 +146,31 @@
 .dd-interpret-btn.loading { opacity: 0.5; cursor: default; }
 .dd-interpret-star { font-size: 12px; opacity: 0.7; }
 
-.dd-interpretations { display: flex; flex-direction: column; gap: 16px; }
+.dd-interpretations { display: flex; flex-direction: column; gap: 16px; margin-bottom: 36px; }
+.dd-lens { display: flex; flex-direction: column; gap: 14px; }
+.dd-lens-tabs {
+  display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid var(--border);
+}
+.dd-lens-tabs::-webkit-scrollbar { display: none; }
+.dd-lens-tab {
+  position: relative; flex: none; min-height: 44px; font-size: 15px; font-weight: 500;
+  color: var(--text-secondary); transition: color 0.15s;
+}
+.dd-lens-tab.active { color: var(--text-primary); }
+.dd-lens-tab.active::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--lamp); }
+/* each lens keeps its own small mark colour, next to its name */
+.dd-lens-tab--jungian.active::after { background: var(--dream-violet); }
+.dd-lens-tab--freudian.active::after { background: var(--dream-rose); }
+.dd-lens-tab--symbolic.active::after { background: var(--dream-pink); }
+.dd-lens-tab--neuroscience.active::after { background: var(--dream-teal); }
+.dd-lens .dd-interp-card, .dd-lens-panel { animation: dd-lens-in 0.2s ease; }
+.dd-lens-panel { padding-top: 4px; }
+.dd-lens-panel > .dd-interp-framework { margin-bottom: 18px; }
+@keyframes dd-lens-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .dd-interp-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; }
-.dd-interp-framework { font-family: var(--font-ui); font-size: 12px; font-weight: 600; color: var(--text-tertiary); margin-bottom: 10px; }
-.dd-interp-text { font-family: var(--font-display); font-size: 15px; line-height: 1.75; color: var(--text-secondary); }
+.dd-interp-framework { font-family: var(--font-ui); font-size: 14px; font-weight: 500; color: var(--text-secondary); margin-bottom: 10px; }
+.dd-interp-text { font-family: var(--font-display); font-size: 17px; line-height: 1.6; color: var(--text-primary); }
 
 /* ── Tags tab ────────────────────────────────────────────── */
 .dd-tags-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
@@ -282,5 +303,6 @@
   50%      { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dd-transcript-pending, .dd-hero-img { animation: none; }
+  .dd-transcript-pending, .dd-hero-img, .dd-lens .dd-interp-card, .dd-lens-panel { animation: none; }
 }
+.dd-interp-text { white-space: pre-line; }

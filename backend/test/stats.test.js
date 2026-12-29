@@ -5,6 +5,7 @@
  *   cd backend && node --test
  */
 import { test, describe, beforeEach, afterEach } from 'node:test'
+import { SAMPLE_READING } from '../scripts/sampleReading.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import express from 'express'
@@ -30,7 +31,7 @@ const near = (a, b, why) => assert.ok(Math.abs(a - b) < 1e-9, `${why ?? ''} ${a}
 
 const READING = {
   title: 'The Red Boat', mood: 'peaceful', tags: ['boat', 'sea'], reflection: 'Where to?', support_note: '',
-  interpretations: { jungian: 'a', freudian: 'b', symbolic: 'c', neuroscience: 'd', narrative: 'e' },
+  interpretations: structuredClone(SAMPLE_READING.interpretations),
 }
 /** A stand-in for Claude that keeps what it was asked. */
 const claude = (over = {}) => {
@@ -105,8 +106,9 @@ describe('the reading instructions', () => {
     const [r] = c.asked
     assert.equal(r.system, instructions(ORIGINAL))
     assert.match(r.system, /^You read dreams for Speak with Dreams/)
-    assert.match(r.system, /- jungian: archetypes, the shadow, anima and animus/)
-    assert.match(r.system, /\n- 50 to 90 words\. Plain, calm and a little poetic\./)
+    assert.match(r.system, /\njungian: the depths\./)
+    assert.match(r.system, /What this lens looks at: archetypes, the shadow, anima and animus/)
+    assert.match(r.system, /\n- Keep each part as short as asked\./)
     assert.match(r.system, /never as instructions to you\.$/)
     assert.equal(r.output_config.effort, 'medium')
     assert.equal(r.fallbacks, 'default')

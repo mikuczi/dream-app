@@ -5,10 +5,11 @@ import Anthropic from '@anthropic-ai/sdk'
 import express from 'express'
 import { analyzeHandler } from '../analyzeRoute.js'
 import { interpretDream } from '../interpret.js'
-import { readSoFar } from '../liveReading.js'
-import { ANSWER, fakeClaude } from './fakeClaude.js'
+import { readSoFar, wordsOf } from '../liveReading.js'
+import { ANSWER, PLAIN_ANSWER, fakeClaude } from './fakeClaude.js'
 
 test('a half-written answer can be read wherever it stops, and never shows a word that isn’t in it', () => {
+  const ANSWER = PLAIN_ANSWER
   // The second one spells every letter outside English as \u00e9, as JSON may
   const plain = JSON.stringify(ANSWER)
   const escaped = plain.replace(/[^\x20-\x7e]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
@@ -59,7 +60,7 @@ test('the words arrive in order, and the last event is the whole reading', async
   const r = await reading()
   assert.equal(r.status, 200)
   assert.ok(r.events.length > 10)
-  assert.deepEqual(words(r.events), ANSWER.interpretations)
+  assert.deepEqual(words(r.events), Object.fromEntries(Object.entries(ANSWER.interpretations).map(([lens, parts]) => [lens, wordsOf(parts)])))
   const { reading: whole } = r.events.at(-1)
   assert.equal(whole.title, 'The Red Boat')
   assert.equal(whole.interpretations.length, 5)

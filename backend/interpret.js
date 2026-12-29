@@ -1,9 +1,11 @@
 /**
- * Dream readings for the app and WhatsApp: five interpretation lenses, a title, symbols and
- * a question to reflect on, returned as validated JSON. What Claude is told is in readingGuide.js.
+ * Dream readings for the app and WhatsApp: five interpretation lenses (each with its own voice and
+ * parts, see lenses.js), a title, symbols and a question to reflect on, returned as validated JSON.
+ * What Claude is told is in readingGuide.js.
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { instructions, LENSES, ORIGINAL } from './readingGuide.js'
+import { LENS_SCHEMA, cleanLens } from './lenses.js'
 
 export const FRAMEWORKS = LENSES
 const MOODS = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
@@ -19,12 +21,7 @@ const OUTPUT_SCHEMA = {
     tags: { type: 'array', items: { type: 'string' } },
     // Written before the readings: the app shows them as they are written, and somebody in a crisis should see this first
     support_note: { type: 'string' },
-    interpretations: {
-      type: 'object',
-      properties: Object.fromEntries(FRAMEWORKS.map(f => [f, { type: 'string' }])),
-      required: FRAMEWORKS,
-      additionalProperties: false,
-    },
+    interpretations: LENS_SCHEMA,
     reflection: { type: 'string' },
   },
   required: ['title', 'mood', 'tags', 'support_note', 'interpretations', 'reflection'],
@@ -51,15 +48,17 @@ export function validateReading(raw) {
     && typeof raw.title === 'string' && raw.title.trim()
     && MOODS.includes(raw.mood)
     && Array.isArray(raw.tags) && raw.tags.every(t => typeof t === 'string')
-    && raw.interpretations && FRAMEWORKS.every(f => typeof raw.interpretations[f] === 'string' && raw.interpretations[f].trim())
+    && raw.interpretations && typeof raw.interpretations === 'object'
     && typeof raw.reflection === 'string'
     && typeof raw.support_note === 'string'
   if (!ok) throw new InterpretError('bad_output', 'The reading came back incomplete.')
+  const interpretations = FRAMEWORKS.map(f => cleanLens(f, raw.interpretations[f]))
+  if (interpretations.some(i => !i)) throw new InterpretError('bad_output', 'The reading came back incomplete.')
   return {
     title: raw.title.trim(),
     mood: raw.mood,
     tags: [...new Set(raw.tags.map(t => t.trim().toLowerCase()).filter(Boolean))].slice(0, 7),
-    interpretations: FRAMEWORKS.map(f => ({ framework: f, text: raw.interpretations[f].trim() })),
+    interpretations,
     reflection: raw.reflection.trim(),
     supportNote: raw.support_note.trim(),
   }

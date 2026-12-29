@@ -175,3 +175,4 @@
 
 .st-styles { padding: 16px; }
 .st-link { font: inherit; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.st-place { max-width: 46%; text-overflow: ellipsis; }
