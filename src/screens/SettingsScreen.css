@@ -176,3 +176,4 @@
 .st-styles { padding: 16px; }
 .st-link { font: inherit; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
 .st-place { max-width: 46%; text-overflow: ellipsis; }
+.st-forget { flex: none; min-height: 36px; padding: 0 12px; font-size: 14px; color: var(--text-secondary); }

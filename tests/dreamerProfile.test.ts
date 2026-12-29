@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   signOf, parseBirthday, parseBornWhen, parseBirthOrder, parseThemes, localFollowUp,
-  portraitLights, portraitDone, portraitReading, forReading, cleanProfile, remarkAfter, ORACLE_STEPS,
+  portraitLights, portraitDone, portraitReading, forReading, cleanProfile, remarkAfter, ORACLE_STEPS, addNotes, MAX_NOTES,
 } from '../src/lib/dreamerProfile.ts'
 
 const TODAY = new Date('2026-12-29T12:00:00Z')
@@ -133,4 +133,20 @@ test('the reader answers back: the sign, birth order and dreams in its words', (
 test('every question says which school asks it', () => {
   for (const s of ORACLE_STEPS) assert.ok(s.why.length > 30, s.id)
   assert.deepEqual(ORACLE_STEPS.map(s => s.id), ['about', 'more', 'birthday', 'bornWhen', 'birthOrder', 'onMind', 'recurring', 'themes', 'lens'])
+})
+
+test('what the dream chat learns goes into the portrait: no repeats, capped, the newest sent to readings', () => {
+  const p = addNotes({ birthOrder: 'eldest' }, ['Has a younger brother abroad', 'x', ' Runs a design studio '])
+  assert.deepEqual(p.notes, ['Has a younger brother abroad', 'Runs a design studio'])
+  assert.equal(p.birthOrder, 'eldest')
+  const same = addNotes(p, ['has a younger brother abroad'])
+  assert.equal(same, p, 'nothing new: the same profile, so nothing is saved')
+  let many = {}
+  for (let i = 0; i < MAX_NOTES + 5; i++) many = addNotes(many, [`Fact number ${i}`])
+  assert.equal(many.notes.length, MAX_NOTES)
+  assert.equal(many.notes.at(-1), `Fact number ${MAX_NOTES + 4}`)
+  const sent = forReading(many)
+  assert.equal(sent.notes.length, 16)
+  assert.equal(sent.notes.at(-1), `Fact number ${MAX_NOTES + 4}`)
+  assert.deepEqual(cleanProfile({ notes: ['ok fact', 3, ''] }).notes, ['ok fact'])
 })

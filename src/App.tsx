@@ -14,13 +14,12 @@ import {
 import { dreamBackground, feedPicture } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
 import { forgetPatterns, noticeFrom, patternNotices, rememberPatterns, type Notice } from './lib/notices'
-import { newDream } from './lib/newDream'
+import { newDream, titleFromReading } from './lib/newDream'
 import { takeFromSite, waitingFromSite } from './lib/fromSite'
 import { dreamsForPatterns, isPaid, isTester, PAYMENTS_OPEN } from './lib/plan'
 import { twinPictures } from './lib/reading'
 import { PEOPLE_PREVIEW, removePublicCard, savePublicCard } from './lib/peopleSearch'
 import { findTwin, forgetTwin, keptTwin, oldEnough, setFindable, stillTwin, TWIN_PREVIEW, type Twin } from './lib/twin'
-import type { DreamTab } from './screens/DreamDetailScreen'
 import { useDeviceAccount } from './hooks/useDeviceAccount'
 import { dreamStage } from './utils/dreamStatus'
 import { block, NOT_SHARED, okToShare, subscribeBlocked, unblock } from './lib/safety'
@@ -41,7 +40,8 @@ import {
 } from './lib/userSettings'
 import type { OnboardingResult } from './screens/OnboardingScreen'
 import { OracleTalk } from './components/OracleTalk'
-import { forReading, type DreamerProfile } from './lib/dreamerProfile'
+import { forReading, addNotes, type DreamerProfile } from './lib/dreamerProfile'
+import type { ReaderTurn } from './lib/talk'
 
 // Eagerly loaded (needed for auth flow)
 import { LoginScreen }          from './screens/LoginScreen'
@@ -54,7 +54,7 @@ import {
   NotificationsScreen, PeopleScreen, GalleryScreen, MySymbolsScreen, MyCharactersScreen,
   MyPlacesScreen, CollectionsScreen, DashboardScreen, DreamerDigestScreen, DraftsScreen,
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
-  SocialScreen, DreamConstellationScreen, DreamDetailScreen, DreamChatScreen, WhatsAppScreen, SettingsScreen,
+  SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
   AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
   DreamCircleScreen, PatternsScreen, DreamMatchesScreen, PeopleSearchScreen,
 } from './screens/lazyScreens'
@@ -165,7 +165,6 @@ export function App() {
   userNameRef.current = user?.name
   const [activeView,        setActiveView]        = useState<ActiveView>('social')
   const [overlay,           setOverlay]           = useState<Overlay>(null)
-  const [dreamTab, setDreamTab] = useState<DreamTab>('dream')
   // The dream that was just spoken: its page offers to tell another one, because most mornings there was more than one
   const [justTold, setJustTold] = useState<string | null>(null)
   // Dreams whose reading (Claude) is in progress
@@ -181,7 +180,6 @@ export function App() {
   // Dream matches for the open dream: null while looking
   const [matches, setMatches] = useState<{ dreamId: string; list: DreamMatch[] | null; problem?: string } | null>(null)
   const [matchesOpen, setMatchesOpen] = useState(false)
-  const [chatOpen, setChatOpen] = useState(false)
   const [portraitOpen, setPortraitOpen] = useState(false)
 
   // A dream sent from WhatsApp shows up while it's still being processed. Say when one
@@ -669,8 +667,6 @@ export function App() {
 
   // The portrait from onboarding, as readings and the dream chat get it (the sign, never the birthday)
   const dreamer = useMemo(() => forReading(settings.profile, dob), [settings.profile, dob])
-  // A conversation belongs to one dream: opening another starts on its page
-  useEffect(() => { setChatOpen(false) }, [focusDream?.id])
   function savePortrait(profile: DreamerProfile, born?: string) {
     const next = { ...settings, profile: { ...profile, updatedAt: Date.now() }, ...(born ? { dob: born } : {}) }
     updateSettings(next)
@@ -776,7 +772,7 @@ export function App() {
     if (asked.dream) {
       const dream = newDream(asked.dream)
       saveNewDream(dream)
-      handleOpenDream(dream, 'interpretations')
+      handleOpenDream(dream)
     }
   }, [appState, fbUser, guest])
 
@@ -801,11 +797,11 @@ export function App() {
   const mayUseAI = (theyAskedForIt: boolean) => !HAS_SERVER || theyAskedForIt || settings.aiReading !== 'off'
 
   /** Gets a reading for a dream and saves it onto the dream. Returns an error message, or null. */
-  async function runReading(dream: Dream, opts: { toast?: boolean } = {}): Promise<string | null> {
+  async function runReading(dream: Dream, opts: { toast?: boolean; lens?: NonNullable<Dream['interpretations']>[number]['framework']; said?: string[] } = {}): Promise<string | null> {
     setReadingIds(s => new Set(s).add(dream.id))
     setReadingErrors(({ [dream.id]: _, ...rest }) => rest)
     try {
-      const reading = await requestReading(dream, user?.dob, dreamer)
+      const reading = await requestReading(dream, user?.dob, dreamer, opts.lens, opts.said)
       const now = dreamsNow.current.find(d => d.id === dream.id) ?? dream
       const patch = readingToDreamPatch(now, reading)
       updateDream(dream.id, patch)
@@ -828,6 +824,29 @@ export function App() {
       return message
     } finally {
       setReadingIds(s => { const n = new Set(s); n.delete(dream.id); return n })
+    }
+  }
+
+  /** A turn of the reader in the dream chat: the opening names the dream, and what they told it goes into their portrait */
+  function handleTalked(dream: Dream, turn: ReaderTurn) {
+    const now = dreamsNow.current.find(d => d.id === dream.id) ?? dream
+    const patch: Partial<Dream> = {}
+    const titled = turn.title ? titleFromReading(now, turn.title) : null
+    if (titled) Object.assign(patch, titled)
+    if (turn.mood && !now.mood) patch.mood = turn.mood
+    if (turn.tags?.length) {
+      const tags = [...now.tags]
+      for (const t of turn.tags) if (!tags.some(x => x.toLowerCase() === t)) tags.push(t)
+      if (tags.length !== now.tags.length) patch.tags = tags.slice(0, 10)
+    }
+    if (turn.supportNote) patch.supportNote = turn.supportNote
+    if (Object.keys(patch).length) {
+      updateDream(dream.id, patch)
+      if (titled?.title) showNewTitle(now, titled.title)
+    }
+    if (turn.learned.length) {
+      const profile = addNotes(settings.profile, turn.learned)
+      if (profile !== settings.profile) updateSettings({ ...settings, profile: { ...profile, updatedAt: Date.now() } })
     }
   }
 
@@ -894,12 +913,10 @@ export function App() {
     // No reminder on a day a dream was recorded; reschedule the next ones from today
     markDreamLogged()
     void applyReminders(settings.reminders)
-    // The reading runs in the background and lands on the dream (unless turned off in Settings)
-    if (settings.autoRead && mayUseAI(false)) {
-      void runReading(dream, { toast: true })
-      // The picture is made at the same time; the door stays until it arrives
-      if (HAS_SERVER) void runImage(dream)
-    }
+    // No reading up front any more (Miki, 29 Dec 2026): the dream opens as a conversation with the reader, who
+    // names it and asks about it; a reading through one school is made when they ask for it there.
+    // The picture is still made straight away; the door stays until it arrives.
+    if (settings.autoRead && mayUseAI(false) && HAS_SERVER) void runImage(dream)
     setOverlay(null)
     setActiveView('me')
     setNotifications(prev => [{
@@ -967,8 +984,7 @@ export function App() {
   }
 
   // ── Dream detail ──────────────────────────────────────
-  function handleOpenDream(dream: Dream, tab: DreamTab = 'dream') {
-    setDreamTab(tab)
+  function handleOpenDream(dream: Dream) {
     setFocusDream(dream)
     setOverlay('dreamdetail')
   }
@@ -1302,14 +1318,17 @@ export function App() {
         <div className="overlay-screen screen-enter">
           <DreamDetailScreen
             dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
+            dreamer={dreamer}
+            canTalk={HAS_SERVER}
+            autoStart={mayUseAI(false)}
+            onTalked={handleTalked}
             reading={readingIds.has(focusDream.id)}
             readingError={readingErrors[focusDream.id] ?? null}
-            onRequestReading={async d => mayUseAI(true) ? runReading(d) : null}
+            onRequestLens={async (d, lens, said) => mayUseAI(true) ? runReading(d, { lens, said }) : null}
             imaging={imageIds.has(focusDream.id)}
             imageError={imageErrors[focusDream.id] ?? null}
             onRequestImage={HAS_SERVER ? (async (d: Dream) => mayUseAI(true) ? runImage(d) : null) : undefined}
             onAnother={focusDream.id === justTold ? openRecording : undefined}
-            openOn={dreamTab}
             birth={birth}
             skyReading={skyIds.has(focusDream.id)}
             skyError={skyErrors[focusDream.id] ?? null}
@@ -1319,8 +1338,7 @@ export function App() {
             matches={matches?.dreamId === focusDream.id ? matches.list : null}
             onOpenMatches={() => setMatchesOpen(true)}
             preferredLens={settings.profile?.lens}
-            onTalk={HAS_SERVER ? () => setChatOpen(true) : undefined}
-            onAddMore={() => { setDreamTab('dream'); setOverlay('log') }}
+            onAddMore={() => setOverlay('log')}
             onBack={() => { setOverlay(null); setFocusDream(null) }}
             onSetVisibility={handleSetVisibility}
             onDelete={handleDeleteDream}
@@ -1437,17 +1455,6 @@ export function App() {
             onOpen={openProfile}
             onSignIn={() => { setTwinOpen(false); setAppState('login') }}
             onBack={() => setTwinOpen(false)}
-          />
-        </div>
-      )}
-
-      {chatOpen && overlay === 'dreamdetail' && focusDream && (
-        <div className="overlay-screen screen-enter">
-          <DreamChatScreen
-            dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
-            dreamer={dreamer}
-            onSave={chat => updateDream(focusDream.id, { chat })}
-            onBack={() => setChatOpen(false)}
           />
         </div>
       )}

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { cleanDreamer, dreamerBlock } from '../dreamer.js'
 import { buildUserMessage } from '../interpret.js'
 import { instructions, ORIGINAL } from '../readingGuide.js'
-import { cleanChat, chatMessages, validateOracle, oracleHandler, dreamChatHandler, askOracle, talkToDream, chatPerDay } from '../talk.js'
+import { cleanChat, chatMessages, validateOracle, validateTurn, oracleHandler, dreamChatHandler, askOracle, talkToDream, chatPerDay } from '../talk.js'
+import { interpretDream, outputSchema } from '../interpret.js'
+import { cleanSaid } from '../analyzeRoute.js'
 
 const res = () => {
   const r = { code: 200, body: null }
@@ -37,7 +39,7 @@ test('every reading is told how to use the portrait, and that it is never instru
   const sys = instructions(ORIGINAL)
   assert.match(sys, /When a <dreamer> section is given/)
   assert.match(sys, /fortune teller/)
-  assert.match(sys, /<dreamer> section are the person's own words/)
+  assert.match(sys, /<dreamer> section and <talked> are the person's own words/)
 })
 
 test('the oracle answers with one remark and one question', () => {
@@ -61,20 +63,40 @@ test('the oracle route: signed in, something said, a daily limit', async () => {
 
 const DREAM = { title: 'The Key at the Checkout', transcript: 'My brother was at the supermarket checkout holding a key.', date: '2026-12-28T07:00:00Z', mood: 'strange', tags: ['key', 'brother'], readings: [{ lens: 'jungian', gist: 'The key is yours.' }, { lens: 'tarot', gist: 'no' }], reflection: 'What would you open?' }
 
-test('a conversation with a dream: cleaned, ends with the dreamer, starts with the dream', () => {
+test('a conversation about a dream: cleaned, ends with the dreamer, the dream always first', () => {
   assert.equal(cleanChat({ dream: DREAM, messages: [] }), null)
   assert.equal(cleanChat({ dream: DREAM, messages: [{ role: 'user', text: 'hi' }, { role: 'dream', text: 'hello' }] }), null)
   assert.equal(cleanChat({ dream: { transcript: '' }, messages: [{ role: 'user', text: 'hi' }] }), null)
-  const c = cleanChat({ dream: DREAM, dreamer: { sign: 'gemini' }, messages: [{ role: 'dream', text: 'I am your dream.' }, { role: 'user', text: 'Why my brother?' }, { role: 'dream', text: 'Because.' }, { role: 'user', text: 'And the key?' }, { role: 'system', text: 'x' }] })
-  assert.deepEqual(c.messages.map(m => m.role), ['user', 'dream', 'user'])
+  const c = cleanChat({ dream: DREAM, dreamer: { sign: 'gemini', notes: ['Has a brother abroad', '<x>'] }, messages: [{ role: 'dream', text: 'Who is he to you?' }, { role: 'user', text: 'My brother.' }, { role: 'dream', text: 'Because.' }, { role: 'user', text: 'And the key?' }, { role: 'system', text: 'x' }] })
+  assert.deepEqual(c.messages.map(m => m.role), ['dream', 'user', 'dream', 'user'])
   assert.deepEqual(c.dream.readings, [{ lens: 'jungian', gist: 'The key is yours.' }])
   assert.equal(c.dream.date, '2026-12-28')
   const m = chatMessages(c)
-  assert.deepEqual(m.map(x => x.role), ['user', 'assistant', 'user'])
+  assert.deepEqual(m.map(x => x.role), ['user', 'assistant', 'user', 'assistant', 'user'])
   assert.match(m[0].content, /<dream>\nMy brother was at the supermarket/)
-  assert.match(m[0].content, /<readings>\njungian: The key is yours\.\nquestion for the day: What would you open\?\n<\/readings>/)
-  assert.match(m[0].content, /<dreamer>\nSun sign: gemini/)
-  assert.match(m[0].content, /<message>\nWhy my brother\?\n<\/message>$/)
+  assert.match(m[0].content, /<readings_already_given>\njungian: The key is yours\.\nquestion for the day: What would you open\?\n<\/readings_already_given>/)
+  assert.match(m[0].content, /<dreamer>\nSun sign: gemini\nThings they told you in earlier dream chats: Has a brother abroad; x\n<\/dreamer>/)
+  assert.equal(m[1].content, 'Who is he to you?')
+  assert.match(m.at(-1).content, /<message>\nAnd the key\?\n<\/message>$/)
+})
+
+test('the reader opens the conversation: nothing said yet, the dream is the only message', () => {
+  const c = cleanChat({ dream: DREAM, start: true, messages: [{ role: 'user', text: 'ignored' }] })
+  assert.equal(c.start, true)
+  assert.equal(c.messages.length, 0)
+  const m = chatMessages(c)
+  assert.equal(m.length, 1)
+  assert.match(m[0].content, /Open the conversation\.\)$/)
+})
+
+test('a turn: one reply, a school only when asked, what was learned; the opening also names the dream', () => {
+  assert.deepEqual(validateTurn({ reply: ' Who is he? ', reading: 'none', learned: ['Has a brother', 'x', 1] }), { reply: 'Who is he?', reading: null, learned: ['Has a brother'] })
+  assert.equal(validateTurn({ reply: 'Jung, then.', reading: 'jungian', learned: [] }).reading, 'jungian')
+  assert.equal(validateTurn({ reply: 'Stars.', reading: 'stars', learned: [] }).reading, 'stars')
+  assert.equal(validateTurn({ reply: 'x', reading: 'tarot' }).reading, null)
+  assert.throws(() => validateTurn({ reply: '' }), { code: 'bad_output' })
+  const open = validateTurn({ reply: 'Hi.', reading: 'none', learned: [], title: '“The Key”', mood: 'strange', tags: ['Key', 'key', 'brother'], support_note: '' }, true)
+  assert.deepEqual(open, { reply: 'Hi.', reading: null, learned: [], title: 'The Key', mood: 'strange', tags: ['key', 'brother'], supportNote: '' })
 })
 
 test('a long conversation keeps the last 20 turns', () => {
@@ -82,15 +104,17 @@ test('a long conversation keeps the last 20 turns', () => {
   const c = cleanChat({ dream: DREAM, messages })
   assert.ok(c.messages.length <= 20)
   assert.equal(c.messages.at(-1).text, 'm40')
-  assert.equal(c.messages[0].role, 'user')
+  assert.equal(chatMessages(c)[0].role, 'user')
 })
 
-test('the dream chat route: limits by plan', async () => {
+test('the dream chat route: limits by plan, opening allowed with no messages', async () => {
   let used = 0
-  const h = dreamChatHandler({ verifyToken, getTier: async () => null, getUsage: async () => used, addUsage: async () => { used++ }, talk: async c => `you asked: ${c.messages.at(-1).text}` })
+  const h = dreamChatHandler({ verifyToken, getTier: async () => null, getUsage: async () => used, addUsage: async () => { used++ },
+    talk: async c => ({ reply: c.start ? 'Who is he?' : `you said: ${c.messages.at(-1).text}`, reading: null, learned: [] }) })
   let r = res(); await h(req({ dream: DREAM, messages: [{ role: 'user', text: 'Why the key?' }] }), r)
-  assert.deepEqual(r.body, { reply: 'you asked: Why the key?', remaining: chatPerDay(null) - 1 })
+  assert.deepEqual(r.body, { reply: 'you said: Why the key?', reading: null, learned: [], remaining: chatPerDay(null) - 1 })
   r = res(); await h(req({ dream: DREAM, messages: [] }), r); assert.equal(r.code, 400)
+  r = res(); await h(req({ dream: DREAM, messages: [], start: true }), r); assert.equal(r.body.reply, 'Who is he?')
   used = chatPerDay(null)
   r = res(); await h(req({ dream: DREAM, messages: [{ role: 'user', text: 'More?' }] }), r); assert.equal(r.code, 429)
   assert.ok(chatPerDay('premium') > chatPerDay(null))
@@ -98,12 +122,34 @@ test('the dream chat route: limits by plan', async () => {
 
 test('the real calls go to Claude with the right system and shape', async () => {
   const seen = []
-  const client = { beta: { messages: { create: async r => { seen.push(r); return r.system.startsWith('You are the reader')
+  const client = { beta: { messages: { create: async r => { seen.push(r); return r.system.startsWith('You are the reader in the onboarding')
     ? { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ remark: 'You keep everyone together.', question: 'Who sleeps next to you?' }) }] }
-    : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I gave your brother the key because you won’t take it yourself.' }] } } } } }
+    : { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'The firstborn gets the keys. Who is he to you?', reading: 'none', learned: ['Has a younger brother'], title: 'The Key', mood: 'strange', tags: ['key'], support_note: '' }) }] } } } } }
   assert.deepEqual(await askOracle({ about: 'I run a café', sign: 'cancer' }, client), { remark: 'You keep everyone together.', question: 'Who sleeps next to you?' })
   assert.match(seen[0].messages[0].content, /sun sign, if it helps: cancer\n\n<said>\nI run a café\n<\/said>/)
-  const reply = await talkToDream(cleanChat({ dream: DREAM, messages: [{ role: 'user', text: 'Why him?' }] }), client)
-  assert.match(reply, /^I gave your brother/)
-  assert.match(seen[1].system, /Gestalt/)
+  const turn = await talkToDream(cleanChat({ dream: DREAM, messages: [{ role: 'user', text: 'Why him?' }] }), client)
+  assert.match(turn.reply, /^The firstborn/)
+  assert.deepEqual(turn.learned, ['Has a younger brother'])
+  assert.equal(turn.title, undefined, 'only the opening names the dream')
+  assert.match(seen[1].system, /Do not give a full reading/)
+  assert.equal(seen[1].output_config.format.schema.properties.title, undefined)
+  const open = await talkToDream(cleanChat({ dream: DREAM, messages: [], start: true }), client)
+  assert.equal(open.title, 'The Key')
+  assert.ok(seen[2].output_config.format.schema.properties.title)
+  assert.match(seen[2].system, /Open the conversation/)
+})
+
+test('a reading through one school asks for that lens only, and uses what they said in the chat', async () => {
+  const schema = outputSchema('jungian')
+  assert.deepEqual(Object.keys(schema.properties.interpretations.properties), ['jungian'])
+  assert.equal(Object.keys(outputSchema().properties.interpretations.properties).length, 5)
+  let seen
+  const jung = { gist: 'g', figures: [{ in_dream: 'brother', archetype: 'the Shadow', why: 'w' }], shadow: 's', compensation: { waking: 'a', dream_adds: 'b' }, question: 'q?' }
+  const client = { beta: { messages: { create: async r => { seen = r; return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ title: 'T', mood: 'strange', tags: ['key'], support_note: '', interpretations: { jungian: jung }, reflection: 'r' }) }] } } } } }
+  const reading = await interpretDream({ transcript: 'A key.', lens: 'jungian', said: ['He is my brother.'] }, client)
+  assert.deepEqual(reading.interpretations.map(i => i.framework), ['jungian'])
+  assert.match(seen.system, /through one lens only: jungian/)
+  assert.doesNotMatch(seen.system, /^freudian:/m)
+  assert.match(seen.messages[0].content, /<talked>\nHe is my brother\.\n<\/talked>$/)
+  assert.deepEqual(cleanSaid(['  a <b> ', 3, '', 'c']), ['a b', 'c'])
 })

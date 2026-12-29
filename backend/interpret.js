@@ -5,7 +5,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { instructions, LENSES, ORIGINAL } from './readingGuide.js'
-import { LENS_SCHEMA, cleanLens } from './lenses.js'
+import { LENS_SCHEMA, LENSES as LENS_SHAPES, cleanLens } from './lenses.js'
 import { dreamerBlock } from './dreamer.js'
 
 export const FRAMEWORKS = LENSES
@@ -14,7 +14,8 @@ const MOODS = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
 // Models that accept server-side refusal fallbacks.
 const FALLBACK_MODELS = new Set(['claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-fable-5-1'])
 
-const OUTPUT_SCHEMA = {
+/** The answer's shape: all five lenses, or the one asked for in the dream chat */
+export const outputSchema = only => ({
   type: 'object',
   properties: {
     title: { type: 'string' },
@@ -22,18 +23,20 @@ const OUTPUT_SCHEMA = {
     tags: { type: 'array', items: { type: 'string' } },
     // Written before the readings: the app shows them as they are written, and somebody in a crisis should see this first
     support_note: { type: 'string' },
-    interpretations: LENS_SCHEMA,
+    interpretations: only
+      ? { type: 'object', properties: { [only]: LENS_SHAPES[only].schema }, required: [only], additionalProperties: false }
+      : LENS_SCHEMA,
     reflection: { type: 'string' },
   },
   required: ['title', 'mood', 'tags', 'support_note', 'interpretations', 'reflection'],
   additionalProperties: false,
-}
+})
 
 export class InterpretError extends Error {
   constructor(code, message) { super(message); this.code = code }
 }
 
-export function buildUserMessage({ transcript, dreamDate, mood, lucid, dob, dreamer }) {
+export function buildUserMessage({ transcript, dreamDate, mood, lucid, dob, dreamer, said }) {
   const context = [
     dreamDate && `Dreamt on: ${dreamDate}`,
     mood && `How it felt to the dreamer: ${mood}`,
@@ -41,11 +44,12 @@ export function buildUserMessage({ transcript, dreamDate, mood, lucid, dob, drea
     dob && `Dreamer's date of birth: ${dob}`,
   ].filter(Boolean).join('\n')
   const about = dreamerBlock(dreamer)
-  return `${context ? context + '\n\n' : ''}${about ? about + '\n\n' : ''}<dream>\n${transcript}\n</dream>`
+  const talked = said?.length ? `\n\n<talked>\n${said.join('\n')}\n</talked>` : ''
+  return `${context ? context + '\n\n' : ''}${about ? about + '\n\n' : ''}<dream>\n${transcript}\n</dream>${talked}`
 }
 
-/** Checks the model's JSON and returns a clean copy, or throws. */
-export function validateReading(raw) {
+/** Checks the model's JSON and returns a clean copy, or throws. With `only`, one lens is expected. */
+export function validateReading(raw, only) {
   const ok = raw && typeof raw === 'object'
     && typeof raw.title === 'string' && raw.title.trim()
     && MOODS.includes(raw.mood)
@@ -54,7 +58,7 @@ export function validateReading(raw) {
     && typeof raw.reflection === 'string'
     && typeof raw.support_note === 'string'
   if (!ok) throw new InterpretError('bad_output', 'The reading came back incomplete.')
-  const interpretations = FRAMEWORKS.map(f => cleanLens(f, raw.interpretations[f]))
+  const interpretations = (only ? [only] : FRAMEWORKS).map(f => cleanLens(f, raw.interpretations[f]))
   if (interpretations.some(i => !i)) throw new InterpretError('bad_output', 'The reading came back incomplete.')
   return {
     title: raw.title.trim(),
@@ -67,7 +71,8 @@ export function validateReading(raw) {
 }
 
 /**
- * @param {object} dream  { transcript, dreamDate?, mood?, lucid?, dob?, dreamer? } (dreamer from dreamer.js cleanDreamer)
+ * @param {object} dream  { transcript, dreamDate?, mood?, lucid?, dob?, dreamer?, lens?, said? } (dreamer from dreamer.js cleanDreamer)
+ *        lens: only this one (asked for in the dream chat); said: what they told the reader about this dream
  * @param {Anthropic} [client]  injectable for tests
  * @param {object} [how]
  * @param {object} [how.guide]  the instructions, model and effort (readingGuide.js)
@@ -77,11 +82,12 @@ export function validateReading(raw) {
  * @param {() => unknown} [how.onAgain]  the words so far don't count, it starts over
  */
 export async function interpretDream(dream, client = new Anthropic(), { guide = ORIGINAL, onSpent, onWords, onAgain } = {}) {
+  const only = FRAMEWORKS.includes(dream.lens) ? dream.lens : undefined
   const request = {
     model: guide.model,
     max_tokens: 16000,
-    output_config: { effort: guide.effort, format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
-    system: instructions(guide),
+    output_config: { effort: guide.effort, format: { type: 'json_schema', schema: outputSchema(only) } },
+    system: instructions(guide, only),
     messages: [{ role: 'user', content: buildUserMessage(dream) }],
   }
   if (FALLBACK_MODELS.has(guide.model)) {
@@ -90,7 +96,7 @@ export async function interpretDream(dream, client = new Anthropic(), { guide = 
     request.fallbacks = 'default'
   }
 
-  if (!onWords) return ask(() => client.beta.messages.create(request), guide, onSpent)
+  if (!onWords) return ask(() => client.beta.messages.create(request), guide, onSpent, only)
 
   let begun = false
   try {
@@ -98,17 +104,17 @@ export async function interpretDream(dream, client = new Anthropic(), { guide = 
       const stream = client.beta.messages.stream(request)
       stream.on('text', (_more, soFar) => { begun = true; onWords(soFar) })
       return stream.finalMessage()
-    }, guide, onSpent)
+    }, guide, onSpent, only)
   } catch (err) {
     // Once words were sent, the API no longer hands a refusal to another model, and an answer that breaks off
     // isn't tried again by itself. Asking once more, in one piece, does both.
     if (!err.brokeOff && !(begun && err.code === 'refusal')) throw err
     onAgain?.()
-    return ask(() => client.beta.messages.create(request), guide, onSpent)
+    return ask(() => client.beta.messages.create(request), guide, onSpent, only)
   }
 }
 
-async function ask(claude, guide, onSpent) {
+async function ask(claude, guide, onSpent, only) {
   let response
   try {
     response = await claude()
@@ -125,13 +131,13 @@ async function ask(claude, guide, onSpent) {
   }
 
   let reading, problem
-  try { reading = readingFrom(response) } catch (err) { problem = err }
+  try { reading = readingFrom(response, only) } catch (err) { problem = err }
   await onSpent?.({ model: response.model ?? guide.model, usage: response.usage, ok: !problem })
   if (problem) throw problem
   return reading
 }
 
-function readingFrom(response) {
+function readingFrom(response, only) {
   if (response.stop_reason === 'refusal') {
     throw new InterpretError('refusal', 'This dream could not be read.')
   }
@@ -148,5 +154,5 @@ function readingFrom(response) {
   } catch {
     throw new InterpretError('bad_output', 'The reading came back in the wrong format.')
   }
-  return validateReading(parsed)
+  return validateReading(parsed, only)
 }
