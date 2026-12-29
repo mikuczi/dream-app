@@ -1,334 +1,157 @@
+/* Dream map: every dream is a small door, lines join dreams that share a picture.
+   Lit doors share something, unlit ones stand on their own. One light, nothing glows. */
 .cs-screen {
   position: absolute;
   inset: 0;
-  background: var(--bg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-bottom: var(--nav-clearance);
+  background: var(--bg);
 }
 
-/* ── Header ──────────────────────────────────────────────── */
-.cs-header {
+.cs-back { position: absolute; top: var(--top); left: 14px; z-index: 3; }
+
+/* ── Head ────────────────────────────────────────────────── */
+.cs-head { flex: none; padding: calc(var(--top) + 60px) 20px 0; }
+.cs-eyebrow { font-size: 15px; color: var(--text-secondary); }
+.cs-title { margin-top: 8px; font-size: 36px; font-weight: 300; line-height: 1.06; letter-spacing: -0.03em; color: var(--text-primary); text-wrap: balance; }
+.cs-lede { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
+
+/* ── Filters: the same pills as the journal ──────────────── */
+.cs-filters { flex: none; display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.cs-chips { display: flex; gap: 8px; padding: 0 20px; }
+.cs-chips-scroll { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cs-chips-scroll::-webkit-scrollbar { display: none; }
+.cs-chip {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: calc(var(--top) + 4px) 16px 10px;
-  flex-shrink: 0;
-  z-index: 5;
-}
-
-.cs-back {
-  width: 36px; height: 36px;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--text-secondary); cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.cs-header-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.cs-title {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--text-primary);
-}
-
-.cs-subtitle {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-/* ── Filters ─────────────────────────────────────────────── */
-.cs-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 8px 16px 12px;
-  flex-shrink: 0;
-}
-
-.cs-time-tabs {
-  display: flex;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 2px;
-  gap: 2px;
-  align-self: flex-start;
-}
-
-.cs-time-tab {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-tertiary);
-  background: transparent;
-  border: none;
-  border-radius: 16px;
-  padding: 5px 12px;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-  -webkit-tap-highlight-color: transparent;
-}
-.cs-time-tab.active {
-  background: var(--bg-card);
-  color: var(--text-primary);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
-}
-
-.cs-mood-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.cs-mood-chip {
-  width: 32px; height: 32px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: transparent;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
   font-size: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.15s, background 0.15s;
-}
-.cs-mood-chip.active {
-  background: rgba(241, 227, 204,0.1);
-}
-
-.cs-mood-clear {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 4px 6px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  white-space: nowrap;
+  transition: transform 0.3s var(--ease-spring), background 0.2s ease, color 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
+.cs-chip svg { margin-left: -3px; }
+.cs-chip:active { transform: scale(0.96); }
+.cs-chip.is-on { background: var(--lamp); color: var(--on-lamp); }
 
-/* ── Canvas ──────────────────────────────────────────────── */
+/* ── The map ─────────────────────────────────────────────── */
 .cs-canvas-wrap {
   flex: 1;
-  overflow: hidden;
+  min-height: 0;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 4px 12px;
+  overflow: hidden;
 }
+/* While a dream is chosen the map moves up, so its door stays clear of the tile below */
+.cs-canvas { width: 100%; height: 100%; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; transform: translate3d(0, calc(-1 * var(--lift, 0%)), 0); transition: transform 0.7s var(--ease-out); }
 
-.cs-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
+.cs-edge {
+  stroke: var(--text-primary);
+  stroke-opacity: 0.16;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: fade-in 0.8s var(--ease-out) forwards;
+  animation-delay: var(--d, 0ms);
+  transition: stroke-opacity 0.4s ease, stroke 0.4s ease;
+}
+.cs-edge.is-faint { stroke-opacity: 0.08; }
+.cs-edge.is-lit { stroke: var(--lamp); stroke-opacity: 0.7; }
+.cs-edge.is-dim { stroke-opacity: 0.04; }
+
+.cs-node {
   cursor: pointer;
+  opacity: 0;
+  animation: fade-in 0.8s var(--ease-out) forwards;
+  animation-delay: var(--d, 0ms);
 }
-
-/* ── Empty state ─────────────────────────────────────────── */
-.cs-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 60px 40px;
-  text-align: center;
-  color: var(--text-primary);
+.cs-door {
+  fill: var(--text-primary);
+  fill-opacity: 0.2;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 0.6s var(--ease-out), fill-opacity 0.4s ease, opacity 0.4s ease;
 }
-
-.cs-empty-title {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.cs-empty-sub {
+.cs-node.is-lit .cs-door { fill: var(--lamp); fill-opacity: 0.9; }
+.cs-node.is-picked .cs-door { fill: var(--lamp); fill-opacity: 1; transform: scale(1.45, 1.12); }
+.cs-floor { fill: url(#cs-floor-light); opacity: 0; transition: opacity 0.6s var(--ease-out); }
+.cs-node.is-picked .cs-floor { opacity: 1; }
+.cs-lucid { fill: var(--lamp); transition: opacity 0.4s ease; }
+.cs-label {
   font-family: var(--font-ui);
-  font-size: 13px;
-  color: var(--text-tertiary);
-  line-height: 1.6;
-  margin: 0;
-  max-width: 240px;
+  font-size: 26px;
+  fill: var(--text-secondary);
+  /* a rim of night around the letters, so lines never run through a name */
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 10px;
+  stroke-linejoin: round;
+  transition: opacity 0.4s ease;
 }
+.cs-node.is-picked .cs-label { fill: var(--text-primary); }
+.cs-node.is-dim :is(.cs-door, .cs-lucid, .cs-label) { opacity: 0.25; }
 
-/* ── Legend ──────────────────────────────────────────────── */
-.cs-legend {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px 12px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  border-top: 1px solid var(--border);
-}
+/* ── Key ─────────────────────────────────────────────────── */
+.cs-key { flex: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 6px 20px 8px; font-size: 14px; color: var(--text-secondary); }
+.cs-key span { display: inline-flex; align-items: center; gap: 8px; }
+.cs-key-door { width: 6px; height: 15px; border-radius: 1.5px; background: var(--text-primary); opacity: 0.2; }
+.cs-key-door.is-lit { background: var(--lamp); opacity: 0.9; }
+.cs-key-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lamp); }
 
-.cs-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
+/* ── Empty ───────────────────────────────────────────────── */
+.cs-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 20px; text-align: center; color: var(--text-tertiary); }
+.cs-empty-title { margin-top: 8px; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; color: var(--text-primary); }
+.cs-empty-sub { max-width: 280px; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
 
-.cs-legend-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  opacity: 0.8;
-}
-
-.cs-legend-label {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  text-transform: capitalize;
-}
-
-.cs-legend-count {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  opacity: 0.6;
-}
-
-/* ── Bottom sheet scrim ──────────────────────────────────── */
-.cs-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-}
-
-/* ── Bottom sheet ────────────────────────────────────────── */
+/* ── The chosen dream: a tile that floats above the tab bar ─ */
 .cs-sheet {
   position: absolute;
-  bottom: 0;
-  left: 0; right: 0;
-  background: var(--bg-card);
-  border-top: 1px solid var(--border);
-  border-radius: 20px 20px 0 0;
-  z-index: 21;
-  padding: 12px 20px 40px;
-  animation: cs-sheet-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes cs-sheet-in {
-  from { transform: translateY(100%); opacity: 0; }
-  to   { transform: translateY(0);    opacity: 1; }
-}
-
-.cs-sheet-handle {
-  width: 36px; height: 4px;
-  border-radius: 2px;
-  background: var(--border-strong);
-  margin: 0 auto 16px;
-}
-
-.cs-sheet-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.cs-sheet-mood-icon {
-  font-size: 24px;
-  line-height: 1;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.cs-sheet-meta {
-  flex: 1;
-}
-
-.cs-sheet-title {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--text-primary);
-  margin: 0 0 3px;
-  line-height: 1.2;
-}
-
-.cs-sheet-date {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin: 0;
-}
-
-.cs-sheet-conn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 6px 10px;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+  z-index: 5;
+  padding: 20px 20px 16px;
+  border-radius: var(--radius-xl);
+  background: var(--bg-elevated);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  flex-shrink: 0;
+  animation: rise-in 0.45s var(--ease-out) both;
 }
-
-.cs-sheet-conn-val {
-  font-family: var(--font-ui);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1;
-}
-
-.cs-sheet-conn-label {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.cs-sheet-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.cs-sheet-tag {
-  font-family: var(--font-ui);
-  font-size: 12px;
+.cs-sheet-when { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 14px; color: var(--text-secondary); }
+.cs-sheet-when span { display: inline-flex; align-items: center; gap: 6px; }
+.cs-sheet-title { margin-top: 6px; font-size: 26px; font-weight: 300; line-height: 1.1; letter-spacing: -0.025em; color: var(--text-primary); text-wrap: balance; }
+.cs-sheet-shares { margin-top: 8px; font-size: 16px; line-height: 1.45; color: var(--text-primary); text-wrap: pretty; }
+.cs-sheet-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.cs-sheet-tags span { padding: 5px 12px; border-radius: 999px; font-size: 14px; color: var(--text-secondary); background: var(--bg-card); }
+.cs-sheet-do { display: flex; gap: 10px; margin-top: 16px; }
+.cs-sheet-do .btn-quiet { flex: 1; }
+.cs-sheet-close {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   color: var(--text-secondary);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 3px 10px;
+  background: var(--bg-card);
+  transition: transform 0.3s var(--ease-spring);
+}
+.cs-sheet-close:active { transform: scale(0.96); }
+
+@media (max-width: 359px) {
+  .cs-title { font-size: 31px; }
 }
 
-.cs-sheet-reasons {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin: 0 0 16px;
-  line-height: 1.5;
+@media (prefers-reduced-motion: reduce) {
+  .cs-node, .cs-edge, .cs-sheet { animation: none; opacity: 1; }
+  .cs-door, .cs-floor, .cs-edge, .cs-canvas { transition: none; }
 }
-
-.cs-sheet-open {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 48px;
-  border-radius: 12px;
-  background: var(--text-primary);
-  color: var(--bg);
-  font-family: var(--font-ui);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-.cs-sheet-open:active { opacity: 0.85; }
