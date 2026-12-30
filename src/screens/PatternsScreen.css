@@ -27,8 +27,8 @@
 .pt-carry h2 { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--text-secondary); }
 .pt-carry ul { list-style: none; margin-top: 8px; display: grid; gap: 8px; font-size: 17px; line-height: 1.3; }
 
-/* The dashboard */
-.pt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 40px; }
+/* The tiles under the calendar */
+.pt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 36px; }
 .pt-tile { display: flex; flex-direction: column; min-width: 0; min-height: 178px; padding: 16px; border-radius: var(--radius-lg); background: var(--bg-elevated); text-align: left; }
 button.pt-tile { transition: background 0.2s ease; }
 button.pt-tile:active { background: var(--bg-card); }
@@ -45,16 +45,14 @@ button.pt-tile:active { background: var(--bg-card); }
 
 .pt-felt { display: flex; flex-wrap: wrap; gap: 6px 8px; height: 56px; align-content: flex-start; color: var(--text-tertiary); }
 .pt-felt .is-most { color: var(--lamp); }
-.pt-nights { display: flex; align-items: flex-end; gap: 3px; height: 56px; }
-.pt-nights i { flex: 1; height: 36%; border-radius: 2px; background: rgba(243, 236, 225, 0.14); transform-origin: bottom; }
-.pt-nights .is-lit { height: 100%; background: var(--lamp); animation: door-up 0.6s var(--ease-out) var(--d) both; }
-@keyframes door-up { from { transform: scaleY(0.36); opacity: 0.2; } }
 .pt-moon { width: 56px; height: 56px; }
 .pt-moon circle { fill: rgba(243, 236, 225, 0.1); }
 .pt-moon path { fill: var(--lamp); }
-.pt-map { width: 100%; height: 56px; }
-.pt-map line { stroke: rgba(243, 236, 225, 0.28); stroke-width: 1; }
-.pt-map circle { fill: var(--lamp); }
+/* A small picture of the real map, on the right of its tile like the twin's doors */
+.pt-map { flex: none; width: 132px; height: 132px; }
+.pt-map line { stroke: rgba(243, 236, 225, 0.22); stroke-width: 0.5; }
+.pt-map rect { fill: var(--lamp); }
+.pt-map circle { fill: var(--lamp); opacity: 0.45; }
 
 /* What else was there */
 .pt-came { margin-top: 44px; }
@@ -88,4 +86,4 @@ button.pt-tile:active { background: var(--bg-card); }
 .pt-none .btn-primary { margin-top: 26px; }
 
 @media (max-width: 359px) { .pt-reading h1 { font-size: 40px; } .pt-tile-twin { padding: 16px; } .pt-twin-say { font-size: 21px; } }
-@media (prefers-reduced-motion: reduce) { .pt-doors button, .pt-came-head i, .pt-came-head svg { transition: none; } .pt-nights .is-lit, .pt-quote-main, .pt-came-body { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pt-doors button, .pt-came-head i, .pt-came-head svg { transition: none; } .pt-quote-main, .pt-came-body { animation: none; } }

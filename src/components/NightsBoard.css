@@ -1,0 +1,55 @@
+/* The dashboard inside Patterns: a finding, the month as doors with each dream's picture, the symbols as words */
+.nb { margin-top: 44px; }
+.nb-eyebrow { font-size: 15px; color: var(--text-secondary); }
+.nb .nb-finding { margin-top: 6px; font-size: 28px; font-weight: 300; line-height: 1.12; letter-spacing: -0.025em; text-wrap: balance; }
+.nb-facts { display: flex; flex-wrap: wrap; gap: 2px 0; margin-top: 10px; font-size: 15px; line-height: 1.45; color: var(--text-secondary); }
+.nb-facts span + span::before { content: '·'; margin: 0 8px; color: var(--text-tertiary); }
+
+.nb-month { display: flex; align-items: center; justify-content: space-between; margin: 22px -10px 0; }
+.nb-month p { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+.nb-month button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--text-secondary); transition: transform 0.3s var(--ease-spring), opacity 0.2s ease; }
+.nb-month button:active { transform: scale(0.9); }
+.nb-month button:disabled { opacity: 0.2; }
+.nb-month svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.nb-days, .nb-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.nb-days { margin-top: 4px; font-size: 13px; color: var(--text-secondary); text-align: center; }
+.nb-grid { margin-top: 8px; animation: fade-in 0.4s ease both; }
+
+/* A night is a door. With a dream its picture is in it; without one it stays almost dark. */
+.nb-day {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  min-width: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: rgba(243, 236, 225, 0.06) center / cover no-repeat;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.nb-day b { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 12px; font-weight: 400; line-height: 1; text-align: center; color: var(--text-tertiary); }
+.nb-day.is-ahead { opacity: 0.4; }
+.nb-day.is-today { box-shadow: inset 0 0 0 1px var(--lamp); }
+.nb-day.is-today b { color: var(--lamp); }
+
+.nb-day.has-dream { cursor: pointer; transition: transform 0.3s var(--ease-spring), opacity 0.2s ease; }
+.nb-day.has-dream:active { transform: scale(0.94); opacity: 0.8; }
+/* The day's number stays readable on any picture */
+.nb-day.has-dream::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(180deg, transparent, var(--bg)); opacity: 0.86; }
+.nb-day.has-dream b { z-index: 1; font-weight: 500; color: var(--text-primary); }
+.nb-day.is-plain { background: var(--lamp); }
+.nb-day.is-plain::after { display: none; }
+.nb-day.is-plain b { color: var(--on-lamp); }
+/* More than one dream that night */
+.nb-day em { position: absolute; z-index: 1; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 11px; font-style: normal; font-weight: 600; line-height: 16px; text-align: center; color: var(--on-lamp); background: var(--lamp); }
+.nb-out { display: block; }
+
+.nb-words { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--border); }
+.nb-words h3 { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+.nb-words p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 8px; }
+.nb-words span { font-size: 24px; font-weight: 300; line-height: 1.25; letter-spacing: -0.02em; color: var(--text-primary); }
+.nb-words .is-first { color: var(--lamp); }
+.nb-words small { margin-left: 5px; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--text-secondary); }
+
+@media (prefers-reduced-motion: reduce) { .nb-grid { animation: none; } }

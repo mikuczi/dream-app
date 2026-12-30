@@ -1,7 +1,9 @@
-import { useState, useMemo, useCallback, type CSSProperties } from 'react'
+import { useState, useMemo, useRef, useLayoutEffect, type CSSProperties } from 'react'
 import './DreamConstellationScreen.css'
 import type { Dream } from '../types/dream'
-import { buildConstellation, type DreamNode } from '../utils/dreamConstellation'
+import { buildDreamMap, linksOf, sharedWith, markLabel, markName, MAP_MAX } from '../lib/dreamMap'
+import { dreamFace } from '../lib/dreamFace'
+import { DreamMapCanvas, type MapView } from '../components/DreamMapCanvas'
 import { MoodMark } from '../components/MoodMark'
 import { DoorMark } from '../components/DoorMark'
 import { whenTold } from '../lib/reading'
@@ -9,6 +11,8 @@ import { t, plural } from '../lib/i18n'
 
 interface DreamConstellationScreenProps {
   dreams: Dream[]
+  /** The look they chose for their dream pictures: a dream without its own picture gets the app's one in that look */
+  pictureStyle?: string
   onOpenDream: (dreamId: string) => void
   onBack: () => void
 }
@@ -25,20 +29,25 @@ const MOOD_WORD: Record<string, string> = { peaceful: 'Peaceful', joyful: 'Joyfu
 const wait = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
 const andList = (w: string[]) => (w.length < 2 ? w[0] ?? '' : `${w.slice(0, -1).join(', ')} ${t('and')} ${w[w.length - 1]}`)
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const face = (url?: string): CSSProperties | undefined => (url ? { backgroundImage: `url("${url.replace(/"/g, '%22')}")` } : undefined)
 
-/** Every dream is a small door: taller when it shares more with the others */
-function doorSize(n: DreamNode) {
-  const h = 20 + Math.min(n.connectionCount * 4, 24)
-  return { w: h * 0.4, h }
-}
-
-export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamConstellationScreenProps) {
-  const [timeframe,   setTimeframe]   = useState<Timeframe>('all')
-  const [moodFilter,  setMoodFilter]  = useState<string | null>(null)
-  const [selectedNode, setSelectedNode] = useState<DreamNode | null>(null)
+/**
+ * The dream map: every dream is a door with its picture in it. Dreams that share a symbol or a theme stand together
+ * in one soft light and are joined by a line that says what they share. Drag, pinch, tap a dream.
+ */
+export function DreamConstellationScreen({ dreams, pictureStyle, onOpenDream, onBack }: DreamConstellationScreenProps) {
+  const [timeframe, setTimeframe] = useState<Timeframe>('all')
+  const [moodFilter, setMoodFilter] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [moved, setMoved] = useState(false)
+  const [inset, setInset] = useState({ top: 300, bottom: 110 })
+  const view = useRef<MapView>(null)
+  const screen = useRef<HTMLDivElement>(null)
+  const head = useRef<HTMLElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
 
   const filtered = useMemo(() => {
-    let ds = [...dreams].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    let ds = dreams
     if (timeframe !== 'all') {
       const cutoff = Date.now() - (timeframe === '7d' ? 7 : 30) * 86400_000
       ds = ds.filter(d => new Date(d.createdAt).getTime() > cutoff)
@@ -47,211 +56,152 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
     return ds
   }, [dreams, timeframe, moodFilter])
 
-  const { nodes, edges } = useMemo(() => buildConstellation(filtered), [filtered])
+  const map = useMemo(() => buildDreamMap(filtered), [filtered])
+  const pictures = useMemo(() => map.nodes.map(n => dreamFace(n.dream, pictureStyle)), [map, pictureStyle])
+  const at = picked ? map.nodes.findIndex(n => n.id === picked) : -1
+  const selected = at >= 0 ? at : null
+  const node = selected === null ? null : map.nodes[selected]
 
-  const nodeMap = useMemo(() => {
-    const m: Record<string, DreamNode> = {}
-    nodes.forEach(n => { m[n.id] = n })
-    return m
-  }, [nodes])
+  const links = useMemo(() => (selected === null ? [] : linksOf(map, selected)), [map, selected])
+  const shared = useMemo(() => (selected === null ? [] : sharedWith(map, selected)), [map, selected])
 
-  // The picture that comes back most often on this map, for the headline
-  const returning = useMemo(() => {
-    const count = new Map<string, number>()
-    nodes.forEach(n => new Set(n.tags.map(t => t.toLowerCase())).forEach(t => count.set(t, (count.get(t) ?? 0) + 1)))
-    const [tag, n] = [...count.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
-    return n >= 2 ? { tag, n } : null
-  }, [nodes])
+  // The map keeps what matters between the words above and the tab bar (or the chosen dream's tile) below
+  useLayoutEffect(() => {
+    const measure = () => {
+      const all = screen.current?.getBoundingClientRect()
+      if (!all) return
+      const top = node || moved ? 96 : Math.round((head.current?.getBoundingClientRect().bottom ?? all.top + 300) - all.top) - 18
+      const bottom = node && sheet.current ? Math.round(all.bottom - sheet.current.getBoundingClientRect().top) + 10 : 112
+      setInset(was => (was.top === top && was.bottom === bottom ? was : { top, bottom }))
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    if (screen.current) watch.observe(screen.current)
+    if (head.current) watch.observe(head.current)
+    if (sheet.current) watch.observe(sheet.current)
+    return () => watch.disconnect()
+  }, [node, map, moved])
 
-  // Names only for the most connected few, so the map stays quiet
-  const named = useMemo(() => new Set(
-    [...nodes].filter(n => n.connectionCount >= 2).sort((a, b) => b.connectionCount - a.connectionCount).slice(0, 3).map(n => n.id),
-  ), [nodes])
-
-  const related = useMemo(() => {
-    const s = new Set<string>()
-    if (selectedNode) edges.forEach(e => {
-      if (e.fromId === selectedNode.id) s.add(e.toId)
-      if (e.toId === selectedNode.id) s.add(e.fromId)
-    })
-    return s
-  }, [edges, selectedNode])
-
-  const handleNodeClick = useCallback((n: DreamNode) => {
-    setSelectedNode(prev => prev?.id === n.id ? null : n)
-  }, [])
-
-  function handleSvgClick(e: React.MouseEvent<SVGSVGElement>) {
-    const svg = e.currentTarget
-    const ctm = svg.getScreenCTM()
-    if (!ctm) return
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
-    const hit = nodes.find(n => {
-      const dx = n.x - p.x, dy = n.y - p.y
-      return Math.sqrt(dx * dx + dy * dy) <= doorSize(n).h / 2 + 16
-    })
-    setSelectedNode(hit ?? null)
-  }
-
-  function handleOpenSelected() {
-    if (!selectedNode) return
-    const dream = dreams.find(d => d.id === selectedNode.id)
-    if (dream) onOpenDream(selectedNode.id)
-    setSelectedNode(null)
-  }
-
-  const edgeCount = edges.filter(e => e.weight >= 1).length
-  const lucid = nodes.some(n => n.isLucid)
-
-  const sharedTags = selectedNode ? edges
-    .filter(e => e.fromId === selectedNode.id || e.toId === selectedNode.id)
-    .flatMap(e => e.reasons)
-    .filter((v, i, a) => a.indexOf(v) === i && selectedNode.tags.includes(v))
-    .slice(0, 4) : []
-  const otherTags = selectedNode ? selectedNode.tags.filter(tag => !sharedTags.includes(tag)).slice(0, 6) : []
+  const linked = map.nodes.filter(n => n.degree > 0).length
+  const stars = !map.scattered && map.nodes.some(n => n.group < 0)
+  const lucid = map.nodes.some(n => n.dream.lucid)
+  const count = plural(map.nodes.length, '{n} dream', '{n} dreams')
+  const lede = map.nodes.length === 0 ? t('Nothing on the map yet.')
+    : map.nodes.length === 1 ? t('One dream so far. Tell another and see what they share.')
+    : linked === 0 ? `${count}. ${t('Nothing links them yet.')}`
+    : `${count}, ${t('{n} share something. Tap one.', { n: linked })}`
 
   const shares = (() => {
-    if (!selectedNode) return ''
-    const n = selectedNode.connectionCount
-    const tags = sharedTags
-    if (tags.length) return plural(n, 'Shares {tags} with one other dream.', 'Shares {tags} with {n} other dreams.', { tags: andList(tags) })
-    if (n > 0) return plural(n, 'Felt like one other dream.', 'Felt like {n} other dreams.')
+    if (!node) return ''
+    const words = shared.slice(0, 3).map(s => markName(s.mark))
+    if (words.length) return plural(node.degree, 'Shares {tags} with one other dream.', 'Shares {tags} with {n} other dreams.', { tags: andList(words) })
     return t('Shares nothing with the others yet.')
   })()
 
+  const choose = (index: number | null) => setPicked(index === null ? null : map.nodes[index]?.id ?? null)
+  const reset = () => { setPicked(null); setMoved(false) }
+  // Choosing a dream is not moving the map: closing it brings the words back
+  const whole = () => { view.current?.fit(); setMoved(false) }
+
   return (
-    <div className="cs-screen">
+    <div className={`cs-screen ${node || moved ? 'is-away' : ''}`} ref={screen}>
+      {map.nodes.length > 0 && (
+        <DreamMapCanvas ref={view} map={map} pictures={pictures} selected={selected} onSelect={choose} inset={inset} onMoved={setMoved}
+          label={t('Your dreams as doors, joined by the pictures they share')} />
+      )}
+
       <button className="cs-back glass glass-circle" onClick={onBack} aria-label={t('Back')}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
 
-      <header className="cs-head">
+      <header className="cs-head" ref={head} aria-hidden={node || moved ? true : undefined}>
         <p className="cs-eyebrow rise">{t('Dream map')}</p>
         <h1 className="cs-title rise" style={wait(60)}>
-          {returning ? t('{what} keeps coming back.', { what: capital(returning.tag) }) : t('Dreams that share a picture.')}
+          {map.lead ? t('{what} keeps coming back.', { what: markLabel(map.lead.mark) }) : t('Dreams that share a picture.')}
         </h1>
-        <p className="cs-lede rise" style={wait(120)}>
-          {nodes.length === 0 ? t('Nothing on the map yet.')
-            : `${plural(nodes.length, '{n} dream', '{n} dreams')}, ${plural(edgeCount, '{n} link between them.', '{n} links between them.')}`}
-        </p>
-      </header>
+        <p className="cs-lede rise" style={wait(120)}>{lede}</p>
 
-      <div className="cs-filters rise" style={wait(180)}>
-        <div className="cs-chips" role="group" aria-label={t('When')}>
+        <div className="cs-chips rise" style={wait(180)} role="group" aria-label={`${t('When')}, ${t('How it felt')}`}>
           {TIMES.map(time => (
-            <button key={time.id} className={`cs-chip ${timeframe === time.id ? 'is-on' : ''}`} aria-pressed={timeframe === time.id}
-              onClick={() => { setTimeframe(time.id); setSelectedNode(null) }}>
+            <button key={time.id} className={`cs-chip ${timeframe === time.id ? 'is-on' : ''}`} aria-pressed={timeframe === time.id} tabIndex={node || moved ? -1 : 0}
+              onClick={() => { setTimeframe(time.id); reset() }}>
               {t(time.label)}
             </button>
           ))}
-        </div>
-        <div className="cs-chips cs-chips-scroll" role="group" aria-label={t('How it felt')}>
+          <i className="cs-chips-gap" aria-hidden="true" />
           {ALL_MOODS.map(m => {
             const on = moodFilter === m
             return (
-              <button key={m} className={`cs-chip ${on ? 'is-on' : ''}`} aria-pressed={on}
-                onClick={() => { setMoodFilter(on ? null : m); setSelectedNode(null) }}>
+              <button key={m} className={`cs-chip ${on ? 'is-on' : ''}`} aria-pressed={on} tabIndex={node || moved ? -1 : 0}
+                onClick={() => { setMoodFilter(on ? null : m); reset() }}>
                 <MoodMark mood={m} size={18} />{t(MOOD_WORD[m])}
               </button>
             )
           })}
         </div>
-      </div>
+      </header>
 
-      <div className="cs-canvas-wrap">
-        {nodes.length === 0 ? (
-          <div className="cs-empty rise">
-            <DoorMark size={84} lit={false} />
-            <p className="cs-empty-title">{t('No dreams here.')}</p>
-            <p className="cs-empty-sub">
-              {dreams.length === 0
-                ? t('Tell a few dreams. The ones that share a picture find each other here.')
-                : t('Nothing for this time and feeling. Try a longer time or another feeling.')}
-            </p>
-          </div>
-        ) : (
-          <svg className="cs-canvas" style={{ '--lift': `${selectedNode ? Math.max(0, (selectedNode.y - 330) / 8) : 0}%` } as CSSProperties} viewBox="0 0 800 800" onClick={handleSvgClick} role="img" aria-label={t('Your dreams as doors, joined by the pictures they share')}>
-            <defs>
-              <linearGradient id="cs-floor-light" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="var(--lamp)" stopOpacity="0.4" />
-                <stop offset="1" stopColor="var(--lamp)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {edges.map((e, i) => {
-              const a = nodeMap[e.fromId]
-              const b = nodeMap[e.toId]
-              if (!a || !b) return null
-              const lit = selectedNode?.id === e.fromId || selectedNode?.id === e.toId
-              return (
-                <line
-                  key={e.id}
-                  className={`cs-edge ${lit ? 'is-lit' : ''} ${selectedNode && !lit ? 'is-dim' : ''} ${e.weight < 1 ? 'is-faint' : ''}`}
-                  style={wait(420 + i * 8)}
-                  x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                  strokeWidth={e.weight >= 2 ? 2.6 : 1.8}
-                />
-              )
-            })}
-
-            {nodes.map((n, i) => {
-              const { w, h } = doorSize(n)
-              const isSelected = selectedNode?.id === n.id
-              const dim = selectedNode && !isSelected && !related.has(n.id)
-              const showName = isSelected || (selectedNode ? related.has(n.id) : named.has(n.id))
-              return (
-                <g
-                  key={n.id}
-                  data-node={n.id}
-                  className={`cs-node ${n.connectionCount > 0 ? 'is-lit' : ''} ${isSelected ? 'is-picked' : ''} ${dim ? 'is-dim' : ''}`}
-                  style={wait(260 + i * 40)}
-                  onClick={ev => { ev.stopPropagation(); handleNodeClick(n) }}
-                >
-                  <circle cx={n.x} cy={n.y} r={h / 2 + 16} fill="transparent" />
-                  {/* Light falling on the floor, only under the chosen door */}
-                  <path className="cs-floor" d={`M${n.x - w / 2} ${n.y + h / 2}L${n.x + w / 2} ${n.y + h / 2}L${n.x + w * 1.6} ${n.y + h / 2 + h * 0.5}L${n.x - w * 1.6} ${n.y + h / 2 + h * 0.5}Z`} />
-                  <rect className="cs-door" x={n.x - w / 2} y={n.y - h / 2} width={w} height={h} rx={3} />
-                  {n.isLucid && <circle className="cs-lucid" cx={n.x} cy={n.y - h / 2 - 10} r={4} />}
-                  {showName && (
-                    <text className="cs-label" x={n.x < 200 ? n.x - w / 2 : n.x > 600 ? n.x + w / 2 : n.x} y={n.y + h / 2 + (isSelected ? h * 0.5 + 30 : 32)}
-                      textAnchor={n.x < 200 ? 'start' : n.x > 600 ? 'end' : 'middle'}>
-                      {n.title.length > 22 ? n.title.slice(0, 20).trimEnd() + '…' : n.title}
-                    </text>
-                  )}
-                </g>
-              )
-            })}
-          </svg>
-        )}
-      </div>
-
-      {nodes.length > 0 && (
-        <div className="cs-key rise" style={wait(240)}>
-          <span><i className="cs-key-door is-lit" />{t('Shares a picture')}</span>
-          <span><i className="cs-key-door" />{t('On its own')}</span>
-          {lucid && <span><i className="cs-key-dot" />{t('Lucid')}</span>}
+      {map.nodes.length === 0 && (
+        <div className="cs-empty rise">
+          <DoorMark size={84} lit={false} />
+          <p className="cs-empty-title">{t('No dreams here.')}</p>
+          <p className="cs-empty-sub">
+            {dreams.length === 0
+              ? t('Tell a few dreams. The ones that share a picture find each other here.')
+              : t('Nothing for this time and feeling. Try a longer time or another feeling.')}
+          </p>
         </div>
       )}
 
-      {selectedNode && (
-        <div className="cs-sheet" key={selectedNode.id} role="dialog" aria-label={selectedNode.title}>
-          <p className="cs-sheet-when">
-            {whenTold(selectedNode.createdAt)}
-            {selectedNode.mood && <span><MoodMark mood={selectedNode.mood} size={16} />{MOOD_WORD[selectedNode.mood] ? t(MOOD_WORD[selectedNode.mood]) : capital(selectedNode.mood)}</span>}
-            {selectedNode.isLucid && <span>{t('Lucid')}</span>}
+      {map.nodes.length > 0 && !node && (
+        <div className="cs-foot rise" style={wait(240)}>
+          <p className="cs-key">
+            {!moved && stars && <span><i className="cs-key-star" />{t('On its own')}</span>}
+            {!moved && lucid && <span><i className="cs-key-dot" />{t('Lucid')}</span>}
+            {!moved && filtered.length > MAP_MAX && <span>{t('Your newest {n} dreams', { n: MAP_MAX })}</span>}
           </p>
-          <p className="cs-sheet-title">{selectedNode.title}</p>
-          <p className="cs-sheet-shares">{shares}</p>
-          {otherTags.length > 0 && (
-            <div className="cs-sheet-tags">
-              {otherTags.map(tag => <span key={tag}>{tag}</span>)}
+          {moved && <button className="cs-whole" onClick={whole}>{t('Whole map')}</button>}
+        </div>
+      )}
+
+      {/* The same dreams as a list, for a screen reader or a keyboard: the picture above can't be read */}
+      {map.nodes.length > 0 && (
+        <ul className="cs-list">
+          {map.nodes.map((n, i) => <li key={n.id}><button onClick={() => choose(i)}>{n.dream.title}</button></li>)}
+        </ul>
+      )}
+
+      {node && (
+        <div className="cs-sheet" key={node.id} ref={sheet} role="dialog" aria-label={node.dream.title}>
+          <div className="cs-sheet-top">
+            <i className={`cs-sheet-pic ${pictures[selected!] ? '' : 'is-plain'}`} style={face(pictures[selected!])} />
+            <div className="cs-sheet-what">
+              <p className="cs-sheet-when">
+                {whenTold(node.dream.createdAt)}
+                {node.dream.mood && <span><MoodMark mood={node.dream.mood} size={16} />{MOOD_WORD[node.dream.mood] ? t(MOOD_WORD[node.dream.mood]) : capital(node.dream.mood)}</span>}
+                {node.dream.lucid && <span>{t('Lucid')}</span>}
+              </p>
+              <p className="cs-sheet-title">{node.dream.title}</p>
             </div>
-          )}
-          <div className="cs-sheet-do">
-            <button className="btn-quiet" onClick={handleOpenSelected}>{t('Open dream')}</button>
-            <button className="cs-sheet-close" onClick={() => setSelectedNode(null)} aria-label={t('Close')}>
+            <button className="cs-sheet-close" onClick={() => setPicked(null)} aria-label={t('Close')}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </div>
+
+          <p className="cs-sheet-shares">{shares}</p>
+
+          {links.length > 0 && (
+            <div className="cs-sheet-links" role="list" aria-label={t('Linked dreams')}>
+              {links.slice(0, 12).map(({ link, other }) => (
+                <button key={link.id} role="listitem" onClick={() => choose(other)}>
+                  <i className={pictures[other] ? '' : 'is-plain'} style={face(pictures[other])} />
+                  <span>{map.nodes[other].dream.title}<small>{link.shared.slice(0, 2).map(markName).join(', ')}</small></span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <button className="btn-quiet" onClick={() => { onOpenDream(node.id); setPicked(null) }}>{t('Open dream')}</button>
         </div>
       )}
     </div>

@@ -57,7 +57,7 @@ import type { DreamCircle }     from './screens/DreamCircleScreen'
 import {
   TwinScreen, PaywallScreen, RecordingScreen, LogScreen, InviteScreen,
   NotificationsScreen, PeopleScreen, GalleryScreen, MySymbolsScreen, MyCharactersScreen,
-  MyPlacesScreen, CollectionsScreen, DashboardScreen, DreamerDigestScreen, DraftsScreen,
+  MyPlacesScreen, CollectionsScreen, DreamerDigestScreen, DraftsScreen,
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
   SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
   AddDreamsScreen, AnalyticsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
@@ -103,7 +103,7 @@ function loadUser(): User | null {
 // Screens opened from Patterns get a back button that returns there
 const SUB_PARENT: Partial<Record<ActiveView, ActiveView>> = {
   gallery: 'patterns', symbols: 'patterns', characters: 'patterns', places: 'patterns',
-  collections: 'patterns', dashboard: 'patterns', digest: 'patterns', drafts: 'patterns',
+  collections: 'patterns', digest: 'patterns', drafts: 'patterns',
   bookmarks: 'patterns', insights: 'patterns', ask: 'patterns', library: 'patterns',
 }
 
@@ -1350,13 +1350,12 @@ export function App() {
       <Suspense fallback={<div className="app-lazy-fallback" />}>
       <div className={`tab-content ${subParent ? 'is-sub' : ''}`}>
         <div className="tab-view" key={activeView}>
-        {activeView === 'patterns'    && <PatternsScreen dreams={patternDreams} pictureStyle={settings.imageStyle} older={dreams.length - patternDreams.length} onPlan={SHOW_PLAN ? () => setPaywallOpen(true) : undefined} twin={adult ? { found: settings.twin ? twin : null, on: Boolean(settings.twin), pictures } : null} onTwin={() => setTwinOpen(true)} onOpenDream={handleOpenDream} onOpen={v => setActiveView(v)} onSearch={() => setSearchOpen(true)} onRecord={openRecording} />}
+        {activeView === 'patterns'    && <PatternsScreen dreams={patternDreams} all={dreams} pictureStyle={settings.imageStyle} older={dreams.length - patternDreams.length} onPlan={SHOW_PLAN ? () => setPaywallOpen(true) : undefined} twin={adult ? { found: settings.twin ? twin : null, on: Boolean(settings.twin), pictures } : null} onTwin={() => setTwinOpen(true)} onOpenDream={handleOpenDream} onOpen={v => setActiveView(v)} onSearch={() => setSearchOpen(true)} onRecord={openRecording} />}
         {activeView === 'gallery'     && <GalleryScreen dreams={dreams} onOpenDream={handleOpenDream} />}
         {activeView === 'symbols'     && <MySymbolsScreen dreams={patternDreams} />}
         {activeView === 'characters'  && <MyCharactersScreen dreams={patternDreams} />}
         {activeView === 'places'      && <MyPlacesScreen dreams={patternDreams} />}
         {activeView === 'collections' && <CollectionsScreen dreams={dreams} />}
-        {activeView === 'dashboard'   && <DashboardScreen dreams={dreams} />}
         {activeView === 'digest'      && <DreamerDigestScreen dreams={dreams} />}
         {activeView === 'drafts'      && <DraftsScreen onResumeDraft={handleRecordingDone} />}
         {activeView === 'bookmarks'   && <BookmarksScreen dreams={dreams} saved={savedPosts} onOpenDream={handleOpenDream} onOpenSaved={p => { setOpenSaved(p); setActiveView('social') }} onUnsave={p => handleToggleSave({ id: p.id, userId: p.authorId, title: p.title, text: p.text }, false)} />}
@@ -1365,6 +1364,7 @@ export function App() {
         {activeView === 'constellation' && (
           <DreamConstellationScreen
             dreams={patternDreams}
+            pictureStyle={settings.imageStyle}
             onOpenDream={id => { const d = dreams.find(x => x.id === id); if (d) handleOpenDream(d) }}
             onBack={() => setActiveView('patterns')}
           />

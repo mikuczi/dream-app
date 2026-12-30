@@ -1,0 +1,16 @@
+/* The map takes every finger itself: one drags, two pinch. The page behind never scrolls or zooms. */
+.dmap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  font-family: var(--font-ui);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.dmap:active { cursor: grabbing; }

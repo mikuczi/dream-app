@@ -12,11 +12,14 @@ import { ownWords, readLastDreams, returning, told, whenTold, type Returning, ty
 import { inWords, type Twin } from '../lib/twin'
 import { FREE_PATTERN_DAYS } from '../lib/plan'
 import { getMoonPhase } from '../utils/astro'
-import { buildConstellation } from '../utils/dreamConstellation'
+import { buildDreamMap } from '../lib/dreamMap'
+import { NightsBoard } from '../components/NightsBoard'
 import { t, plural, locale } from '../lib/i18n'
 
 interface PatternsScreenProps {
   dreams: Dream[]
+  /** The whole journal, for the calendar: a night keeps its dream however long ago it was */
+  all: Dream[]
   /** The look they chose for their dream pictures */
   pictureStyle?: string
   /** Dreams from before the free 30 days, which these patterns leave out */
@@ -98,54 +101,38 @@ function Moon({ now }: { now: Date }) {
 
 function DreamMap({ dreams, onOpen }: { dreams: Dream[]; onOpen: () => void }) {
   const map = useMemo(() => {
-    const { nodes, edges } = buildConstellation(dreams)
-    const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y)
-    const x0 = Math.min(...xs), y0 = Math.min(...ys), s = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 1)
-    const at = new Map(nodes.map(n => [n.id, { x: 6 + ((n.x - x0) / s) * 88, y: 6 + ((n.y - y0) / s) * 88, big: n.connectionCount > 1 }]))
-    return { at, edges, w: 12 + ((Math.max(...xs) - x0) / s) * 88, h: 12 + ((Math.max(...ys) - y0) / s) * 88 }
+    const { nodes, links, bounds: b } = buildDreamMap(dreams)
+    const s = 100 / Math.max(b.x1 - b.x0, b.y1 - b.y0, 1)
+    const at = nodes.map(n => ({ x: (n.x - (b.x0 + b.x1) / 2) * s, y: (n.y - (b.y0 + b.y1) / 2) * s, door: n.group >= 0 || nodes.length < 4 }))
+    return { at, links: links.filter(l => !l.quiet), linked: nodes.filter(n => n.degree > 0).length }
   }, [dreams])
-  const links = map.edges.length
   return (
-    <button className="pt-tile" onClick={onOpen}>
-      <svg className="pt-map" viewBox={`0 0 ${map.w} ${map.h}`} aria-hidden="true">
-        {map.edges.map(e => { const a = map.at.get(e.fromId)!, b = map.at.get(e.toId)!; return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} /> })}
-        {[...map.at.entries()].map(([id, n]) => <circle key={id} cx={n.x} cy={n.y} r={n.big ? 4.2 : 2.8} />)}
+    <button className="pt-tile pt-tile-twin" onClick={onOpen}>
+      <span>
+        <span className="pt-tile-name">{t('Dream map')}</span>
+        <span className="pt-twin-say">{map.linked === 0 ? t('Dreams that share a picture.') : t('{n} dreams share something.', { n: map.linked })}</span>
+        <span className="pt-twin-go">{t('Open the map')}</span>
+      </span>
+      <svg className="pt-map" viewBox="-56 -56 112 112" aria-hidden="true">
+        {map.links.map(l => <line key={l.id} x1={map.at[l.a].x} y1={map.at[l.a].y} x2={map.at[l.b].x} y2={map.at[l.b].y} />)}
+        {map.at.map((n, i) => n.door ? <rect key={i} x={n.x - 2.4} y={n.y - 3} width={4.8} height={6} rx={0.9} /> : <circle key={i} cx={n.x} cy={n.y} r={1.1} />)}
       </svg>
-      <p className="pt-tile-name">{t('Dream map')}</p>
-      <p className="pt-tile-say">{links === 0 ? t('No links yet') : plural(links, '{n} link', '{n} links')}</p>
-      <p className="pt-tile-sub">{t('Dreams that share a picture')}</p>
     </button>
   )
 }
 
-function Nights({ dreams, now, onOpen }: { dreams: Dream[]; now: Date; onOpen: () => void }) {
-  const nights = Array.from({ length: 14 }, (_, i) => {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13 + i)
-    return dreams.some(d => sameDay(new Date(d.createdAt), day))
-  })
-  const n = nights.filter(Boolean).length
-  return (
-    <button className="pt-tile" onClick={onOpen}>
-      <span className="pt-nights" aria-hidden="true">{nights.map((lit, i) => <i key={i} className={lit ? 'is-lit' : ''} style={wait(500 + i * 35)} />)}</span>
-      <p className="pt-tile-name">{t('Last 14 nights')}</p>
-      <p className="pt-tile-say">{t('{n} remembered', { n })}</p>
-      <p className="pt-tile-sub">{nights[13] ? t('Last night too') : t('Not last night')}</p>
-    </button>
-  )
-}
-
-function Felt({ last, onOpen }: { last: Told[]; onOpen: () => void }) {
+function Felt({ last }: { last: Told[] }) {
   const moods = last.map(t => t.dream.mood).filter(Boolean) as string[]
   const count = (m: string) => moods.filter(x => x === m).length
   const most = [...new Set(moods)].sort((a, b) => count(b) - count(a))[0]
   const clear = most && count(most) > 1
   return (
-    <button className="pt-tile" onClick={onOpen}>
+    <div className="pt-tile">
       <span className="pt-felt" aria-hidden="true">{moods.length ? moods.map((m, i) => <span key={i} className={m === most && clear ? 'is-most' : ''}><MoodMark mood={m} size={22} /></span>) : <MoodMark size={22} />}</span>
       <p className="pt-tile-name">{t('How they felt')}</p>
       <p className="pt-tile-say">{!moods.length ? t('You didn’t say') : clear ? t('Mostly {mood}', { mood: t(MOOD_WORD[most]).toLowerCase() }) : moods.length === 1 ? t(MOOD_WORD[moods[0]]) : t('All over the place')}</p>
       <p className="pt-tile-sub">{moods.length ? t('Last time: {mood}', { mood: t(MOOD_WORD[moods[moods.length - 1]]).toLowerCase() }) : t('Name the feeling out loud')}</p>
-    </button>
+    </div>
   )
 }
 
@@ -185,7 +172,7 @@ function Older({ n, onPlan }: { n: number; onPlan?: () => void }) {
   )
 }
 
-export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTwin, onOpen, onOpenDream, onSearch, onRecord }: PatternsScreenProps) {
+export function PatternsScreen({ dreams, all, pictureStyle, older, onPlan, twin, onTwin, onOpen, onOpenDream, onSearch, onRecord }: PatternsScreenProps) {
   const now = useMemo(() => new Date(), [])
   const list = useMemo(() => told(dreams), [dreams])
   const reading = useMemo(() => readLastDreams(dreams, now), [dreams, now])
@@ -214,6 +201,8 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
   const now7 = reading.last[open]
   const n = reading.last.length
   const ready = list.map(t => t.dream)
+  // For a journal with no symbols of its own, the calendar names what came back instead
+  const came = returning(list.slice(0, 30)).filter(r => !r.theme.personal).map(r => ({ word: r.theme.the, n: r.in.length }))
 
   return (
     <div className="patterns-screen">
@@ -244,7 +233,11 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
           )}
         </section>
 
-        <div className="pt-grid rise" style={wait(640)}>
+        <div className="rise" style={wait(600)}>
+          <NightsBoard dreams={all} pictureStyle={pictureStyle} themes={came} onOpenDream={onOpenDream} />
+        </div>
+
+        <div className="pt-grid rise" style={wait(680)}>
           {twin && (
             <button className="pt-tile pt-tile-twin" onClick={onTwin}>
               <span>
@@ -255,8 +248,7 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
               <TwinDoors height={132} pictureStyle={pictureStyle} state={twin.found ? 'met' : 'alone'} shows={twin.found?.shared[0] ?? twin.pictures[0]} />
             </button>
           )}
-          <Felt last={reading.last} onOpen={() => onOpen('dashboard')} />
-          <Nights dreams={ready} now={now} onOpen={() => onOpen('me')} />
+          <Felt last={reading.last} />
           <Moon now={now} />
           <DreamMap dreams={ready} onOpen={() => onOpen('constellation')} />
         </div>

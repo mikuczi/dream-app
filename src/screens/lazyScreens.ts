@@ -13,7 +13,6 @@ export const MySymbolsScreen        = lazy(() => import('./MySymbolsScreen').the
 export const MyCharactersScreen     = lazy(() => import('./MyCharactersScreen').then(m => ({ default: m.MyCharactersScreen })))
 export const MyPlacesScreen         = lazy(() => import('./MyPlacesScreen').then(m => ({ default: m.MyPlacesScreen })))
 export const CollectionsScreen      = lazy(() => import('./CollectionsScreen').then(m => ({ default: m.CollectionsScreen })))
-export const DashboardScreen        = lazy(() => import('./DashboardScreen').then(m => ({ default: m.DashboardScreen })))
 export const DreamerDigestScreen    = lazy(() => import('./DreamerDigestScreen').then(m => ({ default: m.DreamerDigestScreen })))
 export const DraftsScreen           = lazy(() => import('./DraftsScreen').then(m => ({ default: m.DraftsScreen })))
 export const BookmarksScreen        = lazy(() => import('./BookmarksScreen').then(m => ({ default: m.BookmarksScreen })))

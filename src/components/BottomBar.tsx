@@ -3,7 +3,7 @@ import { t as tr } from '../lib/i18n'
 
 export type ActiveView =
   | 'patterns' | 'gallery' | 'symbols' | 'characters' | 'places' | 'collections'
-  | 'dashboard' | 'digest' | 'drafts' | 'bookmarks' | 'insights' | 'ask' | 'library'
+  | 'digest' | 'drafts' | 'bookmarks' | 'insights' | 'ask' | 'library'
   | 'social' | 'me' | 'circle' | 'constellation'
 
 export type RootTab = 'patterns' | 'social' | 'me'
