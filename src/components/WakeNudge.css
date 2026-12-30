@@ -1,0 +1,9 @@
+.wake-nudge { width: calc(100% - 40px); margin: 0 20px 22px; padding: 16px 16px 10px; border-radius: var(--radius-lg); background: var(--bg-elevated); }
+.wake-nudge-q { margin: 0; font-size: 17px; font-weight: 500; color: var(--text-primary); }
+.wake-nudge-help { margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
+.wake-nudge-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.wake-nudge-time { font-family: var(--font-mono); font-size: 16px; color: var(--text-primary); color-scheme: dark; background: rgba(118, 118, 128, 0.24); border: 0; border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+.wake-nudge-go { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 16px; font-weight: 500; text-decoration: none; }
+.wake-nudge-go:active { transform: scale(0.98); }
+.wake-nudge-later { display: block; margin: 6px auto 0; min-height: 40px; padding: 0 12px; font-size: 14px; color: var(--text-tertiary); }
+.wake-nudge.is-done { padding-bottom: 8px; }

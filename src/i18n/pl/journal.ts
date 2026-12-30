@@ -284,4 +284,5 @@ export const PL_JOURNAL: Record<string, string> = {
   '{n} people dreamt something close': '{n} osoba śniła coś podobnego|{n} osoby śniły coś podobnego|{n} osób śniło coś podobnego',
   '{n} unfinished dreams': '{n} niedokończony sen|{n} niedokończone sny|{n} niedokończonych snów',
   '· saved {when}': '· zapisane {when}',
+  "Change it any time in Settings.": "Zmienisz to kiedy chcesz w Ustawieniach.",
 }

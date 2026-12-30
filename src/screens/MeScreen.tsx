@@ -1,5 +1,5 @@
 import { canSignIn } from '../lib/canSignIn'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './MeScreen.css'
 import type { Dream, User } from '../types/dream'
 import { getZodiacElement, ZODIAC_DREAM_DESCRIPTIONS } from '../utils/astro'
@@ -8,6 +8,7 @@ import { Journal } from './JournalScreen'
 import { SavedList } from './BookmarksScreen'
 import type { SavedPost } from '../lib/savedPosts'
 import { DoorMark } from '../components/DoorMark'
+import { WakeNudge, shouldAskWakeTime } from '../components/WakeNudge'
 import { t } from '../lib/i18n'
 
 interface MeScreenProps {
@@ -41,6 +42,9 @@ interface MeScreenProps {
   onPaywall?: () => void
   badgeFlags?: BadgeFlags
   onAvatarUpload: (dataUrl: string) => void
+  /** Morning question frequency, to ask the wake-up time once the first dream is in */
+  reminderFrequency?: string
+  onWakeTime?: (time: string) => void
 }
 
 function exportDreams(dreams: Dream[], userName?: string) {
@@ -84,7 +88,12 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, onPaywall, badgeFlags, onAvatarUpload, saved = [], onOpenSaved, onUnsave }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, onPaywall, badgeFlags, onAvatarUpload, saved = [], onOpenSaved, onUnsave, reminderFrequency = 'off', onWakeTime }: MeScreenProps) {
+  // Stays up after "Ask me at" (to say it worked) until Done, even though it no longer qualifies
+  const wakeEligible = shouldAskWakeTime(dreams.length, reminderFrequency)
+  const [wakePinned, setWakePinned] = useState(false)
+  const [wakeClosed, setWakeClosed] = useState(false)
+  useEffect(() => { if (wakeEligible) setWakePinned(true) }, [wakeEligible])
   const [tab, setTab] = useState<'journal' | 'saved' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
 
@@ -145,6 +154,10 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
             <span><b>{t('Your {year} in dreams', { year: new Date().getFullYear() })}</b><small>{t('Dreams wrapped, from your own journal')}</small></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
           </button>
+        )}
+
+        {onWakeTime && !wakeClosed && (wakeEligible || wakePinned) && (
+          <WakeNudge onSave={onWakeTime} onClose={() => setWakeClosed(true)} />
         )}
 
         <div className="me-tabs" role="tablist">

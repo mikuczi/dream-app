@@ -78,6 +78,8 @@ export function VoiceInput({ value, onChange, label, placeholder, kind = 'line',
   useEffect(() => { if (autoStart) void start() }, [autoStart, start])
   useEffect(() => { latest.current.onListening?.(on) }, [on])
   useEffect(() => { if (live) latest.current.onLive?.(live) }, [live])
+  // While OpenAI writes it down again, the phone's words count (Continue tapped meanwhile keeps them)
+  useEffect(() => { if (polishing && polishing !== '…') latest.current.onLive?.(polishing) }, [polishing])
 
   // Stops once the person has: a moment of quiet after words, or a long wait with none
   useEffect(() => {
