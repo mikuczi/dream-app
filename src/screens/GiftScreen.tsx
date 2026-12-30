@@ -9,6 +9,7 @@ import { FREE_PATTERN_DAYS } from '../lib/plan'
 import { nightPicture } from '../data/pictureStyles'
 import { LIGHTS } from '../lib/wrappedLights'
 import { Said, Spot, WrappedLights, type WrappedLightsHandle } from '../components/WrappedLights'
+import { t } from '../lib/i18n'
 
 interface Props {
   gift: Gift
@@ -54,13 +55,13 @@ export function GiftScreen({ gift, dreams, pictureStyle, onSeen, onRecord, onPat
   useLayoutEffect(() => { if (section.current) lights.current?.goTo(section.current) }, [at])
   useEffect(() => {
     if (scene === 'things') { onSeen(); return }
-    const t = setTimeout(next, STAY_MS[scene])
-    return () => clearTimeout(t)
+    const timer = setTimeout(next, STAY_MS[scene])
+    return () => clearTimeout(timer)
   }, [scene]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (from === null) return
-    const t = setTimeout(() => setScene(s => ({ ...s, from: null })), LEAVE_MS)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setScene(s => ({ ...s, from: null })), LEAVE_MS)
+    return () => clearTimeout(timer)
   }, [at, from])
 
   useEffect(() => { page.current?.focus({ preventScroll: true }) }, [])
@@ -78,8 +79,8 @@ export function GiftScreen({ gift, dreams, pictureStyle, onSeen, onRecord, onPat
       case 'door': return (
         <>
           <div className="wrapped-stage is-door"><Spot water={1} /></div>
-          <p className="wrapped-label">{words.time ? 'For a limited time' : 'New for you'}</p>
-          <Said>We opened more doors for you.</Said>
+          <p className="wrapped-label">{words.time ? t('For a limited time') : t('New for you')}</p>
+          <Said>{t('We opened more doors for you.')}</Said>
         </>
       )
       case 'nights': return words.time && (
@@ -92,13 +93,13 @@ export function GiftScreen({ gift, dreams, pictureStyle, onSeen, onRecord, onPat
       case 'things': return (
         <>
           <div className="wrapped-stage gift-doors">{pictures.map((url, i) => <Spot key={i} water={1} picture={url} />)}</div>
-          <Said>Here’s what you can do now.</Said>
+          <Said>{t('Here’s what you can do now.')}</Said>
           <ul className="gift-list">
-            {words.things.map(t => <li key={t.what}><b>{t.what}</b><span>{t.more}</span></li>)}
+            {words.things.map(x => <li key={x.what}><b>{x.what}</b><span>{x.more}</span></li>)}
           </ul>
           <p className="wrapped-text is-small">{words.after}</p>
-          <button className="btn-primary" onClick={onRecord}>Tell a dream</button>
-          {dreams.length > 0 && <button className="wrapped-done" onClick={onPatterns}>See my patterns</button>}
+          <button className="btn-primary" onClick={onRecord}>{t('Tell a dream')}</button>
+          {dreams.length > 0 && <button className="wrapped-done" onClick={onPatterns}>{t('See my patterns')}</button>}
         </>
       )
     }
@@ -106,10 +107,10 @@ export function GiftScreen({ gift, dreams, pictureStyle, onSeen, onRecord, onPat
 
   // On top of everything, tab bar and bell included
   return createPortal(
-    <div ref={page} className="wrapped gift" role="dialog" aria-modal="true" aria-label="What you can do now" tabIndex={-1}
+    <div ref={page} className="wrapped gift" role="dialog" aria-modal="true" aria-label={t('What you can do now')} tabIndex={-1}
       onClick={e => { if (!(e.target as HTMLElement).closest('button')) next() }}>
       <WrappedLights ref={lights} pictures={pictures} />
-      <button className="wrapped-close" onClick={onClose} aria-label="Close">
+      <button className="wrapped-close" onClick={onClose} aria-label={t('Close')}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       {[from, at].map((i, n) => i !== null && (

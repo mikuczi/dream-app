@@ -1,6 +1,7 @@
 // The last wrapped card as a picture for Instagram stories: 1080 × 1920, words kept clear of
 // the right 150 px and the bottom 400 px (where Instagram puts its own buttons).
 
+import { t, plural } from './i18n'
 import type { Wrapped } from './wrapped'
 import { num, themePicture } from './wrapped'
 import { DOOR_LOGO_DOOR, DOOR_LOGO_STILL } from '../components/doorLogoShape'
@@ -40,7 +41,7 @@ function door(ctx: CanvasRenderingContext2D, x: number, y: number, h: number) {
 }
 
 export function wrappedTitle(w: Wrapped): string {
-  return w.year ? `My ${w.year} in dreams` : 'My dreams, so far'
+  return w.year ? t('My {year} in dreams', { year: w.year }) : t('My dreams, so far')
 }
 
 export async function renderWrappedImage(w: Wrapped, style?: string): Promise<Blob> {
@@ -71,10 +72,10 @@ export async function renderWrappedImage(w: Wrapped, style?: string): Promise<Bl
   // Beside the door: the dream type
   ctx.fillStyle = SOFT
   ctx.font = `400 34px ${FONT}`
-  ctx.fillText('Dream type', dx + dw + 48, dy + dh - 118)
+  ctx.fillText(t('Dream type'), dx + dw + 48, dy + dh - 118)
   ctx.fillStyle = LAMP
   ctx.font = `300 46px ${FONT}`
-  wrap(ctx, w.dreams >= 3 ? w.personality.name : 'Just starting', dx + dw + 48, dy + dh - 62, 930 - (dx + dw + 48), 54)
+  wrap(ctx, w.dreams >= 3 ? w.personality.name : t('Just starting'), dx + dw + 48, dy + dh - 62, 930 - (dx + dw + 48), 54)
 
   // Headline
   ctx.fillStyle = PAPER
@@ -83,10 +84,10 @@ export async function renderWrappedImage(w: Wrapped, style?: string): Promise<Bl
 
   // Four numbers, two by two
   const stats: [string, string][] = [
-    [num(w.dreams), w.dreams === 1 ? 'dream told' : 'dreams told'],
-    [num(w.words), 'words'],
-    [num(Math.max(w.bestStreak, w.dreams ? 1 : 0)), w.bestStreak === 1 ? 'night, best run' : 'nights in a row'],
-    [w.themes[0]?.item.label ?? `${num(w.nights)}`, w.themes[0] ? 'came back most' : (w.nights === 1 ? 'night' : 'nights')],
+    [num(w.dreams), plural(w.dreams, 'dream told', 'dreams told')],
+    [num(w.words), plural(w.words, 'word', 'words')],
+    [num(Math.max(w.bestStreak, w.dreams ? 1 : 0)), w.bestStreak === 1 ? t('night, best run') : plural(w.bestStreak, 'night in a row', 'nights in a row')],
+    [w.themes[0] ? t(w.themes[0].item.label) : `${num(w.nights)}`, w.themes[0] ? t('came back most') : plural(w.nights, 'night', 'nights')],
   ]
   stats.forEach(([big, small], i) => {
     const x = SIDE + (i % 2) * 440, y = 1230 + Math.floor(i / 2) * 200

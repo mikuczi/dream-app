@@ -3,6 +3,7 @@
 // What other people can find: the public card in profiles/{uid} (lib/peopleSearch.ts). It holds only what a
 // profile already shows (name, username, photo) plus how many dreams the person shared with everyone and the
 // pictures in those dreams. Never an email, a birthday, a private or circle dream, or a personal picture.
+import { t, plural, uiLang } from './i18n.ts'
 import { THEMES, themesIn } from '../data/themes.ts'
 import type { Dream } from '../types/dream'
 
@@ -64,6 +65,8 @@ export function rankPeople<P extends FoundPerson>(people: P[], text: string): P[
 
 const PERSONAL = new Set(THEMES.filter(t => t.personal).map(t => t.id))
 const the = (id: string) => THEMES.find(t => t.id === id)?.the
+/** On its own after the count: "water" (in Polish the name, not the "o wodzie" form) */
+const named = (id: string) => uiLang() === 'pl' ? THEMES.find(t => t.id === id)?.label.toLowerCase() : the(id)
 
 /** The pictures in some dreams, most frequent first. Personal ones (someone who died, an ex…) never count. */
 export function topThemes(dreams: Pick<Dream, 'title' | 'transcript' | 'tags'>[], max = 5): string[] {
@@ -92,14 +95,14 @@ export function publicCard(user: { name: string; username: string; photoURL?: st
 /** "water", "water and flying", "water, a house and flying" */
 export function themeWords(ids: string[], max = 2): string {
   const w = ids.slice(0, max).map(the).filter(Boolean) as string[]
-  return w.length < 2 ? w[0] ?? '' : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`
+  return w.length < 2 ? w[0] ?? '' : t('{list} and {last}', { list: w.slice(0, -1).join(', '), last: w[w.length - 1] })
 }
 
 /** The short line under a name: "12 dreams · water, flying" */
 export function personLine(p: Pick<FoundPerson, 'dreams' | 'themes'>): string {
   const n = p.dreams ?? 0
-  const count = n === 0 ? 'No shared dreams yet' : n === 1 ? '1 dream' : `${n} dreams`
-  const pics = (p.themes ?? []).slice(0, 2).map(the).filter(Boolean).join(', ')
+  const count = n === 0 ? t('No shared dreams yet') : plural(n, '{n} dream', '{n} dreams')
+  const pics = (p.themes ?? []).slice(0, 2).map(named).filter(Boolean).join(', ')
   return pics ? `${count} · ${pics}` : count
 }
 
@@ -141,8 +144,8 @@ export function suggestedPeople(mine: string[], people: FoundPerson[], skip: Set
 
 /** The small line under a suggested person */
 export function suggestionLine(p: SimilarPerson): string {
-  if (p.shared.length) return `Also dreams of ${themeWords(p.shared, 2)}`
-  return (p.dreams ?? 0) > 0 ? personLine(p) : 'New on Speak with Dreams'
+  if (p.shared.length) return t('Also dreams of {what}', { what: themeWords(p.shared, 2) })
+  return (p.dreams ?? 0) > 0 ? personLine(p) : t('New on Speak with Dreams')
 }
 
 // ── Recent searches: kept on this phone only, like Instagram's "Recent" ──

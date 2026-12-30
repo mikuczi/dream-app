@@ -6,6 +6,7 @@ import { useVoice } from '../hooks/useVoice'
 import { canOpenSettings, openPhoneSettings } from '../lib/voice'
 import { haptic } from '../lib/haptics'
 import { canTranscribe, serverWritesDown, transcribe, transcribePiece } from '../lib/transcribe'
+import { t } from '../lib/i18n'
 
 /** Short answers go to the server's phrase route (150 a day); longer ones count as a full recording */
 const PIECE_LIMIT = 500 * 1024
@@ -93,7 +94,7 @@ export function VoiceInput({ value, onChange, label, placeholder, kind = 'line',
     : on || state === 'finishing'
     ? (kind === 'note' && value ? `${value} ${live}` : live)
     : value
-  const hint = on ? 'Listening…' : voice.problem ? `${PROBLEM_TEXT[voice.problem]}${voice.problem === 'denied' && canOpenSettings ? ' Tap to open Settings.' : ''}` : placeholder
+  const hint = on ? t('Listening…') : voice.problem ? `${PROBLEM_TEXT[voice.problem]}${voice.problem === 'denied' && canOpenSettings ? ' ' + t('Tap to open Settings.') : ''}` : placeholder
 
   const mic = (
     <span className="voice-input-mic">
@@ -120,7 +121,7 @@ export function VoiceInput({ value, onChange, label, placeholder, kind = 'line',
               onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter?.() } }} />
           )}
           <button type="button" className="voice-input-mic-btn" onClick={toggle}
-            aria-label={on ? `Stop, ${label}` : `Speak your ${label.toLowerCase()}`}>{mic}</button>
+            aria-label={on ? t('Stop, {label}', { label }) : t('Speak: {label}', { label: label.toLowerCase() })}>{mic}</button>
         </div>
         {!on && children}
       </div>
@@ -130,7 +131,7 @@ export function VoiceInput({ value, onChange, label, placeholder, kind = 'line',
   return (
     <div className={`voice-input is-${kind} ${on ? 'is-on' : ''}`}>
       <button type="button" className="voice-input-main" onClick={toggle}
-        aria-label={on ? `Stop, ${label}` : `${label}. ${value || placeholder}. Tap to speak`}>
+        aria-label={on ? t('Stop, {label}', { label }) : t('{label}. {text}. Tap to speak', { label, text: value || placeholder })}>
         <span className={`voice-input-text ${shown ? '' : 'is-hint'}`} aria-live="polite">{shown || hint}</span>
         {mic}
       </button>

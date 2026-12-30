@@ -1,4 +1,5 @@
 // Invite a friend: who invited me, and the readings and pictures that come from it (backend/invites.js).
+import { t } from './i18n.ts'
 import { idToken } from './analyze'
 
 export const REWARD = 10 // readings, and as many pictures; the server says the same number
@@ -19,12 +20,12 @@ const SAY: Record<string, string> = {
 
 async function ask(from?: string): Promise<Invites> {
   const server = import.meta.env.VITE_BACKEND_URL as string | undefined
-  if (!server) throw new Error('Not open yet.')
+  if (!server) throw new Error(t('Not open yet.'))
   const headers = { Authorization: `Bearer ${await idToken()}`, 'Content-Type': 'application/json' }
   const res = await fetch(`${server}/invites`, from === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify({ from }) })
-    .catch(() => { throw new Error('No connection. Try again in a moment.') })
+    .catch(() => { throw new Error(t('No connection. Try again in a moment.')) })
   const body = await res.json().catch(() => ({}))
-  if (!res.ok || typeof body.reward !== 'number') throw new Error(SAY[body.error] ?? 'That didn’t work. Try again in a moment.')
+  if (!res.ok || typeof body.reward !== 'number') throw new Error(t(SAY[body.error] ?? 'That didn’t work. Try again in a moment.'))
   if (body.invitedBy && !body.invitedBy.done) localStorage.setItem(WAITING, '1')
   else localStorage.removeItem(WAITING)
   return body as Invites

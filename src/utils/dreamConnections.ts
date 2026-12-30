@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import type { Dream } from '../types/dream'
 
 export type ConnectionType = 'recurring' | 'community' | 'milestone'
@@ -61,9 +62,9 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
         count: ids.length,
         communityCount,
         text: communityCount > 0
-          ? `You and ${communityCount + ids.length} others dreamed about ${sym.toLowerCase()} this month.`
-          : `${sym} has appeared in ${ids.length} of your dreams this month.`,
-        notifText: `${sym} is a recurring symbol in your dreams`,
+          ? t('You and {n} others dreamed about {what} this month.', { n: communityCount + ids.length, what: t(sym).toLowerCase() })
+          : t('{what} has appeared in {n} of your dreams this month.', { n: ids.length, what: t(sym) }),
+        notifText: t('{what} is a recurring symbol in your dreams', { what: t(sym) }),
         dreamIds: ids,
         createdAt: new Date().toISOString(),
       })
@@ -83,8 +84,8 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
         symbol: tag,
         count: ids.length,
         communityCount,
-        text: `You and ${communityCount} others in the community dreamed about ${sym.toLowerCase()} recently.`,
-        notifText: `${communityCount} dreamers share your ${sym.toLowerCase()} symbol`,
+        text: t('You and {n} others in the community dreamed about {what} recently.', { n: communityCount, what: t(sym).toLowerCase() }),
+        notifText: t('{n} dreamers share your {what} symbol', { n: communityCount, what: t(sym).toLowerCase() }),
         dreamIds: ids,
         createdAt: new Date().toISOString(),
       })
@@ -98,8 +99,8 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
       type: 'milestone',
       symbol: 'first dream',
       count: 1,
-      text: 'You shared your first dream with the community.',
-      notifText: 'Your first dream is now part of the collective',
+      text: t('You shared your first dream with the community.'),
+      notifText: t('Your first dream is now part of the collective'),
       dreamIds: [],
       createdAt: new Date().toISOString(),
     })
@@ -110,8 +111,8 @@ export function analyzeConnections(dreams: Dream[]): DreamConnection[] {
       type: 'milestone',
       symbol: 'one week',
       count: 7,
-      text: 'A full week of dreams logged.',
-      notifText: 'One week of dreams — your subconscious is speaking',
+      text: t('A full week of dreams logged.'),
+      notifText: t('One week of dreams — your subconscious is speaking'),
       dreamIds: [],
       createdAt: new Date().toISOString(),
     })

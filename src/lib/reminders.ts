@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { Capacitor } from '@capacitor/core'
 import {
   DEFAULT_REMINDERS, REMINDER_LINES, upcomingReminderDates, type ReminderPrefs,
@@ -74,7 +75,7 @@ export async function applyReminders(prefs: ReminderPrefs = loadReminderPrefs())
       notifications: dates.map((at, i) => ({
         id: BASE_ID + i,
         title: 'Speak with Dreams',
-        body: REMINDER_LINES[(at.getDate() + i) % REMINDER_LINES.length],
+        body: t(REMINDER_LINES[(at.getDate() + i) % REMINDER_LINES.length]),
         schedule: { at, allowWhileIdle: true },
         extra: { kind: 'dream-reminder' },
       })),

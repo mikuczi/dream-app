@@ -1,4 +1,5 @@
 // Asks the backend (Claude) for a reading of a dream.
+import { t } from './i18n.ts'
 import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
 import { endLiveReading, followReading } from './liveReading'
@@ -39,7 +40,7 @@ const MESSAGES: Record<string, string> = {
   no_chart: 'Add your birthday first.',
 }
 export const readingMessage = (code: string) =>
-  MESSAGES[code] ?? (code.startsWith('image_') ? 'The picture didn’t come through. Try again.' : 'Something went wrong reading this dream.')
+  t(MESSAGES[code] ?? (code.startsWith('image_') ? 'The picture didn’t come through. Try again.' : 'Something went wrong reading this dream.'))
 
 // Signed-in users use their account. People using the app without one get an
 // anonymous Firebase account, which only identifies the device for daily limits.

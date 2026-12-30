@@ -12,6 +12,7 @@
 //
 // Everything stays private, in the person's own settings. A reading gets a short, cleaned version (forReading).
 import type { DreamInterpretation, ZodiacSign } from '../types/dream'
+import { t as tr, uiLang } from './i18n.ts'
 
 export type BornWhen = 'morning' | 'afternoon' | 'evening' | 'night' | 'unknown'
 export type BirthOrder = 'only' | 'eldest' | 'middle' | 'youngest'
@@ -253,13 +254,13 @@ export function factsFromWords(said: string, today = new Date()): WordsFacts {
 /** Picks the follow-up a reader would ask after "tell me about yourself", when the AI isn't there to ask its own */
 export function localFollowUp(about: string): string {
   const t = about.toLowerCase()
-  if (/\b(dog|cat|horse|pet|pies|psa|kot)\w*/.test(t)) return 'And the animal you live with: does it sleep near you at night?'
-  if (/(girlfriend|boyfriend|wife|husband|partner|married|dziewczyn|chłopak|żon|mąż|narzeczon)/.test(t)) return 'And the person next to you at night: do they ever turn up in your dreams?'
-  if (/(son|daughter|kids|children|baby|syn|córk|dzieci)/.test(t)) return 'Your children: do you dream about them, or about yourself at their age?'
-  if (/(moved|abroad|emigr|another country|new city|przeprowadz|za granic)/.test(t)) return 'You moved. Where do your dreams take place: here, or back there?'
-  if (/(work|job|company|startup|boss|business|prac|firm|szef)/.test(t)) return 'Work follows a lot of people to bed. Does it follow you?'
-  if (/(study|student|school|university|studi|szkoł|uczel)/.test(t)) return 'Do exams still find you at night, even the ones you already passed?'
-  return 'What do you think about just before you fall asleep?'
+  if (/\b(dog|cat|horse|pet|pies|psa|kot)\w*/.test(t)) return tr('And the animal you live with: does it sleep near you at night?')
+  if (/(girlfriend|boyfriend|wife|husband|partner|married|dziewczyn|chłopak|żon|mąż|narzeczon)/.test(t)) return tr('And the person next to you at night: do they ever turn up in your dreams?')
+  if (/(son|daughter|kids|children|baby|syn|córk|dzieci)/.test(t)) return tr('Your children: do you dream about them, or about yourself at their age?')
+  if (/(moved|abroad|emigr|another country|new city|przeprowadz|za granic)/.test(t)) return tr('You moved. Where do your dreams take place: here, or back there?')
+  if (/(work|job|company|startup|boss|business|prac|firm|szef)/.test(t)) return tr('Work follows a lot of people to bed. Does it follow you?')
+  if (/(study|student|school|university|studi|szkoł|uczel)/.test(t)) return tr('Do exams still find you at night, even the ones you already passed?')
+  return tr('What do you think about just before you fall asleep?')
 }
 
 // ── The questions, in order ─────────────────────────────────
@@ -313,18 +314,18 @@ export const THEME_SAID: Record<DreamTheme, string> = {
  */
 export function remarkAfter(step: OracleStepId, p: DreamerProfile, dob?: string): string {
   switch (step) {
-    case 'about':      return 'Mm. I can already see a few things.'
-    case 'more':       return 'Good. Now let’s ask the stars.'
+    case 'about':      return tr('Mm. I can already see a few things.')
+    case 'more':       return tr('Good. Now let’s ask the stars.')
     case 'birthday': {
       const sign = signOf(dob)
-      return sign ? SIGN_READS[sign].said : 'Keep your secrets. The night will tell me anyway.'
+      return sign ? tr(SIGN_READS[sign].said) : tr('Keep your secrets. The night will tell me anyway.')
     }
-    case 'bornWhen':   return p.bornWhen ? BORN_READS[p.bornWhen].said : 'Then the night will tell us.'
-    case 'birthOrder': return p.birthOrder ? ORDER_READS[p.birthOrder].said : 'Families are complicated. Fair enough.'
-    case 'onMind':     return p.onMind ? 'Then it will come at night too, in disguise. Watch for it.' : 'A quiet month. Your dreams won’t be.'
-    case 'recurring':  return p.recurring ? 'That one has been knocking for a while. We’ll listen for it.' : 'No visitor that keeps coming back. Your dreams are still new.'
-    case 'themes':     return p.themes?.length ? THEME_SAID[p.themes[0]] : 'None of the usual ones. Interesting.'
-    case 'lens':       return p.lens ? LENS_LABELS[p.lens].said : 'All five, then.'
+    case 'bornWhen':   return p.bornWhen ? tr(BORN_READS[p.bornWhen].said) : tr('Then the night will tell us.')
+    case 'birthOrder': return p.birthOrder ? tr(ORDER_READS[p.birthOrder].said) : tr('Families are complicated. Fair enough.')
+    case 'onMind':     return p.onMind ? tr('Then it will come at night too, in disguise. Watch for it.') : tr('A quiet month. Your dreams won’t be.')
+    case 'recurring':  return p.recurring ? tr('That one has been knocking for a while. We’ll listen for it.') : tr('No visitor that keeps coming back. Your dreams are still new.')
+    case 'themes':     return p.themes?.length ? tr(THEME_SAID[p.themes[0]]) : tr('None of the usual ones. Interesting.')
+    case 'lens':       return p.lens ? tr(LENS_LABELS[p.lens].said) : tr('All five, then.')
   }
 }
 
@@ -332,8 +333,13 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 /** 1994-05-21 → "21 May 1994" */
 export const sayDate = (iso: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
-  return m ? `${Number(m[3])} ${MONTH_NAMES[Number(m[2]) - 1]} ${m[1]}` : iso
+  if (!m) return iso
+  if (uiLang() === 'pl') return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/\s*r\.$/, '')
+  return `${Number(m[3])} ${MONTH_NAMES[Number(m[2]) - 1]} ${m[1]}`
 }
+
+/** A sign's name to show: "Aries", in Polish "Baran" */
+export const signName = (sign: ZodiacSign) => tr(sign[0].toUpperCase() + sign.slice(1))
 
 /**
  * A question that was already answered (earlier in the conversation, or in a past onboarding) is not asked
@@ -341,14 +347,14 @@ export const sayDate = (iso: string) => {
  */
 export function confirmLine(step: OracleStepId, p: DreamerProfile, dob?: string): string | null {
   switch (step) {
-    case 'birthday':   return dob && signOf(dob) ? `You were born on ${sayDate(dob)}, right?` : null
-    case 'bornWhen':   return !p.bornWhen ? null : p.bornWhen === 'unknown' ? 'Nobody knows what time you were born, right?'
-      : `You were born ${({ morning: 'in the morning', afternoon: 'in the afternoon', evening: 'in the evening', night: 'at night' } as const)[p.bornWhen]}, right?`
-    case 'birthOrder': return p.birthOrder ? `You’re ${({ only: 'an only child', eldest: 'the firstborn', middle: 'a middle child', youngest: 'the youngest' } as const)[p.birthOrder]}, right?` : null
-    case 'onMind':     return p.onMind ? `On your mind this month: “${clip(p.onMind, 80)}” Still true?` : null
-    case 'recurring':  return p.recurring ? `The dream that keeps coming back: “${clip(p.recurring, 80)}” Right?` : null
-    case 'themes':     return p.themes?.length ? `${p.themes.map(t => THEME_LABELS[t]).join(', ')}. These come to you at night, right?` : null
-    case 'lens':       return p.lens ? `${LENS_LABELS[p.lens].label} sounded most like you. Keep it?` : null
+    case 'birthday':   return dob && signOf(dob) ? tr('You were born on {date}, right?', { date: sayDate(dob) }) : null
+    case 'bornWhen':   return !p.bornWhen ? null : p.bornWhen === 'unknown' ? tr('Nobody knows what time you were born, right?')
+      : tr(({ morning: 'You were born in the morning, right?', afternoon: 'You were born in the afternoon, right?', evening: 'You were born in the evening, right?', night: 'You were born at night, right?' } as const)[p.bornWhen])
+    case 'birthOrder': return p.birthOrder ? tr(({ only: 'You’re an only child, right?', eldest: 'You’re the firstborn, right?', middle: 'You’re a middle child, right?', youngest: 'You’re the youngest, right?' } as const)[p.birthOrder]) : null
+    case 'onMind':     return p.onMind ? tr('On your mind this month: “{said}” Still true?', { said: clip(p.onMind, 80) }) : null
+    case 'recurring':  return p.recurring ? tr('The dream that keeps coming back: “{said}” Right?', { said: clip(p.recurring, 80) }) : null
+    case 'themes':     return p.themes?.length ? tr('{themes}. These come to you at night, right?', { themes: p.themes.map(t => tr(THEME_LABELS[t])).join(', ') }) : null
+    case 'lens':       return p.lens ? tr('{lens} sounded most like you. Keep it?', { lens: tr(LENS_LABELS[p.lens].label) }) : null
     default:           return null
   }
 }
@@ -372,13 +378,13 @@ const firstWords = (s: string | undefined, max = 44) => {
 export function portraitLights(p: DreamerProfile, dob?: string): PortraitLight[] {
   const sign = signOf(dob)
   return [
-    { id: 'sign', glyph: sign ? SIGN_GLYPH[sign] : '✶', label: 'Sign', value: sign ? sign[0].toUpperCase() + sign.slice(1) : undefined, lit: Boolean(sign) },
-    { id: 'bornWhen', glyph: p.bornWhen === 'night' || p.bornWhen === 'evening' ? '☾' : '☀', label: 'Born', value: p.bornWhen && p.bornWhen !== 'unknown' ? p.bornWhen[0].toUpperCase() + p.bornWhen.slice(1) : p.bornWhen ? 'Unknown' : undefined, lit: Boolean(p.bornWhen) },
-    { id: 'birthOrder', glyph: '⁂', label: 'Family', value: p.birthOrder ? ORDER_READS[p.birthOrder].label : undefined, lit: Boolean(p.birthOrder) },
-    { id: 'about', glyph: '◐', label: 'You', value: p.about ? firstWords(p.about) : undefined, lit: Boolean(p.about) },
-    { id: 'onMind', glyph: '◎', label: 'On your mind', value: p.onMind ? firstWords(p.onMind) : undefined, lit: Boolean(p.onMind) },
-    { id: 'recurring', glyph: '↻', label: 'Comes back', value: p.recurring ? firstWords(p.recurring) : p.themes?.length ? THEME_LABELS[p.themes[0]] : undefined, lit: Boolean(p.recurring || p.themes?.length) },
-    { id: 'lens', glyph: '◇', label: 'Reader', value: p.lens ? LENS_LABELS[p.lens].label : undefined, lit: Boolean(p.lens) },
+    { id: 'sign', glyph: sign ? SIGN_GLYPH[sign] : '✶', label: tr('Sign'), value: sign ? signName(sign) : undefined, lit: Boolean(sign) },
+    { id: 'bornWhen', glyph: p.bornWhen === 'night' || p.bornWhen === 'evening' ? '☾' : '☀', label: tr('Born'), value: p.bornWhen && p.bornWhen !== 'unknown' ? tr(p.bornWhen[0].toUpperCase() + p.bornWhen.slice(1)) : p.bornWhen ? tr('Unknown') : undefined, lit: Boolean(p.bornWhen) },
+    { id: 'birthOrder', glyph: '⁂', label: tr('Family'), value: p.birthOrder ? tr(ORDER_READS[p.birthOrder].label) : undefined, lit: Boolean(p.birthOrder) },
+    { id: 'about', glyph: '◐', label: tr('You'), value: p.about ? firstWords(p.about) : undefined, lit: Boolean(p.about) },
+    { id: 'onMind', glyph: '◎', label: tr('On your mind'), value: p.onMind ? firstWords(p.onMind) : undefined, lit: Boolean(p.onMind) },
+    { id: 'recurring', glyph: '↻', label: tr('Comes back'), value: p.recurring ? firstWords(p.recurring) : p.themes?.length ? tr(THEME_LABELS[p.themes[0]]) : undefined, lit: Boolean(p.recurring || p.themes?.length) },
+    { id: 'lens', glyph: '◇', label: tr('Reader'), value: p.lens ? tr(LENS_LABELS[p.lens].label) : undefined, lit: Boolean(p.lens) },
   ]
 }
 
@@ -395,18 +401,18 @@ export const portraitDone = (p: DreamerProfile, dob?: string) => {
 export function portraitReading(p: DreamerProfile, dob?: string): { headline: string; lines: string[] } {
   const sign = signOf(dob)
   const who = [
-    sign && sign[0].toUpperCase() + sign.slice(1),
-    p.bornWhen && p.bornWhen !== 'unknown' && ({ morning: 'born in the morning', afternoon: 'born in the afternoon', evening: 'born at dusk', night: 'born at night' } as const)[p.bornWhen],
-    p.birthOrder && ({ only: 'an only child', eldest: 'the firstborn', middle: 'a middle child', youngest: 'the youngest' } as const)[p.birthOrder],
+    sign && signName(sign),
+    p.bornWhen && p.bornWhen !== 'unknown' && tr(({ morning: 'born in the morning', afternoon: 'born in the afternoon', evening: 'born at dusk', night: 'born at night' } as const)[p.bornWhen]),
+    p.birthOrder && tr(({ only: 'an only child', eldest: 'the firstborn', middle: 'a middle child', youngest: 'the youngest' } as const)[p.birthOrder]),
   ].filter(Boolean) as string[]
-  const headline = who.length ? `${who.join(', ')}.` : 'Here’s what I see.'
+  const headline = who.length ? `${who.join(', ')}.` : tr('Here’s what I see.')
   const lines: string[] = []
-  if (sign) lines.push(`You’re ${SIGN_READS[sign].trait}. At night that turns into ${SIGN_READS[sign].dreams}.`)
-  if (p.birthOrder) lines.push(`${ORDER_READS[p.birthOrder].trait[0].toUpperCase()}${ORDER_READS[p.birthOrder].trait.slice(1)}. It shows in who carries what in your dreams.`)
-  if (p.onMind) lines.push(`Right now “${clip(p.onMind, 60)}” is on your mind. Expect it at night, in disguise.`)
-  if (p.recurring) lines.push(`The dream that keeps coming back (“${clip(p.recurring, 50)}”) hasn’t been heard yet. We’ll listen for it.`)
-  else if (p.themes?.length) lines.push(`${p.themes.map(t => THEME_LABELS[t].toLowerCase()).join(', ')}: your mind keeps practising ${p.themes.length > 1 ? 'these' : 'this'}.`)
-  if (p.lens) lines.push(LENS_LABELS[p.lens].said)
+  if (sign) lines.push(tr('You’re {trait}. At night that turns into {dreams}.', { trait: tr(SIGN_READS[sign].trait), dreams: tr(SIGN_READS[sign].dreams) }))
+  if (p.birthOrder) { const trait = tr(ORDER_READS[p.birthOrder].trait); lines.push(tr('{trait}. It shows in who carries what in your dreams.', { trait: `${trait[0].toUpperCase()}${trait.slice(1)}` })) }
+  if (p.onMind) lines.push(tr('Right now “{said}” is on your mind. Expect it at night, in disguise.', { said: clip(p.onMind, 60) }))
+  if (p.recurring) lines.push(tr('The dream that keeps coming back (“{said}”) hasn’t been heard yet. We’ll listen for it.', { said: clip(p.recurring, 50) }))
+  else if (p.themes?.length) lines.push(tr(p.themes.length > 1 ? '{themes}: your mind keeps practising these.' : '{themes}: your mind keeps practising this.', { themes: p.themes.map(t => tr(THEME_LABELS[t]).toLowerCase()).join(', ') }))
+  if (p.lens) lines.push(tr(LENS_LABELS[p.lens].said))
   return { headline, lines: lines.slice(0, 5) }
 }
 

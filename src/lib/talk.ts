@@ -1,4 +1,5 @@
 // The oracle in onboarding and the reader in the dream chat (backend/talk.js).
+import { t } from './i18n.ts'
 import { idToken, ReadingError, readingMessage } from './analyze'
 import type { DreamerForReading } from './dreamerProfile'
 import type { Dream, DreamChatMessage, DreamInterpretation, DreamMood, ZodiacSign } from '../types/dream'
@@ -9,7 +10,7 @@ const MESSAGES: Record<string, string> = {
   chat_daily_limit: 'That’s enough talking for today. Come back tomorrow and we’ll carry on.',
   oracle_daily_limit: 'Let’s carry on.',
 }
-const message = (code: string) => MESSAGES[code] ?? readingMessage(code)
+const message = (code: string) => MESSAGES[code] ? t(MESSAGES[code]) : readingMessage(code)
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   const base = backend()

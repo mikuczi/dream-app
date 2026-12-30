@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import './NightDoors.css'
 import type { Dream } from '../types/dream'
 import { dreamPicture, smallPicture } from '../lib/analyze'
+import { locale, plural, t } from '../lib/i18n'
 
 const nightKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
@@ -33,7 +34,7 @@ export function NightDoors({ dreams, waitingIds, selected, onSelect }: {
     return { date, dreams: byNight.get(nightKey(date)) ?? [], future: date > now }
   })
   const lit = nights.filter(n => n.dreams.length)
-  const label = first.toLocaleDateString('en-US', { month: 'long', ...(first.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
+  const label = first.toLocaleDateString(locale(), { month: 'long', ...(first.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
 
   function move(by: number) { setBack(b => b + by); onSelect(null) }
 
@@ -52,12 +53,12 @@ export function NightDoors({ dreams, waitingIds, selected, onSelect }: {
   }
 
   return (
-    <section className="doors" aria-label={`Nights in ${label}`}>
+    <section className="doors" aria-label={t('Nights in {month}', { month: label })}>
       <div className="doors-head">
         <h2>{label}</h2>
-        <span>{lit.length === 0 ? 'No dreams' : `${lit.length} ${lit.length === 1 ? 'night' : 'nights'}`}</span>
-        <button onClick={() => move(1)} disabled={first.getTime() <= oldest} aria-label="Earlier month"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6" /></svg></button>
-        <button onClick={() => move(-1)} disabled={back === 0} aria-label="Later month"><svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6" /></svg></button>
+        <span>{lit.length === 0 ? t('No dreams') : plural(lit.length, '{n} night', '{n} nights')}</span>
+        <button onClick={() => move(1)} disabled={first.getTime() <= oldest} aria-label={t('Earlier month')}><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6" /></svg></button>
+        <button onClick={() => move(-1)} disabled={back === 0} aria-label={t('Later month')}><svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6" /></svg></button>
       </div>
       <div className={`doors-row ${selected ? 'has-open' : ''}`} onPointerDown={pick} onPointerMove={e => { if (e.buttons && selected) pick(e) }}>
         {nights.map((n, i) => {
@@ -68,7 +69,7 @@ export function NightDoors({ dreams, waitingIds, selected, onSelect }: {
             <button key={i} data-lit={i} className={open ? 'is-open' : ''} aria-pressed={Boolean(open)}
               style={pic ? { backgroundImage: `url("${smallPicture(pic)}")` } : undefined}
               onClick={e => { if (e.detail === 0) onSelect(open ? null : n.date) }}
-              aria-label={`${n.date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}: ${n.dreams.map(d => d.title).join(', ')}`} />
+              aria-label={`${n.date.toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}: ${n.dreams.map(d => d.title).join(', ')}`} />
           )
         })}
       </div>

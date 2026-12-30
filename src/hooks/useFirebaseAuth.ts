@@ -6,6 +6,7 @@ import {
   onAuthStateChanged, type FBUser,
 } from '../lib/firebase'
 import { signInNative, type NativeProvider } from '../lib/nativeSignIn'
+import { t } from '../lib/i18n'
 
 const NATIVE = Capacitor.isNativePlatform()
 
@@ -23,14 +24,14 @@ export interface FirebaseAuthState {
 }
 
 function describeAuthError(code: string): string {
-  if (code === 'auth/unauthorized-domain') return 'This domain is not authorised for sign-in yet.'
-  if (code === 'auth/network-request-failed') return 'No connection. Check your internet and try again.'
-  if (code === 'offline') return 'No connection. Check your internet and try again.'
-  if (code === 'auth/operation-not-allowed') return 'This way of signing in isn’t switched on yet. Try the other one.'
-  if (code === 'no_apple_account') return 'Sign in to your Apple Account in iPhone Settings first, then try again.'
-  if (code === 'failed') return 'Sign-in didn’t work. Please try again.'
-  if (code === 'timeout') return 'Sign-in took too long. Please try again.'
-  return `Sign-in failed (${code || 'unknown error'}). Please try again.`
+  if (code === 'auth/unauthorized-domain') return t('This domain is not authorised for sign-in yet.')
+  if (code === 'auth/network-request-failed') return t('No connection. Check your internet and try again.')
+  if (code === 'offline') return t('No connection. Check your internet and try again.')
+  if (code === 'auth/operation-not-allowed') return t('This way of signing in isn’t switched on yet. Try the other one.')
+  if (code === 'no_apple_account') return t('Sign in to your Apple Account in iPhone Settings first, then try again.')
+  if (code === 'failed') return t('Sign-in didn’t work. Please try again.')
+  if (code === 'timeout') return t('Sign-in took too long. Please try again.')
+  return t('Sign-in failed ({code}). Please try again.', { code: code || t('unknown error') })
 }
 
 // Never leave the button on "Signing in…" forever if the popup result never arrives.

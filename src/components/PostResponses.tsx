@@ -6,6 +6,7 @@ import { DEMO } from '../data/mockCommunity'
 import { likedByLine, timeAgo } from '../lib/postResponses'
 import { PostAvatar } from './DreamPost'
 import './PostResponses.css'
+import { t } from '../lib/i18n'
 
 export interface Person { uid: string; name: string; photo?: string }
 
@@ -14,7 +15,7 @@ const known = new Map<string, Promise<Person>>()
 function lookUp(uid: string): Promise<Person> {
   let p = known.get(uid)
   if (!p) {
-    p = fetchPublicProfile(uid).catch(() => null).then(r => ({ uid, name: r?.name ?? 'Dreamer', photo: r?.photoURL }))
+    p = fetchPublicProfile(uid).catch(() => null).then(r => ({ uid, name: r?.name ?? t('Dreamer'), photo: r?.photoURL }))
     known.set(uid, p)
   }
   return p
@@ -82,7 +83,7 @@ export function usePostResponses(postId: string | null, on: boolean) {
 /** "Liked by Sofia and 3 others", with their faces. Opens the list of everybody who liked it. */
 export function LikedBy({ likers, me, onOpen }: { likers: Person[]; me?: string; onOpen: () => void }) {
   if (likers.length === 0) return null
-  const names = likers.map(p => (p.uid === me ? 'you' : p.name))
+  const names = likers.map(p => (p.uid === me ? t('you') : p.name))
   return (
     <button className="liked-by" onClick={e => { e.stopPropagation(); onOpen() }}>
       <span className="liked-by-faces" aria-hidden="true">
@@ -97,8 +98,8 @@ export function LikedBy({ likers, me, onOpen }: { likers: Person[]; me?: string;
 export function LikersSheet({ likers, me, onClose, onPerson }: { likers: Person[]; me?: string; onClose: () => void; onPerson?: (uid: string) => void }) {
   return createPortal(
     <div className="sheet-scrim likers-scrim" onClick={onClose}>
-      <div className="sheet likers-sheet" role="dialog" aria-modal="true" aria-label="Likes" onClick={e => e.stopPropagation()}>
-        <p className="sheet-title">Likes · {likers.length}</p>
+      <div className="sheet likers-sheet" role="dialog" aria-modal="true" aria-label={t('Likes')} onClick={e => e.stopPropagation()}>
+        <p className="sheet-title">{t('Likes')} · {likers.length}</p>
         <ul className="likers-list">
           {likers.map(p => {
             const mine = p.uid === me
@@ -107,14 +108,14 @@ export function LikersSheet({ likers, me, onClose, onPerson }: { likers: Person[
               <li key={p.uid}>
                 <button className="liker" disabled={!canOpen} onClick={() => { if (canOpen) { onClose(); onPerson(p.uid) } }}>
                   <PostAvatar name={p.name} photo={p.photo} />
-                  <span className="liker-name">{mine ? 'You' : p.name}</span>
+                  <span className="liker-name">{mine ? t('You') : p.name}</span>
                   {canOpen && <span className="liker-chev" aria-hidden="true">›</span>}
                 </button>
               </li>
             )
           })}
         </ul>
-        <button className="btn-quiet" onClick={onClose}>Close</button>
+        <button className="btn-quiet" onClick={onClose}>{t('Close')}</button>
       </div>
     </div>,
     document.querySelector('.app-shell') ?? document.body,
@@ -131,7 +132,7 @@ export function CommentList({ comments, me, myName, onPerson }: { comments: Comm
         const name = mine ? (myName ?? c.userName) : c.userName
         return (
           <li key={c.id} className="comment">
-            <button className="comment-face" disabled={!canOpen} onClick={() => canOpen && onPerson(c.userId)} aria-label={canOpen ? `Open ${name}` : undefined}>
+            <button className="comment-face" disabled={!canOpen} onClick={() => canOpen && onPerson(c.userId)} aria-label={canOpen ? t('Open {name}', { name }) : undefined}>
               <PostAvatar name={name} photo={c.userPhoto} />
             </button>
             <div className="comment-body">

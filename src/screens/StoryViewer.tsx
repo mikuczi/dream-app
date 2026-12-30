@@ -5,6 +5,7 @@ import './StoryViewer.css'
 import { VoiceInput } from '../components/VoiceInput'
 import { SafetyMenu } from '../components/SafetyMenu'
 import type { CommunityDream, CommunityUser } from '../data/mockCommunity'
+import { t } from '../lib/i18n'
 
 interface StoryViewerProps {
   stories: CommunityDream[]
@@ -156,7 +157,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
     if (!text || !onReply) return
     void onReply(dream, text).then(sent => {
       if (sent) setReplyText('')
-      setReplySent(sent ? 'Reply sent' : 'That reply didn’t go through')
+      setReplySent(sent ? t('Reply sent') : t('That reply didn’t go through'))
       setTimeout(() => setReplySent(''), 2500)
     })
   }
@@ -228,7 +229,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
               <SafetyMenu me={me} author={{ uid: dream.userId, name: user.name }} postId={dream.id} onBlock={onBlock} />
             </span>
           )}
-          <button className="story-icon-btn" onClick={onClose} aria-label="Close">
+          <button className="story-icon-btn" onClick={onClose} aria-label={t('Close')}>
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
             </svg>
@@ -287,11 +288,11 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
       {/* Bottom reply bar: a reply is a comment on the dream, so only where one can be sent */}
       {onReply && <div className="story-reply-bar" onClick={e => e.stopPropagation()}>
         <div className="story-reply-input-wrap">
-          <VoiceInput typeable value={replyText} onChange={setReplyText} onEnter={handleSendReply} label="Reply" placeholder={`Reply to ${user.name}`} maxLength={300}
+          <VoiceInput typeable value={replyText} onChange={setReplyText} onEnter={handleSendReply} label={t('Reply')} placeholder={t('Reply to {name}', { name: user.name })} maxLength={300}
             onTyping={on => { setInputFocused(on); if (!on) startRef.current = performance.now() }}
             onListening={on => { setInputFocused(on); setPaused(on); if (!on) startRef.current = performance.now() }} />
         </div>
-        <button className={`story-reply-action ${isLiked ? 'active' : ''}`} aria-label={isLiked ? 'Unlike' : 'Like'} aria-pressed={Boolean(isLiked)} onClick={e => { e.stopPropagation(); toggleLike() }}>
+        <button className={`story-reply-action ${isLiked ? 'active' : ''}`} aria-label={isLiked ? t('Unlike') : t('Like')} aria-pressed={Boolean(isLiked)} onClick={e => { e.stopPropagation(); toggleLike() }}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill={isLiked ? 'currentColor' : 'none'}>
             <path d="M9 15S3 11 3 6.5a3.5 3.5 0 017 0 3.5 3.5 0 017 0C17 11 9 15 9 15z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
           </svg>

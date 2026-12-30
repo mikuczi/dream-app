@@ -5,6 +5,7 @@ import { buildConstellation, type DreamNode } from '../utils/dreamConstellation'
 import { MoodMark } from '../components/MoodMark'
 import { DoorMark } from '../components/DoorMark'
 import { whenTold } from '../lib/reading'
+import { t, plural } from '../lib/i18n'
 
 interface DreamConstellationScreenProps {
   dreams: Dream[]
@@ -22,7 +23,7 @@ const ALL_MOODS = ['peaceful', 'joyful', 'anxious', 'scary', 'strange'] as const
 const MOOD_WORD: Record<string, string> = { peaceful: 'Peaceful', joyful: 'Joyful', anxious: 'Uneasy', scary: 'Frightening', strange: 'Strange' }
 
 const wait = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
-const andList = (w: string[]) => (w.length < 2 ? w[0] ?? '' : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`)
+const andList = (w: string[]) => (w.length < 2 ? w[0] ?? '' : `${w.slice(0, -1).join(', ')} ${t('and')} ${w[w.length - 1]}`)
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Every dream is a small door: taller when it shares more with the others */
@@ -107,51 +108,50 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
     .flatMap(e => e.reasons)
     .filter((v, i, a) => a.indexOf(v) === i && selectedNode.tags.includes(v))
     .slice(0, 4) : []
-  const otherTags = selectedNode ? selectedNode.tags.filter(t => !sharedTags.includes(t)).slice(0, 6) : []
+  const otherTags = selectedNode ? selectedNode.tags.filter(tag => !sharedTags.includes(tag)).slice(0, 6) : []
 
   const shares = (() => {
     if (!selectedNode) return ''
     const n = selectedNode.connectionCount
     const tags = sharedTags
-    const others = n === 1 ? 'one other dream' : `${n} other dreams`
-    if (tags.length) return `Shares ${andList(tags)} with ${others}.`
-    if (n > 0) return `Felt like ${others}.`
-    return 'Shares nothing with the others yet.'
+    if (tags.length) return plural(n, 'Shares {tags} with one other dream.', 'Shares {tags} with {n} other dreams.', { tags: andList(tags) })
+    if (n > 0) return plural(n, 'Felt like one other dream.', 'Felt like {n} other dreams.')
+    return t('Shares nothing with the others yet.')
   })()
 
   return (
     <div className="cs-screen">
-      <button className="cs-back glass glass-circle" onClick={onBack} aria-label="Back">
+      <button className="cs-back glass glass-circle" onClick={onBack} aria-label={t('Back')}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
 
       <header className="cs-head">
-        <p className="cs-eyebrow rise">Dream map</p>
+        <p className="cs-eyebrow rise">{t('Dream map')}</p>
         <h1 className="cs-title rise" style={wait(60)}>
-          {returning ? `${capital(returning.tag)} keeps coming back.` : 'Dreams that share a picture.'}
+          {returning ? t('{what} keeps coming back.', { what: capital(returning.tag) }) : t('Dreams that share a picture.')}
         </h1>
         <p className="cs-lede rise" style={wait(120)}>
-          {nodes.length === 0 ? 'Nothing on the map yet.'
-            : `${nodes.length} ${nodes.length === 1 ? 'dream' : 'dreams'}, ${edgeCount} ${edgeCount === 1 ? 'link' : 'links'} between them.`}
+          {nodes.length === 0 ? t('Nothing on the map yet.')
+            : `${plural(nodes.length, '{n} dream', '{n} dreams')}, ${plural(edgeCount, '{n} link between them.', '{n} links between them.')}`}
         </p>
       </header>
 
       <div className="cs-filters rise" style={wait(180)}>
-        <div className="cs-chips" role="group" aria-label="When">
-          {TIMES.map(t => (
-            <button key={t.id} className={`cs-chip ${timeframe === t.id ? 'is-on' : ''}`} aria-pressed={timeframe === t.id}
-              onClick={() => { setTimeframe(t.id); setSelectedNode(null) }}>
-              {t.label}
+        <div className="cs-chips" role="group" aria-label={t('When')}>
+          {TIMES.map(time => (
+            <button key={time.id} className={`cs-chip ${timeframe === time.id ? 'is-on' : ''}`} aria-pressed={timeframe === time.id}
+              onClick={() => { setTimeframe(time.id); setSelectedNode(null) }}>
+              {t(time.label)}
             </button>
           ))}
         </div>
-        <div className="cs-chips cs-chips-scroll" role="group" aria-label="How it felt">
+        <div className="cs-chips cs-chips-scroll" role="group" aria-label={t('How it felt')}>
           {ALL_MOODS.map(m => {
             const on = moodFilter === m
             return (
               <button key={m} className={`cs-chip ${on ? 'is-on' : ''}`} aria-pressed={on}
                 onClick={() => { setMoodFilter(on ? null : m); setSelectedNode(null) }}>
-                <MoodMark mood={m} size={18} />{MOOD_WORD[m]}
+                <MoodMark mood={m} size={18} />{t(MOOD_WORD[m])}
               </button>
             )
           })}
@@ -162,15 +162,15 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
         {nodes.length === 0 ? (
           <div className="cs-empty rise">
             <DoorMark size={84} lit={false} />
-            <p className="cs-empty-title">No dreams here.</p>
+            <p className="cs-empty-title">{t('No dreams here.')}</p>
             <p className="cs-empty-sub">
               {dreams.length === 0
-                ? 'Tell a few dreams. The ones that share a picture find each other here.'
-                : 'Nothing for this time and feeling. Try a longer time or another feeling.'}
+                ? t('Tell a few dreams. The ones that share a picture find each other here.')
+                : t('Nothing for this time and feeling. Try a longer time or another feeling.')}
             </p>
           </div>
         ) : (
-          <svg className="cs-canvas" style={{ '--lift': `${selectedNode ? Math.max(0, (selectedNode.y - 330) / 8) : 0}%` } as CSSProperties} viewBox="0 0 800 800" onClick={handleSvgClick} role="img" aria-label="Your dreams as doors, joined by the pictures they share">
+          <svg className="cs-canvas" style={{ '--lift': `${selectedNode ? Math.max(0, (selectedNode.y - 330) / 8) : 0}%` } as CSSProperties} viewBox="0 0 800 800" onClick={handleSvgClick} role="img" aria-label={t('Your dreams as doors, joined by the pictures they share')}>
             <defs>
               <linearGradient id="cs-floor-light" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stopColor="var(--lamp)" stopOpacity="0.4" />
@@ -226,9 +226,9 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
 
       {nodes.length > 0 && (
         <div className="cs-key rise" style={wait(240)}>
-          <span><i className="cs-key-door is-lit" />Shares a picture</span>
-          <span><i className="cs-key-door" />On its own</span>
-          {lucid && <span><i className="cs-key-dot" />Lucid</span>}
+          <span><i className="cs-key-door is-lit" />{t('Shares a picture')}</span>
+          <span><i className="cs-key-door" />{t('On its own')}</span>
+          {lucid && <span><i className="cs-key-dot" />{t('Lucid')}</span>}
         </div>
       )}
 
@@ -236,19 +236,19 @@ export function DreamConstellationScreen({ dreams, onOpenDream, onBack }: DreamC
         <div className="cs-sheet" key={selectedNode.id} role="dialog" aria-label={selectedNode.title}>
           <p className="cs-sheet-when">
             {whenTold(selectedNode.createdAt)}
-            {selectedNode.mood && <span><MoodMark mood={selectedNode.mood} size={16} />{MOOD_WORD[selectedNode.mood] ?? capital(selectedNode.mood)}</span>}
-            {selectedNode.isLucid && <span>Lucid</span>}
+            {selectedNode.mood && <span><MoodMark mood={selectedNode.mood} size={16} />{MOOD_WORD[selectedNode.mood] ? t(MOOD_WORD[selectedNode.mood]) : capital(selectedNode.mood)}</span>}
+            {selectedNode.isLucid && <span>{t('Lucid')}</span>}
           </p>
           <p className="cs-sheet-title">{selectedNode.title}</p>
           <p className="cs-sheet-shares">{shares}</p>
           {otherTags.length > 0 && (
             <div className="cs-sheet-tags">
-              {otherTags.map(t => <span key={t}>{t}</span>)}
+              {otherTags.map(tag => <span key={tag}>{tag}</span>)}
             </div>
           )}
           <div className="cs-sheet-do">
-            <button className="btn-quiet" onClick={handleOpenSelected}>Open dream</button>
-            <button className="cs-sheet-close" onClick={() => setSelectedNode(null)} aria-label="Close">
+            <button className="btn-quiet" onClick={handleOpenSelected}>{t('Open dream')}</button>
+            <button className="cs-sheet-close" onClick={() => setSelectedNode(null)} aria-label={t('Close')}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </div>

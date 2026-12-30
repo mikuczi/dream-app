@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import './EyeSlider.css'
 import { haptic } from '../lib/haptics'
+import { t as tr } from '../lib/i18n'
 
 // The curve the eye slides along, in a 340 × 170 picture. x grows evenly with t.
 const P0 = { x: 46, y: 52 }, P1 = { x: 170, y: 120 }, P2 = { x: 294, y: 52 }
@@ -51,7 +52,7 @@ export function EyeSlider({ value, onChange, answers, label }: {
       className={`eye-slider ${drag !== null ? 'is-dragging' : ''}`}
       role="slider" tabIndex={0} aria-label={label}
       aria-valuemin={0} aria-valuemax={last} aria-valuenow={value ?? Math.round(last / 2)}
-      aria-valuetext={value === null ? 'Not answered yet' : answers[value]}
+      aria-valuetext={value === null ? tr('Not answered yet') : answers[value]}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e.clientX) }}
       onPointerMove={e => { if (drag !== null) move(e.clientX) }}
       onPointerUp={() => setDrag(null)}

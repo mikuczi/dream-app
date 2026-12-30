@@ -8,6 +8,7 @@ import { Journal } from './JournalScreen'
 import { SavedList } from './BookmarksScreen'
 import type { SavedPost } from '../lib/savedPosts'
 import { DoorMark } from '../components/DoorMark'
+import { t } from '../lib/i18n'
 
 interface MeScreenProps {
   user: User | null
@@ -93,7 +94,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
   )
   const symbols = useMemo(() => {
     const counts: Record<string, number> = {}
-    dreams.forEach(d => d.tags.forEach(t => { counts[t] = (counts[t] ?? 0) + 1 }))
+    dreams.forEach(d => d.tags.forEach(tag => { counts[tag] = (counts[tag] ?? 0) + 1 }))
     return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10)
   }, [dreams])
 
@@ -112,7 +113,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
 
   return (
     <div className="me-screen">
-      <button className="me-settings-btn glass glass-circle" onClick={onSettings} aria-label="Settings">
+      <button className="me-settings-btn glass glass-circle" onClick={onSettings} aria-label={t('Settings')}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></svg>
       </button>
 
@@ -120,36 +121,36 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
         <header className="me-head">
           <label className="me-avatar">
             {user.photoURL ? <img src={user.photoURL} alt="" /> : initials(user.name)}
-            <input type="file" accept="image/*" onChange={handleAvatarChange} aria-label="Change your photo" />
+            <input type="file" accept="image/*" onChange={handleAvatarChange} aria-label={t('Change your photo')} />
           </label>
           <h1>{user.name}</h1>
           {hasAccount && user.username && <p>@{user.username}</p>}
         </header>
 
         <div className="me-counts">
-          <button onClick={() => { setTab('journal'); journal.current?.scrollIntoView({ behavior: 'smooth' }) }}><b>{dreams.length}</b>{dreams.length === 1 ? 'Dream' : 'Dreams'}</button>
-          <button onClick={() => onPeople('following')}><b>{followingCount}</b>Following</button>
-          <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? 'Follower' : 'Followers'}</button>
+          <button onClick={() => { setTab('journal'); journal.current?.scrollIntoView({ behavior: 'smooth' }) }}><b>{dreams.length}</b>{dreams.length === 1 ? t('Dream') : t('Dreams')}</button>
+          <button onClick={() => onPeople('following')}><b>{followingCount}</b>{t('Following')}</button>
+          <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? t('Follower') : t('Followers')}</button>
         </div>
         {hasAccount && (
           <button className="me-find" onClick={() => onPeople('find')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-            Find people
+            {t('Find people')}
           </button>
         )}
 
         {dreams.length > 0 && (
           <button className="me-wrapped" onClick={onWrapped}>
             <DoorMark size={34} />
-            <span><b>Your {new Date().getFullYear()} in dreams</b><small>Dreams wrapped, from your own journal</small></span>
+            <span><b>{t('Your {year} in dreams', { year: new Date().getFullYear() })}</b><small>{t('Dreams wrapped, from your own journal')}</small></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
           </button>
         )}
 
         <div className="me-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'journal'} onClick={() => setTab('journal')}>Journal</button>
-          <button role="tab" aria-selected={tab === 'saved'} onClick={() => setTab('saved')}>Saved</button>
-          <button role="tab" aria-selected={tab === 'profile'} onClick={() => setTab('profile')}>Profile</button>
+          <button role="tab" aria-selected={tab === 'journal'} onClick={() => setTab('journal')}>{t('Journal')}</button>
+          <button role="tab" aria-selected={tab === 'saved'} onClick={() => setTab('saved')}>{t('Saved')}</button>
+          <button role="tab" aria-selected={tab === 'profile'} onClick={() => setTab('profile')}>{t('Profile')}</button>
         </div>
 
         {tab === 'journal' && (
@@ -168,22 +169,22 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
           <div className="me-profile">
             {!hasAccount && (
               <section className="me-signin">
-                <h2>Keep your dreams safe</h2>
-                <p>{canSignIn ? 'They are only on this phone. Sign in to back them up and to follow people you know.' : 'They are only on this phone for now. Signing in, to back them up and follow people, is coming soon.'}</p>
-                {canSignIn && <button className="btn-primary" onClick={onSignIn}>Sign in</button>}
+                <h2>{t('Keep your dreams safe')}</h2>
+                <p>{canSignIn ? t('They are only on this phone. Sign in to back them up and to follow people you know.') : t('They are only on this phone for now. Signing in, to back them up and follow people, is coming soon.')}</p>
+                {canSignIn && <button className="btn-primary" onClick={onSignIn}>{t('Sign in')}</button>}
               </section>
             )}
 
             {sign && (
               <section>
-                <h2>{sign}, {getZodiacElement(user.zodiacSign).toLowerCase()}</h2>
+                <h2>{t(sign)}, {t(getZodiacElement(user.zodiacSign)).toLowerCase()}</h2>
                 <p>{ZODIAC_DREAM_DESCRIPTIONS[user.zodiacSign]}</p>
               </section>
             )}
 
             {symbols.length > 0 && (
               <section>
-                <h2>What comes back</h2>
+                <h2>{t('What comes back')}</h2>
                 <div className="me-symbols">
                   {symbols.map(([tag, count]) => <span key={tag}>{tag}{count > 1 && <b>{count}</b>}</span>)}
                 </div>
@@ -191,25 +192,25 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
             )}
 
             <section>
-              <h2>Doors you have opened</h2>
-              <p>{earned.size} of {BADGES.length}</p>
+              <h2>{t('Doors you have opened')}</h2>
+              <p>{t('{n} of {total}', { n: earned.size, total: BADGES.length })}</p>
               <ul className="me-badges">
                 {BADGES.map(b => (
                   <li key={b.id} className={earned.has(b.id) ? 'is-lit' : ''}>
                     <DoorMark size={52} lit={earned.has(b.id)} />
-                    <span>{b.name}</span>
+                    <span>{t(b.name)}</span>
                   </li>
                 ))}
               </ul>
             </section>
 
             <section className="me-rows">
-              {onWhatsApp && <Row label="WhatsApp" detail="Send your dreams as voice notes" onClick={onWhatsApp} />}
-              <Row label="Dreams wrapped" detail="Your year in dreams, to look back on and share" onClick={onWrapped} />
-              <Row label="Invite a friend" detail="10 more readings and pictures for you both" onClick={onInvite} />
-              {onPaywall && <Row label="Premium" detail="A reading for every dream, all your patterns" onClick={onPaywall} />}
-              {dreams.length > 0 && <Row label="Export my dreams" onClick={() => exportDreams(dreams, user.name)} />}
-              <Row label="Settings" onClick={onSettings} />
+              {onWhatsApp && <Row label="WhatsApp" detail={t('Send your dreams as voice notes')} onClick={onWhatsApp} />}
+              <Row label={t('Dreams wrapped')} detail={t('Your year in dreams, to look back on and share')} onClick={onWrapped} />
+              <Row label={t('Invite a friend')} detail={t('10 more readings and pictures for you both')} onClick={onInvite} />
+              {onPaywall && <Row label="Premium" detail={t('A reading for every dream, all your patterns')} onClick={onPaywall} />}
+              {dreams.length > 0 && <Row label={t('Export my dreams')} onClick={() => exportDreams(dreams, user.name)} />}
+              <Row label={t('Settings')} onClick={onSettings} />
             </section>
           </div>
         )}

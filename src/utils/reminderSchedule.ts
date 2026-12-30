@@ -1,4 +1,5 @@
 // Pure reminder timing, no app imports, so it can be tested on its own.
+import { t } from '../lib/i18n.ts'
 
 export type ReminderFrequency = 'daily' | 'few-days' | 'off'
 
@@ -68,8 +69,8 @@ export function upcomingReminderDates(prefs: ReminderPrefs, now: Date, lastLogge
 }
 
 export function describeReminders(prefs: ReminderPrefs): string {
-  if (prefs.frequency === 'off') return 'Off'
+  if (prefs.frequency === 'off') return t('Off')
   const [h, m] = parseTime(prefs.time)
-  const t = `${h}:${String(m).padStart(2, '0')}`
-  return prefs.frequency === 'daily' ? `Every morning at ${t}` : `Every few days at ${t}`
+  const at = `${h}:${String(m).padStart(2, '0')}`
+  return prefs.frequency === 'daily' ? t('Every morning at {time}', { time: at }) : t('Every few days at {time}', { time: at })
 }

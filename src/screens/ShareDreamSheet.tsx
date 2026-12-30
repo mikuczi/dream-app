@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './ShareDreamSheet.css'
 import type { Dream } from '../types/dream'
+import { t } from '../lib/i18n'
 
 interface ShareDreamSheetProps {
   dream: Dream
@@ -28,15 +29,15 @@ export function ShareDreamSheet({ dream, onClose, onShareToStory, onAddFriends }
       <div className="sds-sheet" onClick={e => e.stopPropagation()}>
         <div className="sds-handle" />
 
-        <button className="sds-close" onClick={onClose} aria-label="Close">
+        <button className="sds-close" onClick={onClose} aria-label={t('Close')}>
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
           </svg>
         </button>
 
         <div className="sds-header">
-          <h2 className="sds-title">Share this dream</h2>
-          <p className="sds-subtitle">Decide who you want to share with</p>
+          <h2 className="sds-title">{t('Share this dream')}</h2>
+          <p className="sds-subtitle">{t('Decide who you want to share with')}</p>
         </div>
 
         {/* Share with community */}
@@ -53,9 +54,9 @@ export function ShareDreamSheet({ dream, onClose, onShareToStory, onAddFriends }
             </svg>
           </div>
           <div className="sds-community-info">
-            <span className="sds-community-name">Share with community</span>
+            <span className="sds-community-name">{t('Share with community')}</span>
             <span className="sds-community-desc">
-              {dream.visibility === 'public' ? 'Everyone' : 'Your circle and your followers'} can see it in your story for 24 hours.
+              {dream.visibility === 'public' ? t('Everyone can see it in your story for 24 hours.') : t('Your circle and your followers can see it in your story for 24 hours.')}
             </span>
           </div>
           <div className={`sds-radio ${shareWithCommunity ? 'active' : ''}`} />
@@ -70,10 +71,10 @@ export function ShareDreamSheet({ dream, onClose, onShareToStory, onAddFriends }
               <div className="sds-art-arm" />
             </div>
           </div>
-          <p className="sds-friends-empty">Your friends haven't shared any dreams with you yet</p>
-          <p className="sds-friends-cta">Add friends and share your dreams with them</p>
+          <p className="sds-friends-empty">{t('Your friends haven’t shared any dreams with you yet')}</p>
+          <p className="sds-friends-cta">{t('Add friends and share your dreams with them')}</p>
           <button className="sds-add-friends-btn" onClick={onAddFriends}>
-            Add friends
+            {t('Add friends')}
           </button>
         </div>
 
@@ -83,7 +84,7 @@ export function ShareDreamSheet({ dream, onClose, onShareToStory, onAddFriends }
           onClick={handleShare}
           disabled={shared}
         >
-          {shared ? 'Shared' : 'Share'}
+          {shared ? t('Shared') : t('Share')}
         </button>
       </div>
     </div>

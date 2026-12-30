@@ -6,6 +6,7 @@ import './LensReading.css'
 import type {
   DreamInterpretation, FreudianParts, JungianParts, NarrativeParts, NeuroscienceParts, SymbolicParts,
 } from '../types/dream'
+import { t } from '../lib/i18n'
 
 export function LensReading({ interp }: { interp: DreamInterpretation }) {
   const p = interp.parts
@@ -26,7 +27,7 @@ function Jungian({ p }: { p: JungianParts }) {
       <p className="lens-lead">{p.gist}</p>
 
       <section>
-        <h3 className="lens-label">Who appears</h3>
+        <h3 className="lens-label">{t('Who appears')}</h3>
         <div className="jung-cast">
           {p.figures.map((f, i) => (
             <div className="jung-figure" key={i}>
@@ -41,28 +42,28 @@ function Jungian({ p }: { p: JungianParts }) {
       <section className="jung-shadow">
         <svg className="lens-icon" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 0 0 16" className="fill" /></svg>
         <div>
-          <h3 className="lens-label">Your shadow</h3>
+          <h3 className="lens-label">{t('Your shadow')}</h3>
           <p className="lens-body">{p.shadow}</p>
         </div>
       </section>
 
       <section>
-        <h3 className="lens-label">What the dream balances</h3>
+        <h3 className="lens-label">{t('What the dream balances')}</h3>
         <div className="jung-balance">
           <div>
-            <p className="jung-side">Awake you lean toward</p>
+            <p className="jung-side">{t('Awake you lean toward')}</p>
             <p className="jung-weight">{p.compensation.waking}</p>
           </div>
           <svg className="jung-fulcrum" viewBox="0 0 24 40" aria-hidden><path d="M12 2v26M5 36l7-8 7 8z" /></svg>
           <div>
-            <p className="jung-side">The dream adds</p>
+            <p className="jung-side">{t('The dream adds')}</p>
             <p className="jung-weight">{p.compensation.dream_adds}</p>
           </div>
         </div>
       </section>
 
       <section className="jung-question">
-        <h3 className="lens-label">Sit with this</h3>
+        <h3 className="lens-label">{t('Sit with this')}</h3>
         <p>{p.question}</p>
       </section>
     </div>
@@ -82,21 +83,21 @@ function Freudian({ p }: { p: FreudianParts }) {
       <p className="lens-small">{p.gist}</p>
 
       <section className="freud-wish">
-        <h3 className="lens-label">Underneath it all</h3>
+        <h3 className="lens-label">{t('Underneath it all')}</h3>
         <p>{p.wish}</p>
       </section>
 
       <section>
-        <h3 className="lens-label">What the dream dressed up</h3>
+        <h3 className="lens-label">{t('What the dream dressed up')}</h3>
         <ul className="freud-pairs">
           {p.disguises.map((d, i) => (
             <li key={i}>
               <div className="freud-pair">
                 <span className="freud-dreamt">{d.dreamt}</span>
-                <svg className="lens-icon freud-arrow" viewBox="0 0 24 24" aria-label="stands for"><path d="M4 12h15M14 7l5 5-5 5" /></svg>
+                <svg className="lens-icon freud-arrow" viewBox="0 0 24 24" aria-label={t('stands for')}><path d="M4 12h15M14 7l5 5-5 5" /></svg>
                 <span className="freud-means">{d.stands_for}</span>
               </div>
-              <span className="lens-chip"><span className="lens-mark" aria-hidden />{MECHANISM[d.mechanism]}</span>
+              <span className="lens-chip"><span className="lens-mark" aria-hidden />{t(MECHANISM[d.mechanism])}</span>
             </li>
           ))}
         </ul>
@@ -106,14 +107,14 @@ function Freudian({ p }: { p: FreudianParts }) {
         <section className="freud-note">
           <svg className="lens-icon" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>
           <div>
-            <h3 className="lens-label">Left over from yesterday</h3>
+            <h3 className="lens-label">{t('Left over from yesterday')}</h3>
             <p className="lens-body">{p.day_residue}</p>
           </div>
         </section>
         <section className="freud-note">
           <span className="freud-redacted" aria-hidden><i /><i /><i /></span>
           <div>
-            <h3 className="lens-label">Kept out of the picture</h3>
+            <h3 className="lens-label">{t('Kept out of the picture')}</h3>
             <p className="lens-body">{p.censored}</p>
           </div>
         </section>
@@ -136,13 +137,13 @@ function Symbolic({ p }: { p: SymbolicParts }) {
                 <div key={j}><dt>{l.source}</dt><dd>{l.meaning}</dd></div>
               ))}
             </dl>
-            <p className="sym-you"><span className="lens-mark" aria-hidden /><span><b>For you</b> {s.for_you}</span></p>
+            <p className="sym-you"><span className="lens-mark" aria-hidden /><span><b>{t('For you')}</b> {s.for_you}</span></p>
           </li>
         ))}
       </ol>
       <section className="sym-thread">
         <svg className="lens-icon" viewBox="0 0 48 12" aria-hidden><circle cx="6" cy="6" r="3" /><circle cx="24" cy="6" r="3" /><circle cx="42" cy="6" r="3" /><path d="M9 6h12M27 6h12" /></svg>
-        <h3 className="lens-label">Read together</h3>
+        <h3 className="lens-label">{t('Read together')}</h3>
         <p>{p.thread}</p>
       </section>
     </div>
@@ -171,17 +172,17 @@ function Science({ p }: { p: NeuroscienceParts }) {
     <div className="lens lens--sci">
       <div className="sci-stats">
         <div className="sci-tile sci-night">
-          <p className="lens-label">Likely dreamt in</p>
-          <p className="sci-value">{STAGE[p.stage.stage]}</p>
+          <p className="lens-label">{t('Likely dreamt in')}</p>
+          <p className="sci-value">{t(STAGE[p.stage.stage])}</p>
           <svg className="sci-hypno" viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden>
             <polyline points={NIGHT} />
             {spans.map(([a, b]) => <line key={a} x1={a} x2={b} y1={y} y2={y} className="lit" />)}
           </svg>
-          <p className="sci-axis"><span>Fall asleep</span><span>Wake</span></p>
+          <p className="sci-axis"><span>{t('Fall asleep')}</span><span>{t('Wake')}</span></p>
         </div>
         <div className="sci-tile">
-          <p className="lens-label">Emotional load</p>
-          <p className="sci-value">{CHARGE[p.charge]}</p>
+          <p className="lens-label">{t('Emotional load')}</p>
+          <p className="sci-value">{t(CHARGE[p.charge])}</p>
           <div className="sci-meter" aria-hidden>{[1, 2, 3].map(n => <i key={n} className={n <= lit ? 'on' : ''} />)}</div>
         </div>
       </div>
@@ -193,8 +194,8 @@ function Science({ p }: { p: NeuroscienceParts }) {
           <li key={i}>
             <svg className="lens-icon sci-icon" viewBox="0 0 24 24" aria-hidden>{PROCESS[x.kind].icon}</svg>
             <div>
-              <p className="sci-process">{PROCESS[x.kind].name}</p>
-              {x.from_dream && <p className="sci-seen">Seen in: {x.from_dream}</p>}
+              <p className="sci-process">{t(PROCESS[x.kind].name)}</p>
+              {x.from_dream && <p className="sci-seen">{t('Seen in: {where}', { where: x.from_dream })}</p>}
               <p className="sci-text">{x.text}</p>
             </div>
           </li>
@@ -204,7 +205,7 @@ function Science({ p }: { p: NeuroscienceParts }) {
       <p className="sci-why">{p.stage.why}</p>
 
       <section className="sci-fact">
-        <p className="lens-label"><span className="lens-mark" aria-hidden />One finding</p>
+        <p className="lens-label"><span className="lens-mark" aria-hidden />{t('One finding')}</p>
         <p>{p.fact}</p>
       </section>
     </div>
@@ -219,7 +220,7 @@ function Story({ p }: { p: NarrativeParts }) {
   return (
     <div className="lens lens--story">
       <section>
-        <h3 className="lens-label">In one line</h3>
+        <h3 className="lens-label">{t('In one line')}</h3>
         <p className="lens-lead">{p.gist}</p>
       </section>
 
@@ -227,24 +228,24 @@ function Story({ p }: { p: NarrativeParts }) {
         {p.beats.map((b, i) => (
           <li key={i} className={`story-beat story-beat--${b.act.replace(' ', '-')}`}>
             <span className="story-dot" aria-hidden />
-            <p className="story-act">{ACT[b.act]}</p>
+            <p className="story-act">{t(ACT[b.act])}</p>
             <p className="story-text">{b.text}</p>
           </li>
         ))}
       </ol>
 
       <section className="story-turn">
-        <h3 className="lens-label">Where it turns</h3>
+        <h3 className="lens-label">{t('Where it turns')}</h3>
         <p>“{p.turning_point.replace(/^[“"]|[”"]$/g, '')}”</p>
       </section>
 
       <section className="story-other">
-        <h3 className="lens-label">Another ending</h3>
+        <h3 className="lens-label">{t('Another ending')}</h3>
         <p className="lens-body">{p.other_ending}</p>
       </section>
 
       <section>
-        <h3 className="lens-label">The story you might be telling yourself</h3>
+        <h3 className="lens-label">{t('The story you might be telling yourself')}</h3>
         <p className="lens-body">{p.your_story}</p>
       </section>
     </div>

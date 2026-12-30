@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import './SunDial.css'
 import { DOOR_LOGO_STILL } from './doorLogoShape'
 import { haptic } from '../lib/haptics'
+import { t } from '../lib/i18n'
 
 const FROM = 5 * 60, TO = 11 * 60, STEP = 15 // minutes
 const LEFT = 34, RIGHT = 306, HORIZON = 158, R = 30
@@ -43,8 +44,8 @@ export function SunDial({ time, off, onChange }: { time: string; off: boolean; o
     <div
       ref={pad}
       className={`sun-dial ${drag !== null ? 'is-dragging' : ''} ${off ? 'is-off' : ''}`}
-      role="slider" tabIndex={0} aria-label="The time you wake up"
-      aria-valuemin={FROM} aria-valuemax={TO} aria-valuenow={minutes} aria-valuetext={off ? 'No reminders' : toTime(minutes).replace(/^0/, '')}
+      role="slider" tabIndex={0} aria-label={t('The time you wake up')}
+      aria-valuemin={FROM} aria-valuemax={TO} aria-valuenow={minutes} aria-valuetext={off ? t('No reminders') : toTime(minutes).replace(/^0/, '')}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e.clientX) }}
       onPointerMove={e => { if (drag !== null) move(e.clientX) }}
       onPointerUp={() => setDrag(null)}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './SayOrType.css'
 import { VoiceInput } from './VoiceInput'
+import { t } from '../lib/i18n'
 
 interface Props {
   value: string
@@ -45,7 +46,7 @@ export function SayOrType({ value, onChange, onSaid, label, placeholder, line = 
             <textarea className="sot-field" value={shown} autoFocus placeholder={placeholder} aria-label={label} maxLength={1500} rows={sendLabel ? 1 : 3}
               onChange={e => set(e.target.value)} onKeyDown={e => { if (sendLabel && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
           )}
-          {(line || sendLabel) && <button className="sot-send" onClick={send} disabled={!shown.trim()}>{sendLabel ?? 'Done'}</button>}
+          {(line || sendLabel) && <button className="sot-send" onClick={send} disabled={!shown.trim()}>{sendLabel ?? t('Done')}</button>}
         </div>
       ) : (
         <VoiceInput careful kind={line || sendLabel ? 'line' : 'note'} value={sendLabel ? '' : shown} label={label} placeholder={placeholder} maxLength={1500} autoStart={autoStart}
@@ -53,7 +54,7 @@ export function SayOrType({ value, onChange, onSaid, label, placeholder, line = 
           onChange={v => { if (!sendLabel) set(v) }}
           onSaid={words => { if (line) setSaid(words); onSaid?.(words) }} />
       )}
-      <button className="sot-switch" onClick={() => setTyping(t => !t)}>{typing ? 'Speak instead' : 'Type instead'}</button>
+      <button className="sot-switch" onClick={() => setTyping(t => !t)}>{typing ? t('Speak instead') : t('Type instead')}</button>
     </div>
   )
 }

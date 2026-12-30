@@ -4,6 +4,7 @@ import { VoiceInput } from '../components/VoiceInput'
 import type { Dream, CircleInvitation, CircleMembership } from '../types/dream'
 import { lookupUserByEmail, sendCircleInvitation, subscribeInvitations, respondToInvitation, addCircleMembership, addMemberToCircle, createNotification, fetchPublicProfile } from '../lib/firestore'
 import type { AppNotification } from '../types/dream'
+import { t, plural } from '../lib/i18n'
 
 export interface DreamCircle {
   name: string
@@ -84,7 +85,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
       fsUser = await lookupUserByEmail(email)
     } catch (err) {
       console.error('[invite] Firestore lookup error:', err)
-      setEmailError('Lookup failed — check your connection and try again')
+      setEmailError(t('Lookup failed — check your connection and try again'))
       return
     }
 
@@ -93,12 +94,12 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
       return
     }
     if (fsUser.uid === currentUid) {
-      setEmailError("That's your own account!")
+      setEmailError(t('That’s your own account!'))
       return
     }
     const already = invitations.find(i => i.userId === fsUser!.uid)
     if (already) {
-      setEmailError(already.status === 'pending' ? 'Invitation already sent' : 'Already responded')
+      setEmailError(already.status === 'pending' ? t('Invitation already sent') : t('Already responded'))
       return
     }
 
@@ -161,12 +162,12 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
 
       {/* ── Header ────────────────────────────────────────── */}
       <div className="circle-header">
-        <button className="circle-back" onClick={onBack} aria-label="Back">
+        <button className="circle-back" onClick={onBack} aria-label={t('Back')}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
-        <span className="circle-header-title">Dream Circle</span>
+        <span className="circle-header-title">{t('Dream Circle')}</span>
         <div style={{ width: 36 }} />
       </div>
 
@@ -176,7 +177,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
           className="circle-badge"
           style={{ background: `radial-gradient(ellipse at 40% 35%, ${circle.color}33 0%, ${circle.color}11 60%, transparent 100%)`, borderColor: `${circle.color}44` }}
           onClick={() => setShowColors(v => !v)}
-          aria-label="Change colour"
+          aria-label={t('Change colour')}
         >
           <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
             <path d="M20 6C14 6 9 11 9 17s5 11 11 11c2 0 4-.5 5.6-1.4C21.2 30.2 18.8 32 16 32 8.3 32 2 25.7 2 18S8.3 4 16 4c1.7 0 3.3.3 4.8.9L20 6z"
@@ -197,22 +198,22 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
           </div>
         )}
 
-        <VoiceInput kind="title" label="Circle name" value={circle.name} onChange={name => onUpdate({ ...circle, name })} placeholder="Name your circle" maxLength={40} />
+        <VoiceInput kind="title" label={t('Circle name')} value={circle.name} onChange={name => onUpdate({ ...circle, name })} placeholder={t('Name your circle')} maxLength={40} />
 
         <div className="circle-stats">
           <span className="circle-stat">
             <span className="circle-stat-val">{memberProfiles.length}</span>
-            <span className="circle-stat-label">{memberProfiles.length === 1 ? 'member' : 'members'}</span>
+            <span className="circle-stat-label">{plural(memberProfiles.length, 'member', 'members')}</span>
           </span>
           <span className="circle-stat-dot" />
           <span className="circle-stat">
             <span className="circle-stat-val">{circleDreams.length}</span>
-            <span className="circle-stat-label">{circleDreams.length === 1 ? 'dream shared' : 'dreams shared'}</span>
+            <span className="circle-stat-label">{plural(circleDreams.length, 'dream shared', 'dreams shared')}</span>
           </span>
         </div>
 
         <p className="circle-privacy-note">
-          Dreams you share with your circle are for these people. If you add one to your story, your followers see it too, for 24 hours.
+          {t('Dreams you share with your circle are for these people. If you add one to your story, your followers see it too, for 24 hours.')}
         </p>
       </div>
 
@@ -221,7 +222,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
       {receivedInvites.length > 0 && (
         <div className="circle-section">
           <div className="circle-section-header">
-            <span className="circle-section-title">Circle Invitations</span>
+            <span className="circle-section-title">{t('Circle Invitations')}</span>
             <span className="circle-invite-badge">{receivedInvites.length}</span>
           </div>
           <div className="circle-received-list">
@@ -229,11 +230,11 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
               <div key={inv.id} className="circle-received-row">
                 <div className="circle-received-info">
                   <span className="circle-received-from">{inv.fromName}</span>
-                  <span className="circle-received-name">invited you to <em>{inv.circleName}</em></span>
+                  <span className="circle-received-name">{t('invited you to')} <em>{inv.circleName}</em></span>
                 </div>
                 <div className="circle-received-actions">
-                  <button className="circle-received-accept" onClick={() => handleInviteResponse(inv, true)}>Accept</button>
-                  <button className="circle-received-reject" onClick={() => handleInviteResponse(inv, false)}>Decline</button>
+                  <button className="circle-received-accept" onClick={() => handleInviteResponse(inv, true)}>{t('Accept')}</button>
+                  <button className="circle-received-reject" onClick={() => handleInviteResponse(inv, false)}>{t('Decline')}</button>
                 </div>
               </div>
             ))}
@@ -244,22 +245,22 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
       {/* ── Members ───────────────────────────────────────── */}
       <div className="circle-section">
         <div className="circle-section-header">
-          <span className="circle-section-title">Members</span>
+          <span className="circle-section-title">{t('Members')}</span>
           <button className="circle-add-btn" onClick={openAddSheet}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <line x1="6" y1="1" x2="6" y2="11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
               <line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
             </svg>
-            Add people
+            {t('Add people')}
           </button>
         </div>
 
         {memberProfiles.length === 0 ? (
           <div className="circle-empty">
-            <p className="circle-empty-text">Your circle is empty.</p>
-            <p className="circle-empty-sub">Add close friends to share dreams with.</p>
+            <p className="circle-empty-text">{t('Your circle is empty.')}</p>
+            <p className="circle-empty-sub">{t('Add close friends to share dreams with.')}</p>
             <button className="circle-empty-add" onClick={openAddSheet}>
-              Add your first member
+              {t('Add your first member')}
             </button>
           </div>
         ) : (
@@ -268,12 +269,12 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
             <div className="circle-member-row circle-member-you">
               <div className="circle-member-avatar" style={{ background: `${circle.color}22`, borderColor: `${circle.color}44` }}>
                 <span style={{ color: circle.color, fontSize: 11, fontWeight: 700 }}>
-                  {myName ? myName.slice(0, 2).toUpperCase() : 'ME'}
+                  {myName ? myName.slice(0, 2).toUpperCase() : t('ME')}
                 </span>
               </div>
               <div className="circle-member-info">
-                <span className="circle-member-name">{myName ?? 'You'}</span>
-                <span className="circle-member-role">Owner</span>
+                <span className="circle-member-name">{myName ?? t('You')}</span>
+                <span className="circle-member-role">{t('Owner')}</span>
               </div>
             </div>
             {memberProfiles.map(m => {
@@ -289,10 +290,10 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
                     </div>
                     <div className="circle-member-info">
                       <span className="circle-member-name">{m.name}</span>
-                      <span className="circle-member-zodiac">{m.zodiacSign ?? ''} Member</span>
+                      <span className="circle-member-zodiac">{m.zodiacSign ?? ''} {t('Member')}</span>
                     </div>
                   </button>
-                  <button className="circle-member-remove" onClick={e => { e.stopPropagation(); toggleMember(m.uid) }} aria-label="Remove">
+                  <button className="circle-member-remove" onClick={e => { e.stopPropagation(); toggleMember(m.uid) }} aria-label={t('Remove')}>
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                       <line x1="3" y1="3" x2="11" y2="11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
                       <line x1="11" y1="3" x2="3" y2="11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
@@ -310,7 +311,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
         <>
           <div className="circle-divider" />
           <div className="circle-section">
-            <span className="circle-section-title">Shared with Circle</span>
+            <span className="circle-section-title">{t('Shared with Circle')}</span>
             <div className="circle-dreams-list">
               {circleDreams.slice(0, 5).map(d => (
                 <div key={d.id} className="circle-dream-row">
@@ -330,30 +331,30 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
           <div className="circle-sheet-scrim" onClick={() => setShowAdd(false)} />
           <div className="circle-sheet">
             <div className="circle-sheet-handle" />
-            <p className="circle-sheet-title">Add to {circle.name}</p>
+            <p className="circle-sheet-title">{t('Add to {name}', { name: circle.name })}</p>
 
             <div className="circle-email-invite-wrap">
               <div className="circle-email-row">
                 <input
                   className="circle-sheet-search"
                   type="email"
-                  placeholder="Enter email to invite…"
+                  placeholder={t('Enter email to invite…')}
                   value={emailInput}
                   onChange={e => { setEmailInput(e.target.value); setEmailError(''); setInviteEmail(null) }}
                   onKeyDown={e => e.key === 'Enter' && handleEmailInvite()}
                   autoComplete="off"
                 />
-                <button className="circle-email-send-btn" onClick={handleEmailInvite}>Invite</button>
+                <button className="circle-email-send-btn" onClick={handleEmailInvite}>{t('Invite')}</button>
               </div>
               {emailError && <p className="circle-email-error">{emailError}</p>}
               {inviteEmail && (
                 <div className="circle-invite-notfound">
-                  <p className="circle-email-error">No account found for {inviteEmail}.</p>
+                  <p className="circle-email-error">{t('No account found for {email}.', { email: inviteEmail })}</p>
                   <a
                     className="circle-invite-app-btn"
-                    href={`mailto:${inviteEmail}?subject=Join me on Speak with Dreams&body=Hey! I've been using Speak with Dreams to record and share my dreams. Come join me — download it at https://speakwithdreams.com`}
+                    href={`mailto:${inviteEmail}?subject=${encodeURIComponent(t('Join me on Speak with Dreams'))}&body=${encodeURIComponent(t('Hey! I’ve been using Speak with Dreams to record and share my dreams. Come join me, download it at https://speakwithdreams.com'))}`}
                   >
-                    Send app invite to {inviteEmail}
+                    {t('Send app invite to {email}', { email: inviteEmail })}
                   </a>
                 </div>
               )}
@@ -362,7 +363,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
                   {invitations.map(inv => (
                     <div key={inv.userId} className="circle-inv-row">
                       <span className="circle-inv-name">{inv.email}</span>
-                      <span className={`circle-inv-status circle-inv-${inv.status}`}>{inv.status}</span>
+                      <span className={`circle-inv-status circle-inv-${inv.status}`}>{t(inv.status)}</span>
                     </div>
                   ))}
                 </div>
@@ -370,7 +371,7 @@ export function DreamCircleScreen({ circle, dreams, myName, currentUid, currentN
             </div>
 
             <div className="circle-sheet-footer">
-              <button className="circle-sheet-send-btn" onClick={() => setShowAdd(false)}>Done</button>
+              <button className="circle-sheet-send-btn" onClick={() => setShowAdd(false)}>{t('Done')}</button>
             </div>
           </div>
         </>

@@ -5,6 +5,7 @@ import { getMoonPhase, getDreamInterpretation } from '../utils/astro'
 import { DREAM_SYMBOLS } from '../data/symbols'
 import type { DreamSymbol } from '../data/symbols'
 import { MoodMark } from '../components/MoodMark'
+import { t } from '../lib/i18n'
 
 interface InsightsScreenProps {
   dreams: Dream[]
@@ -81,8 +82,8 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
     <div className="insights-screen">
       <div className="insights-scroll">
         <div className="insights-natal-header">
-          <h2 className="insights-zodiac-name">{signName ?? 'Insights'}</h2>
-          <p className="insights-natal-sub">{signName ? 'What your sign says about how you dream.' : 'What your dreams have in common. Add your birthday in Settings to see your sign here too.'}</p>
+          <h2 className="insights-zodiac-name">{signName ? t(signName) : t('Insights')}</h2>
+          <p className="insights-natal-sub">{signName ? t('What your sign says about how you dream.') : t('What your dreams have in common. Add your birthday in Settings to see your sign here too.')}</p>
         </div>
 
         {/* Constellation entry */}
@@ -99,8 +100,8 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
               </svg>
             </div>
             <div className="insights-constellation-text">
-              <span className="insights-constellation-title">Dream map</span>
-              <span className="insights-constellation-sub">Dreams that share a picture</span>
+              <span className="insights-constellation-title">{t('Dream map')}</span>
+              <span className="insights-constellation-sub">{t('Dreams that share a picture')}</span>
             </div>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="insights-constellation-arrow">
               <path d="M6 3l5 5-5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
@@ -110,26 +111,26 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
 
         {/* Stats */}
         <div className="insights-section">
-          <p className="insights-section-title">This Month</p>
+          <p className="insights-section-title">{t('This Month')}</p>
           <div className="insights-stats-row">
             <div className="insights-stat-card">
               <span className="insights-stat-num">{totalDreams}</span>
-              <span className="insights-stat-label">Total</span>
+              <span className="insights-stat-label">{t('Total')}</span>
             </div>
             <div className="insights-stat-card">
               <span className="insights-stat-num">{lucidDreams}</span>
-              <span className="insights-stat-label">Lucid</span>
+              <span className="insights-stat-label">{t('Lucid')}</span>
             </div>
             <div className="insights-stat-card">
               <span className="insights-stat-num">{avgClarity || '—'}</span>
-              <span className="insights-stat-label">Avg Clarity</span>
+              <span className="insights-stat-label">{t('Avg Clarity')}</span>
             </div>
           </div>
         </div>
 
         {/* Moon phase calendar */}
         <div className="insights-section">
-          <p className="insights-section-title">Moon this Week</p>
+          <p className="insights-section-title">{t('Moon this Week')}</p>
           <div className="insights-moon-row">
             {last7Days.map((day, i) => {
               const phase = getMoonPhase(day)
@@ -147,7 +148,7 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
         {/* Dream themes */}
         {tagCounts.length > 0 && (
           <div className="insights-section">
-            <p className="insights-section-title">Recurring Themes</p>
+            <p className="insights-section-title">{t('Recurring Themes')}</p>
             <div className="insights-tags-wrap">
               {tagCounts.map(([tag, count]) => (
                 <span key={tag} className="insights-tag-chip">
@@ -161,13 +162,13 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
         {/* AI Analysis */}
         {mostRecentDream && interpretations.length > 0 && (
           <div className="insights-section">
-            <p className="insights-section-title">What the cosmos say</p>
-            <p className="insights-analysis-dream-title">From: {mostRecentDream.title}</p>
+            <p className="insights-section-title">{t('What the cosmos say')}</p>
+            <p className="insights-analysis-dream-title">{t('From: {title}', { title: mostRecentDream.title })}</p>
             <div className="insights-interpretations">
               {interpretations.map((text, i) => (
                 <div key={i} className="insights-interp-card">
                   <p className="insights-interp-text">{text}</p>
-                  <span className="insights-interp-planet">{PLANET_LABELS[i] ?? 'Venus'}</span>
+                  <span className="insights-interp-planet">{t(PLANET_LABELS[i] ?? 'Venus')}</span>
                 </div>
               ))}
             </div>
@@ -177,7 +178,7 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
         {/* Mood trend */}
         {last5Moods.length > 0 && (
           <div className="insights-section">
-            <p className="insights-section-title">Mood Trend</p>
+            <p className="insights-section-title">{t('Mood Trend')}</p>
             <div className="insights-mood-row">
               {last5Moods.map((dream) => (
                 <div key={dream.id} className="insights-mood-item">
@@ -193,14 +194,14 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
 
         {dreams.length === 0 && (
           <div className="insights-empty">
-            <p className="insights-empty-text">Record your first dream to see insights here.</p>
+            <p className="insights-empty-text">{t('Record your first dream to see insights here.')}</p>
           </div>
         )}
 
         {/* Symbol Dictionary */}
         <div className="insights-section">
-          <p className="insights-section-title">Dream Dictionary</p>
-          <p className="insights-dict-sub">Universal symbols and their meanings</p>
+          <p className="insights-section-title">{t('Dream Dictionary')}</p>
+          <p className="insights-dict-sub">{t('Universal symbols and their meanings')}</p>
 
           <div className="insights-dict-filters">
             {CATEGORIES.map(cat => (
@@ -209,7 +210,7 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
                 className={`insights-dict-filter ${dictCategory === cat.id ? 'active' : ''}`}
                 onClick={() => setDictCategory(cat.id)}
               >
-                {cat.label}
+                {t(cat.label)}
               </button>
             ))}
           </div>
@@ -225,7 +226,7 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
                 >
                   <div className="insights-dict-card-header">
                     <span className="insights-dict-name">{sym.name}</span>
-                    <span className="insights-dict-cat">{sym.category}</span>
+                    <span className="insights-dict-cat">{t(sym.category)}</span>
                     <span className="insights-dict-chevron">{isOpen ? '−' : '+'}</span>
                   </div>
                   <p className="insights-dict-preview">
@@ -240,8 +241,8 @@ export function InsightsScreen({ dreams, user, onConstellation }: InsightsScreen
                       </div>
                       {sym.relatedTags.length > 0 && (
                         <div className="insights-dict-tags">
-                          {sym.relatedTags.map(t => (
-                            <span key={t} className="insights-tag-chip">{t}</span>
+                          {sym.relatedTags.map(tag => (
+                            <span key={tag} className="insights-tag-chip">{tag}</span>
                           ))}
                         </div>
                       )}

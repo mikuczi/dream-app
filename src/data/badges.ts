@@ -1,3 +1,4 @@
+import { translatedFields } from '../lib/i18nFields.ts'
 import type { Dream } from '../types/dream'
 
 export interface Badge {
@@ -19,6 +20,7 @@ export const BADGES: Badge[] = [
   { id: 'constellation', name: 'Star Mapper',       description: 'You explored your Dream Constellation.' },
   { id: 'circle',        name: 'Dream Circle',      description: 'You created your first Dream Circle.' },
 ]
+translatedFields(BADGES, ['name', 'description'])
 
 function getStreak(dreams: Dream[]): number {
   if (!dreams.length) return 0

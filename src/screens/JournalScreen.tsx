@@ -7,6 +7,7 @@ import { NightDoors } from '../components/NightDoors'
 import { DoorLogo } from '../components/DoorLogo'
 import { dreamPicture, smallPicture } from '../lib/analyze'
 import { LazyPicture } from '../components/LazyPicture'
+import { locale, plural, t } from '../lib/i18n'
 
 const VIEW_MODE_KEY = 'dj_journal_view'
 
@@ -32,10 +33,10 @@ const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
 function when(iso: string): string {
   const date = new Date(iso)
   const days = Math.round((midnight(new Date()) - midnight(date)) / 86400000)
-  if (days <= 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return date.toLocaleDateString('en-US', { weekday: 'long' })
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
+  if (days <= 0) return t('Today')
+  if (days === 1) return t('Yesterday')
+  if (days < 7) return date.toLocaleDateString(locale(), { weekday: 'long' })
+  return date.toLocaleDateString(locale(), { month: 'short', day: 'numeric', ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
 }
 
 /** How the dream's own picture is doing. Null = nothing to say: it is there, or nobody asked for one. */
@@ -58,9 +59,9 @@ function DreamRow({ dream, stage, picture, grid, onOpen }: { dream: Dream; stage
         {!grid && dream.transcript && <span className="jn-excerpt">{dream.transcript}</span>}
         <span className="jn-meta">
           {stage
-            ? <span className={stage === 'failed' ? 'is-failed' : 'is-working'} role="status">{STAGE_LABEL[stage]}</span>
-            : picture === 'making' ? <span className="is-working" role="status">Making the picture</span>
-            : <>{when(dream.createdAt)}{picture === 'missing' && ', no picture yet'}{!grid && dream.source === 'whatsapp' && ', WhatsApp'}</>}
+            ? <span className={stage === 'failed' ? 'is-failed' : 'is-working'} role="status">{t(STAGE_LABEL[stage])}</span>
+            : picture === 'making' ? <span className="is-working" role="status">{t('Making the picture')}</span>
+            : <>{when(dream.createdAt)}{picture === 'missing' && t(', no picture yet')}{!grid && dream.source === 'whatsapp' && ', WhatsApp'}</>}
           {dream.visibility !== 'private' && <VisibilityMark who={dream.visibility} size={15} />}
         </span>
       </span>
@@ -87,10 +88,10 @@ export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDre
     return (
       <div className="jn-empty">
         <DoorLogo size={72} />
-        <h2>No dreams yet.</h2>
-        <p>When you wake up, tap the microphone and say what you remember. It will be here.</p>
-        <button className="btn-primary" onClick={onRecord}>Record a dream</button>
-        <button className="btn-quiet" onClick={onAddSeveral}>Add several from before</button>
+        <h2>{t('No dreams yet.')}</h2>
+        <p>{t('When you wake up, tap the microphone and say what you remember. It will be here.')}</p>
+        <button className="btn-primary" onClick={onRecord}>{t('Record a dream')}</button>
+        <button className="btn-quiet" onClick={onAddSeveral}>{t('Add several from before')}</button>
       </div>
     )
   }
@@ -102,20 +103,20 @@ export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDre
       <div className="jn-bar">
         {night
           ? <button className="jn-chip is-on" onClick={() => setNight(null)}>
-              {night.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-              <svg viewBox="0 0 24 24" aria-label="Show all nights"><path d="M7 7l10 10M17 7 7 17" /></svg>
+              {night.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}
+              <svg viewBox="0 0 24 24" aria-label={t('Show all nights')}><path d="M7 7l10 10M17 7 7 17" /></svg>
             </button>
           : filters.length > 1
-            ? filters.map(f => <button key={f} className={`jn-chip ${filter === f ? 'is-on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>{FILTERS[f]}</button>)
-            : <span className="jn-count">{dreams.length} {dreams.length === 1 ? 'dream' : 'dreams'}</span>}
+            ? filters.map(f => <button key={f} className={`jn-chip ${filter === f ? 'is-on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(FILTERS[f])}</button>)
+            : <span className="jn-count">{plural(dreams.length, '{n} dream', '{n} dreams')}</span>}
         <span className="jn-space" />
-        <button className="jn-icon" onClick={onAddSeveral} aria-label="Add several dreams">
+        <button className="jn-icon" onClick={onAddSeveral} aria-label={t('Add several dreams')}>
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
         </button>
-        <button className="jn-icon" onClick={onSearch} aria-label="Search your dreams">
+        <button className="jn-icon" onClick={onSearch} aria-label={t('Search your dreams')}>
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
         </button>
-        <button className="jn-icon" onClick={() => { setGrid(!grid); localStorage.setItem(VIEW_MODE_KEY, grid ? 'list' : 'grid') }} aria-label={grid ? 'Show as a list' : 'Show as pictures'}>
+        <button className="jn-icon" onClick={() => { setGrid(!grid); localStorage.setItem(VIEW_MODE_KEY, grid ? 'list' : 'grid') }} aria-label={grid ? t('Show as a list') : t('Show as pictures')}>
           {grid
             ? <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             : <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="16" rx="1" /><rect x="13.5" y="4" width="6.5" height="16" rx="1" /></svg>}
@@ -123,7 +124,7 @@ export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDre
       </div>
 
       {shown.length === 0
-        ? <p className="jn-none">No dreams here.</p>
+        ? <p className="jn-none">{t('No dreams here.')}</p>
         : <div className={grid ? 'jn-grid' : 'jn-list'}>
             {shown.map(d => <DreamRow key={d.id} dream={d} grid={grid} stage={dreamStage(d, readingIds)} picture={pictureState(d)} onOpen={() => onOpenDream(d)} />)}
           </div>}

@@ -7,6 +7,7 @@ import { useVoice } from '../hooks/useVoice'
 import { canOpenSettings, openPhoneSettings, type VoiceResult } from '../lib/voice'
 import { canTranscribe, transcribe } from '../lib/transcribe'
 import { haptic } from '../lib/haptics'
+import { t } from '../lib/i18n'
 
 interface RecordingScreenProps {
   onDone: (transcript: string) => void
@@ -103,25 +104,25 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
   // Heard, but the words didn't come through (no connection, for example): the recording is still here
   const canRetry = phase === 'empty' && soundHeard && parts.current.some(p => p.audio)
 
-  const heading = writing ? 'Writing it down…'
-    : phase === 'empty' ? (soundHeard ? 'I heard you, but the words didn’t come through.' : 'I didn’t hear anything.')
-    : tooQuiet ? 'I can’t hear you.'
-    : 'Tell me your dream.'
+  const heading = writing ? t('Writing it down…')
+    : phase === 'empty' ? (soundHeard ? t('I heard you, but the words didn’t come through.') : t('I didn’t hear anything.'))
+    : tooQuiet ? t('I can’t hear you.')
+    : t('Tell me your dream.')
   const sub = writing ? ''
-    : phase === 'empty' ? canRetry ? 'Your recording is still here.' : (soundHeard && canOpenSettings ? 'Check that Speech Recognition is on for this app in Settings.' : 'Hold the phone a little closer and try again.')
-    : tooQuiet ? 'Come a little closer.'
-    : 'Take your time. Pauses are fine.'
+    : phase === 'empty' ? canRetry ? t('Your recording is still here.') : (soundHeard && canOpenSettings ? t('Check that Speech Recognition is on for this app in Settings.') : t('Hold the phone a little closer and try again.'))
+    : tooQuiet ? t('Come a little closer.')
+    : t('Take your time. Pauses are fine.')
 
   return (
     <div className="recording-screen">
       <VoiceRings level={voice.level} active={recording && voice.state === 'listening'} centerY={0.36} className="recording-rings" />
 
       <header className="recording-top">
-        <button className="glass glass-circle" onClick={close} aria-label="Close">
+        <button className="glass glass-circle" onClick={close} aria-label={t('Close')}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13" /></svg>
         </button>
         {voice.languages.length > 1 && !voice.problem && (recording || phase === 'paused') && (
-          <div className="recording-languages" role="radiogroup" aria-label="Language you speak">
+          <div className="recording-languages" role="radiogroup" aria-label={t('Language you speak')}>
             {voice.languages.map(l => (
               <button key={l.id} role="radio" aria-checked={l.id === voice.language} className={l.id === voice.language ? 'is-on' : ''}
                 onClick={() => chooseLanguage(l.id, l.label)}>{l.label}</button>
@@ -146,20 +147,20 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
           </div>
 
           <footer className="recording-bottom">
-            {phase === 'paused' && <p className="recording-note">{voice.problem ? PROBLEM_TEXT[voice.problem] : 'Paused.'} What you said is safe.</p>}
-            {recording && !writing && canTranscribe && !said && !voice.waiting && <p className="recording-note">OpenAI writes it down. We don’t keep the recording.</p>}
+            {phase === 'paused' && <p className="recording-note">{voice.problem ? t(PROBLEM_TEXT[voice.problem]) : t('Paused.')} {t('What you said is safe.')}</p>}
+            {recording && !writing && canTranscribe && !said && !voice.waiting && <p className="recording-note">{t('OpenAI writes it down. We don’t keep the recording.')}</p>}
             {recording && !writing && <p className="recording-time">{clock(voice.seconds)}</p>}
-            {writing && said && <p className="recording-note" role="status">Writing it down…</p>}
+            {writing && said && <p className="recording-note" role="status">{t('Writing it down…')}</p>}
             {phase === 'empty' ? (
               <>
-                {soundHeard && canOpenSettings && <button className="btn-quiet" onClick={openPhoneSettings}>Open Settings</button>}
-                {canRetry && <button className="btn-quiet" onClick={() => again()}>Record again</button>}
-                <button className="btn-primary" onClick={() => (canRetry ? void writeDown() : again())}>Try again</button>
+                {soundHeard && canOpenSettings && <button className="btn-quiet" onClick={openPhoneSettings}>{t('Open Settings')}</button>}
+                {canRetry && <button className="btn-quiet" onClick={() => again()}>{t('Record again')}</button>}
+                <button className="btn-primary" onClick={() => (canRetry ? void writeDown() : again())}>{t('Try again')}</button>
               </>
             ) : !writing && (
               <>
-                {phase === 'paused' && <button className="btn-quiet" onClick={() => void carryOn()}>Continue</button>}
-                <button className="btn-primary" onClick={() => void save()} disabled={!(said || (recording && soundHeard))}>Save dream</button>
+                {phase === 'paused' && <button className="btn-quiet" onClick={() => void carryOn()}>{t('Continue')}</button>}
+                <button className="btn-primary" onClick={() => void save()} disabled={!(said || (recording && soundHeard))}>{t('Save dream')}</button>
               </>
             )}
           </footer>
@@ -170,16 +171,16 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
         <div className="sheet-scrim">
           <div className="sheet" role="dialog" aria-modal="true">
             {sheet.kind === 'discard' && <>
-              <p className="sheet-title">Throw this dream away?</p>
-              <p className="sheet-sub">Nothing you said will be kept.</p>
-              <button className="btn-primary" onClick={() => setSheet(null)}>Keep recording</button>
-              <button className="btn-quiet is-danger" onClick={() => { cancel(); onCancel() }}>Throw away</button>
+              <p className="sheet-title">{t('Throw this dream away?')}</p>
+              <p className="sheet-sub">{t('Nothing you said will be kept.')}</p>
+              <button className="btn-primary" onClick={() => setSheet(null)}>{t('Keep recording')}</button>
+              <button className="btn-quiet is-danger" onClick={() => { cancel(); onCancel() }}>{t('Throw away')}</button>
             </>}
             {sheet.kind === 'language' && <>
-              <p className="sheet-title">Switch to {sheet.label}?</p>
-              <p className="sheet-sub">You can keep what you have said so far or start over.</p>
-              <button className="btn-primary" onClick={() => { voice.setLanguage(sheet.id); void carryOn(sheet.id) }}>Keep it and continue</button>
-              <button className="btn-quiet" onClick={() => { voice.setLanguage(sheet.id); again(sheet.id) }}>Start over</button>
+              <p className="sheet-title">{t('Switch to {language}?', { language: sheet.label })}</p>
+              <p className="sheet-sub">{t('You can keep what you have said so far or start over.')}</p>
+              <button className="btn-primary" onClick={() => { voice.setLanguage(sheet.id); void carryOn(sheet.id) }}>{t('Keep it and continue')}</button>
+              <button className="btn-quiet" onClick={() => { voice.setLanguage(sheet.id); again(sheet.id) }}>{t('Start over')}</button>
             </>}
           </div>
         </div>

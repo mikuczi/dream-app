@@ -7,7 +7,7 @@
 //   plural(n, '{n} dream', '{n} dreams')  → "1 sen", "3 sny", "5 snów" (Polish forms come from the dictionary,
 //                                           written as "{n} sen|{n} sny|{n} snów")
 
-import { PL } from '../i18n/pl/index.ts'
+import { PL, PL_PLURALS } from '../i18n/pl/index.ts'
 
 export type UiLang = 'en' | 'pl'
 
@@ -63,7 +63,7 @@ export function plFormIndex(n: number): 0 | 1 | 2 {
 export function plural(n: number, one: string, many: string, vars?: Vars): string {
   const all = { n, ...vars }
   if (lang === 'pl') {
-    const said = PL[many] ?? PL[one]
+    const said = PL_PLURALS[many] ?? PL_PLURALS[one] ?? PL[many] ?? PL[one]
     if (said) {
       const forms = said.split('|')
       return fill(forms[Math.min(plFormIndex(n), forms.length - 1)], all)

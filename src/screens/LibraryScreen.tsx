@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './LibraryScreen.css'
+import { t } from '../lib/i18n'
 
 type Article = { id: string; title: string; category: string; summary: string }
 
@@ -25,8 +26,8 @@ export function LibraryScreen() {
   return (
     <div className="library-screen">
       <div className="library-topbar">
-        <h1 className="library-title">Library</h1>
-        <p className="library-sub">Dream knowledge & theory</p>
+        <h1 className="library-title">{t('Library')}</h1>
+        <p className="library-sub">{t('Dream knowledge & theory')}</p>
       </div>
 
       <div className="library-filters">
@@ -36,7 +37,7 @@ export function LibraryScreen() {
             className={`library-filter ${activeCategory === cat ? 'active' : ''}`}
             onClick={() => setActiveCategory(cat)}
           >
-            {cat}
+            {t(cat)}
           </button>
         ))}
       </div>
@@ -48,13 +49,13 @@ export function LibraryScreen() {
             <div key={article.id} className={`library-card ${isOpen ? 'open' : ''}`}>
               <button className="library-card-header" onClick={() => setExpanded(isOpen ? null : article.id)}>
                 <div className="library-card-meta">
-                  <span className="library-card-cat">{article.category}</span>
+                  <span className="library-card-cat">{t(article.category)}</span>
                 </div>
-                <h3 className="library-card-title">{article.title}</h3>
+                <h3 className="library-card-title">{t(article.title)}</h3>
               </button>
               {isOpen && (
                 <div className="library-card-body">
-                  <p className="library-card-text">{article.summary}</p>
+                  <p className="library-card-text">{t(article.summary)}</p>
                 </div>
               )}
             </div>

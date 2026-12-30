@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { whatsappReady, formatNumber, whatsappUrl, getLinkCode, isWhatsAppConnected } from '../lib/whatsappLink'
 import './WhatsAppScreen.css'
+import { t } from '../lib/i18n'
 
 interface WhatsAppScreenProps {
   onBack: () => void
@@ -41,7 +42,7 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
       setCode(code)
     } catch (err) {
       const key = err instanceof Error ? err.message : ''
-      setError(ERRORS[key] ?? 'Couldn\'t get a code right now. Try again in a minute.')
+      setError(t(ERRORS[key] ?? 'Couldn\'t get a code right now. Try again in a minute.'))
     } finally {
       setBusy(false)
     }
@@ -51,7 +52,7 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
     <div className="whatsapp-screen screen">
       {/* Header */}
       <div className="wa-header">
-        <button className="wa-back-btn" onClick={onBack} aria-label="Go back">
+        <button className="wa-back-btn" onClick={onBack} aria-label={t('Go back')}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
         <span className="wa-header-title">WhatsApp</span>
@@ -68,7 +69,7 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
                   <span className="wa-chat-name">Speak with Dreams</span>
                   <span className="wa-chat-status">
                     <span className="wa-status-dot" />
-                    online
+                    {t('online')}
                   </span>
                 </div>
               </div>
@@ -91,7 +92,7 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
                   </div>
                 </div>
                 <div className="wa-bubble wa-bubble-left">
-                  <span className="wa-bubble-text">Got it. Reading your dream…</span>
+                  <span className="wa-bubble-text">{t('Got it. Reading your dream…')}</span>
                 </div>
               </div>
             </div>
@@ -100,45 +101,44 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
 
         {/* Title + description */}
         <div className="wa-content">
-          <h1 className="wa-title">Just send a voice note.</h1>
+          <h1 className="wa-title">{t('Just send a voice note.')}</h1>
           <p className="wa-desc">
-            Send a voice note to the dream line when you wake up. It appears in your journal
-            right away, then gets transcribed and read while you get on with your morning.
+            {t('Send a voice note to the dream line when you wake up. It appears in your journal right away, then gets transcribed and read while you get on with your morning.')}
           </p>
 
           {!whatsappReady ? (
-            <p className="wa-state">The dream line isn't open yet. It's coming soon.</p>
+            <p className="wa-state">{t('The dream line isn’t open yet. It’s coming soon.')}</p>
           ) : !hasAccount ? (
-            <p className="wa-state">Your journal needs to be online once to connect WhatsApp. Check your connection and come back.</p>
+            <p className="wa-state">{t('Your journal needs to be online once to connect WhatsApp. Check your connection and come back.')}</p>
           ) : connected ? (
             <>
               <div className="wa-number-card">
                 <div className="wa-connected">
-                  <span className="wa-connected-label">Connected</span>
+                  <span className="wa-connected-label">{t('Connected')}</span>
                   <span className="wa-number">{formatNumber()}</span>
                 </div>
                 <a className="wa-copy-btn" href={whatsappUrl()} target="_blank" rel="noopener noreferrer">
-                  Open
+                  {t('Open')}
                 </a>
               </div>
-              <p className="wa-hint">Send a voice note any time. You'll see it here while it's being read.</p>
+              <p className="wa-hint">{t('Send a voice note any time. You’ll see it here while it’s being read.')}</p>
             </>
           ) : code ? (
             <>
               <div className="wa-code-card" role="status">
-                <span className="wa-code-label">Your code</span>
+                <span className="wa-code-label">{t('Your code')}</span>
                 <span className="wa-code">{code}</span>
-                <span className="wa-code-hint">Send "LINK {code}" from WhatsApp. It works once, for 15 minutes.</span>
+                <span className="wa-code-hint">{t('Send "LINK {code}" from WhatsApp. It works once, for 15 minutes.', { code })}</span>
               </div>
               <a className="wa-connect-btn" href={whatsappUrl(`LINK ${code}`)} target="_blank" rel="noopener noreferrer">
-                Open WhatsApp and send
+                {t('Open WhatsApp and send')}
               </a>
-              <p className="wa-hint">Waiting for your message…</p>
+              <p className="wa-hint">{t('Waiting for your message…')}</p>
             </>
           ) : (
             <>
               <button className="wa-connect-btn" onClick={handleConnect} disabled={busy}>
-                {busy ? 'Getting your code…' : 'Connect WhatsApp'}
+                {busy ? t('Getting your code…') : t('Connect WhatsApp')}
               </button>
               <div className="wa-steps">
                 {[
@@ -148,7 +148,7 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
                 ].map((step, i) => (
                   <div key={i} className="wa-step">
                     <span className="wa-step-num">{i + 1}</span>
-                    <p className="wa-step-text">{step}</p>
+                    <p className="wa-step-text">{t(step)}</p>
                   </div>
                 ))}
               </div>
@@ -156,10 +156,10 @@ export function WhatsAppScreen({ onBack, hasAccount }: WhatsAppScreenProps) {
           )}
           {error && <p className="wa-error" role="alert">{error}</p>}
 
-          <button className="btn-quiet wa-done" onClick={onBack}>{connected ? 'Go to my journal' : 'Not now'}</button>
+          <button className="btn-quiet wa-done" onClick={onBack}>{connected ? t('Go to my journal') : t('Not now')}</button>
 
           <p className="wa-disclaimer">
-            Voice notes are transcribed and read by AI. They start private in your journal.
+            {t('Voice notes are transcribed and read by AI. They start private in your journal.')}
           </p>
         </div>
 

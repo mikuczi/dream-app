@@ -1,12 +1,13 @@
 import './MyPlacesScreen.css'
 import type { Dream } from '../types/dream'
 import { isPlace } from '../data/tagKinds'
+import { t, plural } from '../lib/i18n'
 
 interface Props { dreams: Dream[] }
 
 export function MyPlacesScreen({ dreams }: Props) {
   const allCounts: Record<string, number> = {}
-  dreams.forEach(d => d.tags.forEach(t => { allCounts[t] = (allCounts[t] ?? 0) + 1 }))
+  dreams.forEach(d => d.tags.forEach(tag => { allCounts[tag] = (allCounts[tag] ?? 0) + 1 }))
 
   const placeEntries = Object.entries(allCounts)
     .filter(([tag]) => isPlace(tag))
@@ -21,31 +22,31 @@ export function MyPlacesScreen({ dreams }: Props) {
   return (
     <div className="places-screen">
       <div className="places-topbar">
-        <h1 className="places-title">My Places</h1>
+        <h1 className="places-title">{t('My Places')}</h1>
         <p className="places-sub">
           {sorted.length > 0
-            ? `${sorted.length} recurring location${sorted.length !== 1 ? 's' : ''}`
-            : 'No places yet'}
+            ? plural(sorted.length, '{n} recurring location', '{n} recurring locations')
+            : t('No places yet')}
         </p>
       </div>
 
       <div className="places-scroll">
         {usingFallback && (
           <p className="places-tip">
-            Tag locations in your dreams (e.g. "Forest", "Old House", "School") to map your inner landscape.
+            {t('Tag locations in your dreams (e.g. "Forest", "Old House", "School") to map your inner landscape.')}
           </p>
         )}
 
         {sorted.length === 0 ? (
           <div className="places-empty">
-            <p className="places-empty-text">Tag locations in your dreams to map your inner landscape.</p>
+            <p className="places-empty-text">{t('Tag locations in your dreams to map your inner landscape.')}</p>
           </div>
         ) : (
           sorted.map(([place, count]) => (
             <div key={place} className="place-row">
               <div className="place-info">
                 <span className="place-name">{place}</span>
-                <span className="place-count">{count} dream{count !== 1 ? 's' : ''}</span>
+                <span className="place-count">{plural(count, '{n} dream', '{n} dreams')}</span>
               </div>
               <div className="place-bar-wrap">
                 <div className="place-bar" style={{ width: `${Math.min((count / maxCount) * 100, 100)}%` }} />

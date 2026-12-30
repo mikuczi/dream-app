@@ -20,6 +20,7 @@ import { matchLine, type DreamMatch } from '../lib/matches'
 import './DreamMatchesScreen.css'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { DEMO } from '../data/mockCommunity'
+import { locale, plural, t } from '../lib/i18n'
 
 type Lens = DreamInterpretation['framework']
 
@@ -112,6 +113,8 @@ const SCHOOL_WAIT: Record<Lens, string> = {
   neuroscience: 'Asking sleep science', narrative: 'Reading it as a story',
 }
 const ASKED = new Set(Object.values(SCHOOL_ASK))
+/** A tap on a school, in English or in the language it was asked in */
+const isAsked = (text: string) => ASKED.has(text) || Object.values(SCHOOL_ASK).some(a => t(a) === text)
 
 // Gradient artworks per mood — high contrast dark backgrounds
 const MOOD_ARTWORK: Record<DreamMood, string> = {
@@ -123,7 +126,7 @@ const MOOD_ARTWORK: Record<DreamMood, string> = {
 }
 
 const longDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  new Date(iso).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })
 
 const VIS_LABELS: Record<DreamVisibility, string> = { private: 'Only me', circle: 'Circle', public: 'Everyone' }
 
@@ -218,7 +221,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   }
 
   /** Their own answers in this chat, for a reading through one school */
-  const saidSoFar = () => chatNow.current.filter(m => m.role === 'user' && !ASKED.has(m.text)).map(m => m.text)
+  const saidSoFar = () => chatNow.current.filter(m => m.role === 'user' && !isAsked(m.text)).map(m => m.text)
 
   function startSchool(school: School) {
     if (school === 'stars') {
@@ -235,7 +238,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     setListen(false)
     clearTimeout(listenTimer.current)
     const at = new Date().toISOString()
-    setChat([...chatNow.current, { role: 'user', text: SCHOOL_ASK[school], at }, { role: 'dream', text: '', at, school }])
+    setChat([...chatNow.current, { role: 'user', text: t(SCHOOL_ASK[school]), at }, { role: 'dream', text: '', at, school }])
     startSchool(school)
   }
 
@@ -267,15 +270,15 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     const words = live?.lenses[school]
     return (
       <div className="dd-school">
-        <p className="dd-school-name">{SCHOOL_NAME[school]}</p>
-        <p className="dd-school-looks">{SCHOOL_LOOKS_AT[school]}</p>
+        <p className="dd-school-name">{t(SCHOOL_NAME[school])}</p>
+        <p className="dd-school-looks">{t(SCHOOL_LOOKS_AT[school])}</p>
         {interp ? <LensReading interp={interp} />
           : words ? <p className="dd-school-writing" aria-busy="true">{words}</p>
-          : reading ? <p className="dd-school-wait" role="status"><span /><span /><span /> {SCHOOL_WAIT[school]}</p>
+          : reading ? <p className="dd-school-wait" role="status"><span /><span /><span /> {t(SCHOOL_WAIT[school])}</p>
           : (
             <div className="dd-school-again">
               {readingError && <p role="alert">{readingError}</p>}
-              <button onClick={() => startSchool(school)}>{readingError ? 'Try again' : 'Read it'}</button>
+              <button onClick={() => startSchool(school)}>{readingError ? t('Try again') : t('Read it')}</button>
             </div>
           )}
       </div>
@@ -287,13 +290,13 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
       {/* ── Header ──────────────────────────────────────── */}
       <div className="dd-header">
-        <button className="glass glass-circle" onClick={onBack} aria-label="Back">
+        <button className="glass glass-circle" onClick={onBack} aria-label={t('Back')}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
 
-        <button className="glass glass-circle" aria-label="More" onClick={() => setShowMenu(v => !v)}>
+        <button className="glass glass-circle" aria-label={t('More')} onClick={() => setShowMenu(v => !v)}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
             <circle cx="4"  cy="10" r="1.5"/>
             <circle cx="10" cy="10" r="1.5"/>
@@ -308,17 +311,17 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           <div className="dd-menu-scrim" onClick={() => { setShowMenu(false); setConfirmDelete(false) }} />
           <div className="dd-menu">
             <button className="dd-menu-item" onClick={onAddMore}>
-              Add or change something
+              {t('Add or change something')}
             </button>
             <button className="dd-menu-item" onClick={() => { setShowMenu(false); setShowShare(true) }}>
-              Share dream
+              {t('Share dream')}
             </button>
             <button className="dd-menu-item" onClick={() => { onBookmark?.(dream.id); setShowMenu(false) }}>
-              {dream.bookmarked ? 'Remove bookmark' : 'Bookmark dream'}
+              {dream.bookmarked ? t('Remove bookmark') : t('Bookmark dream')}
             </button>
             {/* Visibility picker */}
             <div className="dd-vis-section">
-              <span className="dd-vis-label">Visibility</span>
+              <span className="dd-vis-label">{t('Visibility')}</span>
               <div className="dd-vis-row">
                 {(['private', 'circle', 'public'] as DreamVisibility[]).map(v => (
                   <button
@@ -327,21 +330,21 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                     onClick={() => { onSetVisibility(dream.id, v); setShowMenu(false) }}
                   >
                     <VisibilityMark who={v} />
-                    <span>{VIS_LABELS[v]}</span>
+                    <span>{t(VIS_LABELS[v])}</span>
                   </button>
                 ))}
               </div>
             </div>
             {confirmDelete ? (
               <div className="dd-menu-delete">
-                <p>Delete this dream? This cannot be undone.</p>
+                <p>{t('Delete this dream? This cannot be undone.')}</p>
                 <div className="dd-delete-row">
-                  <button className="dd-delete-cancel" onClick={() => setConfirmDelete(false)}>Cancel</button>
-                  <button className="dd-delete-ok" onClick={() => onDelete(dream.id)}>Delete</button>
+                  <button className="dd-delete-cancel" onClick={() => setConfirmDelete(false)}>{t('Cancel')}</button>
+                  <button className="dd-delete-ok" onClick={() => onDelete(dream.id)}>{t('Delete')}</button>
                 </div>
               </div>
             ) : (
-              <button className="dd-menu-item is-quiet" onClick={() => setConfirmDelete(true)}>Delete dream</button>
+              <button className="dd-menu-item is-quiet" onClick={() => setConfirmDelete(true)}>{t('Delete dream')}</button>
             )}
           </div>
         </>
@@ -358,7 +361,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 {imaging ? (
                   <>
                     <DoorLogo size={120} />
-                    <p>Making your picture</p>
+                    <p>{t('Making your picture')}</p>
                   </>
                 ) : (
                   <>
@@ -366,7 +369,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                     {imageError && <p>{imageError}</p>}
                     {onRequestImage && (
                       <button className="dd-image-btn" onClick={() => void onRequestImage(dream)}>
-                        {imageError ? 'Try again' : 'Picture this dream'}
+                        {imageError ? t('Try again') : t('Picture this dream')}
                       </button>
                     )}
                   </>
@@ -380,35 +383,35 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           <h1 className="dd-title">{dream.title}</h1>
           <div className="dd-facts">
             <span className="dd-fact">{longDate(dream.createdAt)}</span>
-            <button className="dd-fact" onClick={() => setShowMenu(true)} aria-label={`Who can see it: ${VIS_LABELS[currentVisibility]}`}>
-              <VisibilityMark who={currentVisibility} size={16} /> {VIS_LABELS[currentVisibility]}
+            <button className="dd-fact" onClick={() => setShowMenu(true)} aria-label={t('Who can see it: {who}', { who: t(VIS_LABELS[currentVisibility]) })}>
+              <VisibilityMark who={currentVisibility} size={16} /> {t(VIS_LABELS[currentVisibility])}
             </button>
-            {dream.mood && <span className="dd-fact"><MoodMark mood={dream.mood} size={16} /> <span className="dd-fact-mood">{dream.mood}</span></span>}
+            {dream.mood && <span className="dd-fact"><MoodMark mood={dream.mood} size={16} /> <span className="dd-fact-mood">{t(dream.mood)}</span></span>}
           </div>
-          {onAnother && <button className="dd-another" onClick={onAnother}>Tell another dream</button>}
+          {onAnother && <button className="dd-another" onClick={onAnother}>{t('Tell another dream')}</button>}
         </div>
 
         {/* ── The conversation ────────────────────────── */}
         <div className="dd-convo-head">
-          <h2 className="dd-section-title">Conversation</h2>
-          {canTalk && told && <p>Speak with your dream. It asks, you answer out loud.</p>}
+          <h2 className="dd-section-title">{t('Conversation')}</h2>
+          {canTalk && told && <p>{t('Speak with your dream. It asks, you answer out loud.')}</p>}
         </div>
         <div className="dd-talk-flow" aria-live="polite">
           {/* The dream, as they told it */}
           <div className="dc-msg is-user is-the-dream">
-            <span className="dd-said-label">Your dream</span>
+            <span className="dd-said-label">{t('Your dream')}</span>
             {told ? (
               <>
                 <p className={longDream && !dreamOpen ? 'is-cut' : ''}>{dream.transcript}</p>
-                {longDream && <button className="dd-said-more" onClick={() => setDreamOpen(v => !v)}>{dreamOpen ? 'Less' : 'All of it'}</button>}
-                {dream.notes && <p className="dd-said-note">Note: {dream.notes}</p>}
+                {longDream && <button className="dd-said-more" onClick={() => setDreamOpen(v => !v)}>{dreamOpen ? t('Less') : t('All of it')}</button>}
+                {dream.notes && <p className="dd-said-note">{t('Note: {text}', { text: dream.notes })}</p>}
                 {/* Reflections from before the conversation, kept with the dream */}
                 {(dream.comments ?? []).filter(c => c.userId === 'me' && c.text.trim()).map(c => (
-                  <p key={c.id} className="dd-said-note">Note: {c.text}</p>
+                  <p key={c.id} className="dd-said-note">{t('Note: {text}', { text: c.text })}</p>
                 ))}
               </>
             ) : (
-              <p className={`dd-transcript-pending ${stage === 'failed' ? 'is-failed' : ''}`} role="status">{STAGE_LABEL[stage as 'transcribing' | 'failed']}</p>
+              <p className={`dd-transcript-pending ${stage === 'failed' ? 'is-failed' : ''}`} role="status">{t(STAGE_LABEL[stage as 'transcribing' | 'failed'])}</p>
             )}
           </div>
 
@@ -429,26 +432,26 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               )
           ))}
 
-          {waiting && <div className="dc-msg is-dream is-waiting" role="status" aria-label="The reader is writing"><p><span /><span /><span /></p></div>}
+          {waiting && <div className="dc-msg is-dream is-waiting" role="status" aria-label={t('The reader is writing')}><p><span /><span /><span /></p></div>}
           {error && (
             <div className="dc-error" role="alert">
               <p>{error}</p>
-              <button onClick={() => void ask(chatNow.current)}>Try again</button>
+              <button onClick={() => void ask(chatNow.current)}>{t('Try again')}</button>
             </div>
           )}
 
           {canTalk && told && !chat.length && !waiting && !error && !autoStart && (
-            <button className="dd-start" onClick={() => void ask([])}>Talk it through</button>
+            <button className="dd-start" onClick={() => void ask([])}>{t('Talk it through')}</button>
           )}
         </div>
 
         {/* Readings through one school, only when asked for */}
         {canTalk && told && offered.length > 0 && (chat.length > 0 || !autoStart) && !waiting && !reading && !skyReading && (
-          <div className="dd-schools" role="group" aria-label="Read it through one school">
-            <p className="dd-schools-label">{last?.role === 'dream' && !last.school ? 'Answer, or read it through one school' : 'Read it through one school'}</p>
+          <div className="dd-schools" role="group" aria-label={t('Read it through one school')}>
+            <p className="dd-schools-label">{last?.role === 'dream' && !last.school ? t('Answer, or read it through one school') : t('Read it through one school')}</p>
             <div className="dd-schools-row">
               {offered.map(s => (
-                <button key={s} className={`dd-school-chip is-${s}`} onClick={() => askSchool(s)}>{SCHOOL_CHIP[s]}</button>
+                <button key={s} className={`dd-school-chip is-${s}`} onClick={() => askSchool(s)}>{t(SCHOOL_CHIP[s])}</button>
               ))}
             </div>
           </div>
@@ -457,7 +460,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         {/* What others said: who liked it and the comments, once it's shared */}
         {shared && (responses.likers.length > 0 || responses.comments.length > 0) && (
           <div className="dd-section dd-responses">
-            <h2 className="dd-section-title">{responses.comments.length > 0 ? `Likes and comments · ${responses.comments.length}` : 'Likes'}</h2>
+            <h2 className="dd-section-title">{responses.comments.length > 0 ? t('Likes and comments · {n}', { n: responses.comments.length }) : t('Likes')}</h2>
             <LikedBy likers={responses.likers} me={me} onOpen={() => setShowLikers(true)} />
             <CommentList comments={responses.comments} me={me} myName={myName} onPerson={onOpenProfile} />
           </div>
@@ -474,7 +477,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                 ))}
               </span>
               <span className="dm-teaser-text">
-                <span className="dm-teaser-title">{matches.length === 1 ? 'Somebody dreamt something close' : `${matches.length} people dreamt something close`}</span>
+                <span className="dm-teaser-title">{matches.length === 1 ? t('Somebody dreamt something close') : plural(matches.length, '{n} person dreamt something close', '{n} people dreamt something close')}</span>
                 <span className="dm-teaser-line">{matchLine(matches[0])}</span>
               </span>
               <span className="dm-chev" aria-hidden="true">›</span>
@@ -486,13 +489,13 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
       {canTalk && told && (
         <footer className="dc-bar">
-          <SayOrType line={false} sendLabel="Send" value={draft} onChange={setDraft} onSaid={say} autoStart={listen && !waiting}
-            label="Answer the reader" placeholder={chat.length ? 'Tap and answer, or ask for a reading' : 'Say something about it'} />
+          <SayOrType line={false} sendLabel={t('Send')} value={draft} onChange={setDraft} onSaid={say} autoStart={listen && !waiting}
+            label={t('Answer the reader')} placeholder={chat.length ? t('Tap and answer, or ask for a reading') : t('Say something about it')} />
         </footer>
       )}
 
       {storyShared && (
-        <div className="dd-toast">Added to your story</div>
+        <div className="dd-toast">{t('Added to your story')}</div>
       )}
 
       {showShare && (

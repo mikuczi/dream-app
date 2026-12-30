@@ -6,6 +6,7 @@ import { PostAvatar } from './DreamPost'
 import { suggestionLine, topThemes, type SimilarPerson } from '../lib/people'
 import { suggestForMe } from '../lib/peopleSearch'
 import type { Dream } from '../types/dream'
+import { t } from '../lib/i18n'
 
 interface Props {
   me: string
@@ -19,7 +20,7 @@ interface Props {
 }
 
 /** "Suggested for you": people from the app, shown right away, each with a Follow button */
-export function SuggestedPeople({ me, dreams, blocked, followingSet, onFollow, onOpen, title = 'Suggested for you', max = 12 }: Props) {
+export function SuggestedPeople({ me, dreams, blocked, followingSet, onFollow, onOpen, title, max = 12 }: Props) {
   const [list, setList] = useState<SimilarPerson[] | null>(null)
   const myThemes = useMemo(() => topThemes(dreams, 5), [dreams])
   const blockedKey = [...blocked].sort().join(',')
@@ -38,7 +39,7 @@ export function SuggestedPeople({ me, dreams, blocked, followingSet, onFollow, o
 
   return (
     <section className="psearch-section suggested">
-      <div className="psearch-section-head"><h2>{title}</h2></div>
+      <div className="psearch-section-head"><h2>{title ?? t('Suggested for you')}</h2></div>
       <ul className="psearch-list">
         {list === null
           ? [0, 1, 2, 3].map(i => <li key={i} className="is-loading" aria-hidden="true"><span className="post-avatar" /><span className="psearch-name"><b /><small /></span></li>)
@@ -53,7 +54,7 @@ export function SuggestedPeople({ me, dreams, blocked, followingSet, onFollow, o
                     <small className={p.shared.length ? 'is-why' : undefined}>{p.username ? `${p.name} · ` : ''}{suggestionLine(p)}</small>
                   </span>
                 </button>
-                <button className={`people-follow ${on ? 'is-on' : ''}`} onClick={() => onFollow(p.uid, p.name, p.username)} aria-label={`${on ? 'Unfollow' : 'Follow'} ${p.name}`}>{on ? 'Following' : 'Follow'}</button>
+                <button className={`people-follow ${on ? 'is-on' : ''}`} onClick={() => onFollow(p.uid, p.name, p.username)} aria-label={on ? t('Unfollow {name}', { name: p.name }) : t('Follow {name}', { name: p.name })}>{on ? t('Following') : t('Follow')}</button>
               </li>
             )
           })}

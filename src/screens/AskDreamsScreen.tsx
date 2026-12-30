@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import './AskDreamsScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import type { Dream } from '../types/dream'
+import { plural, t } from '../lib/i18n'
 
 interface Props { dreams: Dream[] }
 
@@ -31,7 +32,7 @@ function generateReply(question: string): string {
 
 export function AskDreamsScreen({ dreams }: Props) {
   const [messages, setMessages] = useState<Message[]>([
-    { id: '0', role: 'assistant', text: 'Ask me anything about your dreams. I can help you interpret symbols, patterns, and recurring themes.' }
+    { id: '0', role: 'assistant', text: t('Ask me anything about your dreams. I can help you interpret symbols, patterns, and recurring themes.') }
   ])
   const [loading, setLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -40,14 +41,14 @@ export function AskDreamsScreen({ dreams }: Props) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  function send(text: string) {
+  function send(text: string, key = text) {
     if (!text.trim() || loading) return
     const userMsg: Message = { id: Date.now().toString(), role: 'user', text: text.trim() }
     setMessages(prev => [...prev, userMsg])
     setLoading(true)
 
     setTimeout(() => {
-      const reply = generateReply(text)
+      const reply = t(generateReply(key))
       setMessages(prev => [...prev, { id: Date.now().toString(), role: 'assistant', text: reply }])
       setLoading(false)
     }, 1000 + Math.random() * 800)
@@ -56,8 +57,8 @@ export function AskDreamsScreen({ dreams }: Props) {
   return (
     <div className="ask-screen">
       <div className="ask-topbar">
-        <h1 className="ask-title">Ask Your Dreams</h1>
-        <p className="ask-sub">{dreams.length} dreams in your journal</p>
+        <h1 className="ask-title">{t('Ask your dreams')}</h1>
+        <p className="ask-sub">{plural(dreams.length, '{n} dream in your journal', '{n} dreams in your journal')}</p>
       </div>
 
       <div className="ask-messages">
@@ -77,15 +78,15 @@ export function AskDreamsScreen({ dreams }: Props) {
       {messages.length <= 1 && (
         <div className="ask-suggestions">
           {SUGGESTIONS.map(s => (
-            <button key={s} className="ask-suggestion-chip" onClick={() => send(s)}>
-              {s}
+            <button key={s} className="ask-suggestion-chip" onClick={() => send(t(s), s)}>
+              {t(s)}
             </button>
           ))}
         </div>
       )}
 
       <div className="ask-input-bar">
-        <VoiceInput value="" onChange={() => {}} onSaid={send} label="Your question" placeholder="Ask out loud" maxLength={300} />
+        <VoiceInput value="" onChange={() => {}} onSaid={send} label={t('Your question')} placeholder={t('Ask out loud')} maxLength={300} />
       </div>
     </div>
   )

@@ -11,6 +11,7 @@ import { SunDial } from '../components/SunDial'
 import { Tick } from '../components/Tick'
 import { canChooseStyle } from '../data/pictureStyles'
 import { haptic } from '../lib/haptics'
+import { t } from '../lib/i18n'
 import { askNotificationPermission } from '../lib/reminders'
 import type { DreamerProfile } from '../lib/dreamerProfile'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
@@ -110,8 +111,8 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
 
   useEffect(() => {
     if (!leaving) return
-    const t = setTimeout(() => setLeaving(null), 260)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setLeaving(null), 260)
+    return () => clearTimeout(timer)
   }, [leaving])
 
   function go(to: number) {
@@ -138,20 +139,20 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   async function next() {
     haptic('light')
     if (step === 'name' && username) {
-      if (!/^[a-z0-9_]{2,20}$/.test(username)) { setNameError('2 to 20 letters, numbers or underscores.'); return }
+      if (!/^[a-z0-9_]{2,20}$/.test(username)) { setNameError(t('2 to 20 letters, numbers or underscores.')); return }
       if (claimUsername) {
         setChecking(true)
         const r = await claimUsername(username)
         setChecking(false)
-        if (r === 'taken') { setNameError('Someone already has that name. Try another.'); return }
-        if (r === 'invalid') { setNameError('2 to 20 letters, numbers or underscores.'); return }
+        if (r === 'taken') { setNameError(t('Someone already has that name. Try another.')); return }
+        if (r === 'invalid') { setNameError(t('2 to 20 letters, numbers or underscores.')); return }
       }
     }
     if (step === 'reminders' && frequency && frequency !== 'off' && notificationsAllowed === undefined) {
       if (NATIVE) {
         const ok = await askNotificationPermission()
         setNotificationsAllowed(ok)
-        if (!ok) { setNotifNote('Notifications are off, so we can’t ask you. You can turn them on later in Settings.'); return }
+        if (!ok) { setNotifNote(t('Notifications are off, so we can’t ask you. You can turn them on later in Settings.')); return }
       } else setNotificationsAllowed(false)
     }
     // Web: "Ask me at 7:30" hands the phone a calendar event with an alert at that minute. Opened straight
@@ -167,18 +168,18 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   // What the button says, and whether it's the bright (answered) one
   const cta: { label: string; primary: boolean } = (() => {
     switch (step) {
-      case 'welcome':   return { label: 'Set up my journal', primary: true }
-      case 'name':      return username ? { label: checking ? 'Checking' : 'Continue', primary: true } : { label: 'Skip for now', primary: false }
-      case 'recall':    return recall === null ? { label: 'Not sure', primary: false } : { label: 'Continue', primary: true }
-      case 'oracle':    return { label: 'Continue', primary: true }
-      case 'style':     return imageStyle ? { label: 'Continue', primary: true } : { label: 'Decide later', primary: false }
+      case 'welcome':   return { label: t('Set up my journal'), primary: true }
+      case 'name':      return username ? { label: checking ? t('Checking') : t('Continue'), primary: true } : { label: t('Skip for now'), primary: false }
+      case 'recall':    return recall === null ? { label: t('Not sure'), primary: false } : { label: t('Continue'), primary: true }
+      case 'oracle':    return { label: t('Continue'), primary: true }
+      case 'style':     return imageStyle ? { label: t('Continue'), primary: true } : { label: t('Decide later'), primary: false }
       case 'reminders':
-        if (!frequency) return { label: 'Decide later', primary: false }
-        if (frequency !== 'off' && NATIVE && notificationsAllowed === undefined) return { label: `Ask me at ${clock(time)}`, primary: true }
-        if (frequency !== 'off' && !NATIVE && inCalendar !== `${frequency} ${time}`) return { label: `Ask me at ${clock(time)}`, primary: true }
-        return { label: 'Continue', primary: true }
-      case 'whatsapp':  return whatsapp === null ? { label: 'Not now', primary: false } : { label: 'Continue', primary: true }
-      case 'ready':     return { label: 'Open my journal', primary: true }
+        if (!frequency) return { label: t('Decide later'), primary: false }
+        if (frequency !== 'off' && NATIVE && notificationsAllowed === undefined) return { label: t('Ask me at {time}', { time: clock(time) }), primary: true }
+        if (frequency !== 'off' && !NATIVE && inCalendar !== `${frequency} ${time}`) return { label: t('Ask me at {time}', { time: clock(time) }), primary: true }
+        return { label: t('Continue'), primary: true }
+      case 'whatsapp':  return whatsapp === null ? { label: t('Not now'), primary: false } : { label: t('Continue'), primary: true }
+      case 'ready':     return { label: t('Open my journal'), primary: true }
     }
   })()
 
@@ -206,16 +207,16 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       case 'welcome':
         return (
           <>
-            <h1 className="ob-q"><Words text="So, where were you?" start={120} /></h1>
-            <p className="ob-help rise" style={d(480)}>Say it out loud before it fades. Every dream stays private until you share it.</p>
+            <h1 className="ob-q"><Words text={t('So, where were you?')} start={120} /></h1>
+            <p className="ob-help rise" style={d(480)}>{t('Say it out loud before it fades. Every dream stays private until you share it.')}</p>
             <div className="ob-door rise" style={d(300)}><DoorLogo size={360} /></div>
           </>
         )
       case 'name':
         return (
           <>
-            <h1 className="ob-q"><Words text="What should people call you?" /></h1>
-            <p className="ob-help rise" style={d(380)}>Friends find you by this name. Your dreams stay private until you share one.</p>
+            <h1 className="ob-q"><Words text={t('What should people call you?')} /></h1>
+            <p className="ob-help rise" style={d(380)}>{t('Friends find you by this name. Your dreams stay private until you share one.')}</p>
             <div className="ob-answer rise" style={d(480)}>
               <label className="ob-handle">
                 <span>@</span>
@@ -223,56 +224,56 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
                   value={username}
                   onChange={e => { setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)); setNameError('') }}
                   onKeyDown={e => { if (e.key === 'Enter') void next() }}
-                  placeholder="yourname"
+                  placeholder={t('yourname')}
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  aria-label="Username"
+                  aria-label={t('Username')}
                 />
               </label>
-              {nameError ? <p className="ob-note is-error" role="alert">{nameError}</p> : <p className="ob-note">Letters, numbers and underscores.</p>}
+              {nameError ? <p className="ob-note is-error" role="alert">{nameError}</p> : <p className="ob-note">{t('Letters, numbers and underscores.')}</p>}
             </div>
           </>
         )
       case 'recall':
         return (
           <>
-            <h1 className="ob-q"><Words text="Do you remember your dreams?" /></h1>
+            <h1 className="ob-q"><Words text={t('Do you remember your dreams?')} /></h1>
             <div className="ob-answer rise" style={d(420)}>
               <div className="ob-said" key={recall ?? 'none'}>
-                <p className="ob-said-label">{recall === null ? 'Drag the eye' : RECALL[recall].label}</p>
-                <p className="ob-said-reply">{recall === null ? 'Closed is never, wide open is every morning.' : RECALL[recall].reply}</p>
+                <p className="ob-said-label">{recall === null ? t('Drag the eye') : t(RECALL[recall].label)}</p>
+                <p className="ob-said-reply">{recall === null ? t('Closed is never, wide open is every morning.') : t(RECALL[recall].reply)}</p>
               </div>
-              <EyeSlider value={recall} onChange={setRecall} answers={RECALL.map(r => r.label)} label="How often you remember your dreams" />
+              <EyeSlider value={recall} onChange={setRecall} answers={RECALL.map(r => t(r.label))} label={t('How often you remember your dreams')} />
             </div>
           </>
         )
       case 'style':
         return (
           <>
-            <h1 className="ob-q"><Words text="How should your dreams look?" /></h1>
-            <p className="ob-help rise" style={d(380)}>We make a picture from what you tell us. You can change the look later.</p>
+            <h1 className="ob-q"><Words text={t('How should your dreams look?')} /></h1>
+            <p className="ob-help rise" style={d(380)}>{t('We make a picture from what you tell us. You can change the look later.')}</p>
             <div className="ob-answer rise" style={d(460)}><StylePicker value={imageStyle} onChange={setImageStyle} /></div>
           </>
         )
       case 'reminders':
         return (
           <>
-            <h1 className="ob-q"><Words text="When do you wake up?" /></h1>
+            <h1 className="ob-q"><Words text={t('When do you wake up?')} /></h1>
             <p className="ob-help rise" style={d(320)}>{NATIVE
-              ? 'Dreams fade within minutes, so we’ll ask right then.'
-              : 'Dreams fade within minutes. We’ll put the question in your phone’s calendar, right when you wake up.'}</p>
+              ? t('Dreams fade within minutes, so we’ll ask right then.')
+              : t('Dreams fade within minutes. We’ll put the question in your phone’s calendar, right when you wake up.')}</p>
             <div className="ob-answer rise" style={d(420)}>
               <p className={`ob-clock ${frequency && frequency !== 'off' ? 'is-on' : ''}`} aria-hidden="true">
-                {frequency === 'off' ? 'Sleep in' : clock(time)}{!frequency && <small>Drag the sun</small>}
+                {frequency === 'off' ? t('Sleep in') : clock(time)}{!frequency && <small>{t('Drag the sun')}</small>}
               </p>
               <SunDial time={time} off={frequency === 'off'} onChange={wakeAt} />
-              <div className="ob-weeks" role="radiogroup" aria-label="How often we ask">
+              <div className="ob-weeks" role="radiogroup" aria-label={t('How often we ask')}>
                 {FREQUENCIES.map(f => (
                   <button key={f.id} role="radio" aria-checked={frequency === f.id} className={frequency === f.id ? 'is-on' : ''}
                     onClick={() => { haptic('selection'); setFrequency(f.id); setNotifNote('') }}>
                     <span className="ob-week" aria-hidden="true">{f.week.map((lit, i) => <i key={i} className={lit ? 'is-lit' : ''} />)}</span>
-                    <span>{f.label}</span>
+                    <span>{t(f.label)}</span>
                   </button>
                 ))}
               </div>
@@ -283,11 +284,11 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       case 'whatsapp':
         return (
           <>
-            <h1 className="ob-q"><Words text="Tell it on WhatsApp too?" /></h1>
-            <p className="ob-help rise" style={d(320)}>Send a voice note and it lands in your journal.</p>
+            <h1 className="ob-q"><Words text={t('Tell it on WhatsApp too?')} /></h1>
+            <p className="ob-help rise" style={d(320)}>{t('Send a voice note and it lands in your journal.')}</p>
             <div className="ob-answer ob-options" role="radiogroup">
-              <Option on={whatsapp === true} label="Yes, connect it" sub="We give you a code to send once" delay={400} onClick={() => setWhatsapp(true)} />
-              <Option on={whatsapp === false} label="Not now" sub="You’ll find it in your profile" delay={470} onClick={() => setWhatsapp(false)} />
+              <Option on={whatsapp === true} label={t('Yes, connect it')} sub={t('We give you a code to send once')} delay={400} onClick={() => setWhatsapp(true)} />
+              <Option on={whatsapp === false} label={t('Not now')} sub={t('You’ll find it in your profile')} delay={470} onClick={() => setWhatsapp(false)} />
             </div>
           </>
         )
@@ -296,16 +297,16 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       case 'ready':
         return (
           <div className="ob-ready">
-            <h1 className="ob-q"><Words text={hasAccount && username ? `Sleep well, ${username}.` : 'Sleep well.'} start={300} step={110} /></h1>
+            <h1 className="ob-q"><Words text={hasAccount && username ? t('Sleep well, {name}.', { name: username }) : t('Sleep well.')} start={300} step={110} /></h1>
             <p className="ob-help rise" style={d(800)}>
               {frequency && frequency !== 'off' && (notificationsAllowed || inCalendar)
-                ? NATIVE ? `We’ll ask you at ${clock(time)}.` : `Your calendar will ask you at ${clock(time)}.`
-                : 'When you wake up, tap the microphone and just talk.'}
+                ? NATIVE ? t('We’ll ask you at {time}.', { time: clock(time) }) : t('Your calendar will ask you at {time}.', { time: clock(time) })
+                : t('When you wake up, tap the microphone and just talk.')}
             </p>
             {installSkipped && deferredPrompt && (
               <button className="ob-install" disabled={installing}
                 onClick={async () => { setInstalling(true); try { deferredPrompt.prompt(); await deferredPrompt.userChoice } catch { /* dismissed */ } setInstalling(false) }}>
-                {installing ? 'Installing' : 'Add it to your home screen'}
+                {installing ? t('Installing') : t('Add it to your home screen')}
               </button>
             )}
           </div>
@@ -335,13 +336,13 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       <Aura tone={light.tone} strength={light.strength} variant={step === 'ready' ? 'portal' : 'blobs'} />
 
       <header className="ob-top">
-        <button className="ob-back" onClick={() => go(index - 1)} style={{ visibility: index > 0 ? 'visible' : 'hidden' }} aria-label="Back">
+        <button className="ob-back" onClick={() => go(index - 1)} style={{ visibility: index > 0 ? 'visible' : 'hidden' }} aria-label={t('Back')}>
           <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M13.5 4L6.5 11l7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <span className="ob-progress" role="progressbar" aria-label="Setup" aria-valuemin={0} aria-valuemax={steps.length - 1} aria-valuenow={index}>
+        <span className="ob-progress" role="progressbar" aria-label={t('Setup')} aria-valuemin={0} aria-valuemax={steps.length - 1} aria-valuenow={index}>
           <i style={{ transform: `scaleX(${Math.max(0.04, index / (steps.length - 1))})` }} />
         </span>
-        <button className="ob-skip" onClick={finish} style={{ visibility: step !== 'ready' ? 'visible' : 'hidden' }}>Skip</button>
+        <button className="ob-skip" onClick={finish} style={{ visibility: step !== 'ready' ? 'visible' : 'hidden' }}>{t('Skip')}</button>
       </header>
 
       <div className="ob-stage-wrap">

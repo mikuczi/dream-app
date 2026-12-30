@@ -1,5 +1,6 @@
 import './GalleryScreen.css'
 import type { Dream } from '../types/dream'
+import { t } from '../lib/i18n'
 
 interface GalleryScreenProps { dreams: Dream[]; onOpenDream?: (d: Dream) => void }
 
@@ -15,13 +16,13 @@ export function GalleryScreen({ dreams, onOpenDream }: GalleryScreenProps) {
   return (
     <div className="gallery-screen">
       <div className="gallery-topbar">
-        <h1 className="gallery-title">Gallery</h1>
+        <h1 className="gallery-title">{t('Gallery')}</h1>
       </div>
 
       {dreams.length === 0 ? (
         <div className="gallery-empty">
-          <p className="gallery-empty-text">Your dream artwork will appear here.</p>
-          <p className="gallery-empty-sub">Record dreams and generate AI artwork to build your gallery.</p>
+          <p className="gallery-empty-text">{t('Your dream artwork will appear here.')}</p>
+          <p className="gallery-empty-sub">{t('Record dreams and generate AI artwork to build your gallery.')}</p>
         </div>
       ) : (
         <div className="gallery-grid">

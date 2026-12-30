@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { canOpenSettings, inAppBrowser, openPhoneSettings, type VoiceProblem as Problem } from '../lib/voice'
+import { t } from '../lib/i18n'
 
-export const PROBLEM_TEXT: Record<Problem, string> = {
+const PROBLEM_EN: Record<Problem, string> = {
   denied: 'The microphone is off for this app.',
   no_microphone: 'There is no microphone right now.',
   busy: 'Another app is using the microphone.',
@@ -10,6 +11,9 @@ export const PROBLEM_TEXT: Record<Problem, string> = {
   in_app: 'The microphone doesn\'t work inside this app\'s browser.',
   insecure: 'The microphone only works on the secure page.',
 }
+/** What is wrong, in the person's language (read when shown, so it follows a language change) */
+export const PROBLEM_TEXT = Object.defineProperties({} as Record<Problem, string>,
+  Object.fromEntries((Object.keys(PROBLEM_EN) as Problem[]).map(k => [k, { get: () => t(PROBLEM_EN[k]), enumerable: true }])))
 
 /** Problems that trying again in the same browser won't fix */
 const STUCK: Problem[] = ['unsupported', 'speech_off', 'in_app', 'insecure']
@@ -31,21 +35,21 @@ function subFor(problem: Problem): string {
   const app = inAppBrowser()
   switch (problem) {
     case 'denied':
-      return canOpenSettings ? 'Switch it on in Settings, then come back.'
-        : isIOS() ? 'Tap aA in the address bar, then Website Settings, and allow the microphone.'
-        : 'Tap the icon next to the address bar, allow the microphone, then try again.'
-    case 'busy': return 'Close the call or the other recording, then try again.'
-    case 'no_microphone': return 'Plug one in or check your sound settings, then try again.'
+      return canOpenSettings ? t('Switch it on in Settings, then come back.')
+        : isIOS() ? t('Tap aA in the address bar, then Website Settings, and allow the microphone.')
+        : t('Tap the icon next to the address bar, allow the microphone, then try again.')
+    case 'busy': return t('Close the call or the other recording, then try again.')
+    case 'no_microphone': return t('Plug one in or check your sound settings, then try again.')
     case 'unsupported':
-      return isFirefox() ? 'Firefox can\'t turn speech into words yet. Open this page in Chrome or Safari, or write your dream below.'
-        : 'Open this page in Chrome or Safari, or write your dream below.'
+      return isFirefox() ? t('Firefox can\'t turn speech into words yet. Open this page in Chrome or Safari, or write your dream below.')
+        : t('Open this page in Chrome or Safari, or write your dream below.')
     case 'speech_off':
-      return isBrave() ? 'Brave blocks speech to text. Open this page in Chrome or Safari, or write your dream below.'
-        : isIOS() ? 'Switch on Siri or Dictation in Settings, then try again. Or write your dream below.'
-        : 'Open this page in Chrome or Safari, or write your dream below.'
+      return isBrave() ? t('Brave blocks speech to text. Open this page in Chrome or Safari, or write your dream below.')
+        : isIOS() ? t('Switch on Siri or Dictation in Settings, then try again. Or write your dream below.')
+        : t('Open this page in Chrome or Safari, or write your dream below.')
     case 'in_app':
-      return `${app && app !== 'this app' ? app : 'This app'} keeps the microphone to itself. Open the page in ${isAndroid() ? 'Chrome' : 'Safari'}: tap ••• and "Open in browser". Or write your dream below.`
-    case 'insecure': return 'Open it from https://app.speakwithdreams.com.'
+      return t('{app} keeps the microphone to itself. Open the page in {browser}: tap ••• and "Open in browser". Or write your dream below.', { app: app && app !== 'this app' ? app : t('This app'), browser: isAndroid() ? 'Chrome' : 'Safari' })
+    case 'insecure': return t('Open it from https://app.speakwithdreams.com.')
   }
 }
 
@@ -66,14 +70,14 @@ export function VoiceProblem({ problem, onRetry, onWrite }: { problem: Problem; 
       <p className="voice-problem-sub">{subFor(problem)}</p>
       {stuck && onWrite && (
         <textarea className="voice-problem-write" rows={5} value={text} onChange={e => setText(e.target.value)}
-          placeholder="Write your dream here…" aria-label="Write your dream" />
+          placeholder={t('Write your dream here…')} aria-label={t('Write your dream')} />
       )}
       <div className="voice-problem-actions">
-        {stuck && onWrite && <button className="btn-primary" disabled={!text.trim()} onClick={() => onWrite(text.trim())}>Save dream</button>}
-        {open && <a className="btn-quiet" href={open}>Open in {isAndroid() ? 'Chrome' : 'Safari'}</a>}
-        {problem === 'in_app' && <button className="btn-quiet" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>}
-        {problem === 'denied' && canOpenSettings && <button className="btn-primary" onClick={openPhoneSettings}>Open Settings</button>}
-        {(!stuck || problem === 'speech_off') && <button className="btn-quiet" onClick={onRetry}>Try again</button>}
+        {stuck && onWrite && <button className="btn-primary" disabled={!text.trim()} onClick={() => onWrite(text.trim())}>{t('Save dream')}</button>}
+        {open && <a className="btn-quiet" href={open}>{t('Open in {browser}', { browser: isAndroid() ? 'Chrome' : 'Safari' })}</a>}
+        {problem === 'in_app' && <button className="btn-quiet" onClick={copy}>{copied ? t('Link copied') : t('Copy link')}</button>}
+        {problem === 'denied' && canOpenSettings && <button className="btn-primary" onClick={openPhoneSettings}>{t('Open Settings')}</button>}
+        {(!stuck || problem === 'speech_off') && <button className="btn-quiet" onClick={onRetry}>{t('Try again')}</button>}
       </div>
     </div>
   )

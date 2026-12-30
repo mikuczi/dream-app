@@ -13,6 +13,7 @@ import { inWords, type Twin } from '../lib/twin'
 import { FREE_PATTERN_DAYS } from '../lib/plan'
 import { getMoonPhase } from '../utils/astro'
 import { buildConstellation } from '../utils/dreamConstellation'
+import { t, plural, locale } from '../lib/i18n'
 
 interface PatternsScreenProps {
   dreams: Dream[]
@@ -45,7 +46,7 @@ const MORE = ([
 
 const MOOD_WORD: Record<string, string> = { peaceful: 'Peaceful', joyful: 'Joyful', anxious: 'Uneasy', scary: 'Frightening', strange: 'Strange' }
 const wait = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
-const pictureOf = (t: Told, lead?: string, style?: string) => nightPicture((t.found.find(f => f.theme.id === lead) ?? t.found[0])?.theme.picture ?? 'bed', style)
+const pictureOf = (told: Told, lead?: string, style?: string) => nightPicture((told.found.find(f => f.theme.id === lead) ?? told.found[0])?.theme.picture ?? 'bed', style)
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
 /** The last seven dreams as doors. The ones with the returning picture in them are lit. */
@@ -61,10 +62,10 @@ function Doors({ last, lead, open, style, onPick }: { last: Told[]; lead?: strin
   }
   return (
     <div className="pt-doors" onPointerDown={pick}>
-      {last.map((t, i) => (
-        <button key={t.dream.id} aria-pressed={i === open} aria-label={`${whenTold(t.dream.createdAt)}: ${t.dream.title}`}
-          className={`${i === open ? 'is-open' : ''} ${!lead || t.found.some(f => f.theme.id === lead) ? 'is-lit' : ''}`}
-          style={{ backgroundImage: `url(${pictureOf(t, lead, style)})` }} onClick={e => { if (e.detail === 0) onPick(i) }} />
+      {last.map((one, i) => (
+        <button key={one.dream.id} aria-pressed={i === open} aria-label={`${whenTold(one.dream.createdAt)}: ${one.dream.title}`}
+          className={`${i === open ? 'is-open' : ''} ${!lead || one.found.some(f => f.theme.id === lead) ? 'is-lit' : ''}`}
+          style={{ backgroundImage: `url(${pictureOf(one, lead, style)})` }} onClick={e => { if (e.detail === 0) onPick(i) }} />
       ))}
     </div>
   )
@@ -76,9 +77,9 @@ function Moon({ now }: { now: Date }) {
   const waxing = soon > k, r = 30
   // Walk forward to the next time it stops growing
   let full = now.getTime(), last = -1
-  for (let t = now.getTime() - 12 * 36e5; ; t += 6 * 36e5) {
-    const lit = getMoonPhase(new Date(t)).illumination
-    if (lit < last && last > 0.9) { full = t - 6 * 36e5; break }
+  for (let at = now.getTime() - 12 * 36e5; ; at += 6 * 36e5) {
+    const lit = getMoonPhase(new Date(at)).illumination
+    if (lit < last && last > 0.9) { full = at - 6 * 36e5; break }
     last = lit
   }
   const night = new Date(full)
@@ -88,9 +89,9 @@ function Moon({ now }: { now: Date }) {
         <circle r={r} />
         <path d={`M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${r * Math.abs(1 - 2 * k)} ${r} 0 0 ${k < 0.5 ? 0 : 1} 0 ${-r}`} transform={waxing ? undefined : 'scale(-1 1)'} />
       </svg>
-      <p className="pt-tile-name">Moon tonight</p>
-      <p className="pt-tile-say">{phase}</p>
-      <p className="pt-tile-sub">{sameDay(night, now) ? 'Full tonight' : `Full around ${night.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`}</p>
+      <p className="pt-tile-name">{t('Moon tonight')}</p>
+      <p className="pt-tile-say">{t(phase)}</p>
+      <p className="pt-tile-sub">{sameDay(night, now) ? t('Full tonight') : t('Full around {date}', { date: night.toLocaleDateString(locale() === 'pl-PL' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'long' }) })}</p>
     </div>
   )
 }
@@ -110,9 +111,9 @@ function DreamMap({ dreams, onOpen }: { dreams: Dream[]; onOpen: () => void }) {
         {map.edges.map(e => { const a = map.at.get(e.fromId)!, b = map.at.get(e.toId)!; return <line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} /> })}
         {[...map.at.entries()].map(([id, n]) => <circle key={id} cx={n.x} cy={n.y} r={n.big ? 4.2 : 2.8} />)}
       </svg>
-      <p className="pt-tile-name">Dream map</p>
-      <p className="pt-tile-say">{links === 0 ? 'No links yet' : `${links} ${links === 1 ? 'link' : 'links'}`}</p>
-      <p className="pt-tile-sub">Dreams that share a picture</p>
+      <p className="pt-tile-name">{t('Dream map')}</p>
+      <p className="pt-tile-say">{links === 0 ? t('No links yet') : plural(links, '{n} link', '{n} links')}</p>
+      <p className="pt-tile-sub">{t('Dreams that share a picture')}</p>
     </button>
   )
 }
@@ -126,9 +127,9 @@ function Nights({ dreams, now, onOpen }: { dreams: Dream[]; now: Date; onOpen: (
   return (
     <button className="pt-tile" onClick={onOpen}>
       <span className="pt-nights" aria-hidden="true">{nights.map((lit, i) => <i key={i} className={lit ? 'is-lit' : ''} style={wait(500 + i * 35)} />)}</span>
-      <p className="pt-tile-name">Last 14 nights</p>
-      <p className="pt-tile-say">{n} remembered</p>
-      <p className="pt-tile-sub">{nights[13] ? 'Last night too' : 'Not last night'}</p>
+      <p className="pt-tile-name">{t('Last 14 nights')}</p>
+      <p className="pt-tile-say">{t('{n} remembered', { n })}</p>
+      <p className="pt-tile-sub">{nights[13] ? t('Last night too') : t('Not last night')}</p>
     </button>
   )
 }
@@ -141,9 +142,9 @@ function Felt({ last, onOpen }: { last: Told[]; onOpen: () => void }) {
   return (
     <button className="pt-tile" onClick={onOpen}>
       <span className="pt-felt" aria-hidden="true">{moods.length ? moods.map((m, i) => <span key={i} className={m === most && clear ? 'is-most' : ''}><MoodMark mood={m} size={22} /></span>) : <MoodMark size={22} />}</span>
-      <p className="pt-tile-name">How they felt</p>
-      <p className="pt-tile-say">{!moods.length ? 'You didn’t say' : clear ? `Mostly ${MOOD_WORD[most].toLowerCase()}` : moods.length === 1 ? MOOD_WORD[moods[0]] : 'All over the place'}</p>
-      <p className="pt-tile-sub">{moods.length ? `Last time: ${MOOD_WORD[moods[moods.length - 1]].toLowerCase()}` : 'Name the feeling out loud'}</p>
+      <p className="pt-tile-name">{t('How they felt')}</p>
+      <p className="pt-tile-say">{!moods.length ? t('You didn’t say') : clear ? t('Mostly {mood}', { mood: t(MOOD_WORD[most]).toLowerCase() }) : moods.length === 1 ? t(MOOD_WORD[moods[0]]) : t('All over the place')}</p>
+      <p className="pt-tile-sub">{moods.length ? t('Last time: {mood}', { mood: t(MOOD_WORD[moods[moods.length - 1]]).toLowerCase() }) : t('Name the feeling out loud')}</p>
     </button>
   )
 }
@@ -154,7 +155,7 @@ function Came({ r, open, style, onToggle, onOpenDream }: { r: Returning; open: b
     <li className={open ? 'is-open' : ''}>
       <button className="pt-came-head" aria-expanded={open} onClick={onToggle}>
         <i style={{ backgroundImage: `url(${nightPicture(r.theme.picture, style)})` }} />
-        <span>{r.theme.label}<small>{n === 1 ? 'Once' : `In ${n} dreams`}</small></span>
+        <span>{r.theme.label}<small>{n === 1 ? t('Once') : plural(n, 'In {n} dream', 'In {n} dreams')}</small></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
       </button>
       {open && (
@@ -162,9 +163,9 @@ function Came({ r, open, style, onToggle, onOpenDream }: { r: Returning; open: b
           <p className="pt-came-line">{n > 1 ? r.theme.again : r.theme.once}</p>
           <p>{r.theme.means}</p>
           <p className="pt-came-ask">{r.theme.ask}</p>
-          {r.in.slice(0, 3).map(t => (
-            <button key={t.dream.id} className="pt-quote" onClick={() => onOpenDream(t.dream)}>
-              “{ownWords(t, r.theme)}”<small>{t.dream.title}, {whenTold(t.dream.createdAt).replace(/^(On|Last)/, w => w.toLowerCase())}</small>
+          {r.in.slice(0, 3).map(one => (
+            <button key={one.dream.id} className="pt-quote" onClick={() => onOpenDream(one.dream)}>
+              “{ownWords(one, r.theme)}”<small>{one.dream.title}, {whenTold(one.dream.createdAt).replace(/^(On|Last)/, w => w.toLowerCase())}</small>
             </button>
           ))}
         </div>
@@ -178,8 +179,8 @@ function Older({ n, onPlan }: { n: number; onPlan?: () => void }) {
   if (n <= 0) return null
   return (
     <p className="pt-older">
-      Free patterns look at your last {FREE_PATTERN_DAYS} days. {n === 1 ? 'One older dream is' : `${n} older dreams are`} still in your journal.
-      {onPlan && <button onClick={onPlan}>See Premium</button>}
+      {t('Free patterns look at your last {days} days.', { days: FREE_PATTERN_DAYS })} {plural(n, 'One older dream is still in your journal.', '{n} older dreams are still in your journal.')}
+      {onPlan && <button onClick={onPlan}>{t('See Premium')}</button>}
     </p>
   )
 }
@@ -199,9 +200,9 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
       <div className="patterns-screen">
         <div className="pt-scroll pt-none">
           <DoorMark size={84} lit={false} />
-          <h1>Nothing to read yet.</h1>
-          <p>Tell a dream in the morning and this page tells you what it might mean. After a few nights it starts to notice what comes back.</p>
-          <button className="btn-primary" onClick={onRecord}>Tell a dream</button>
+          <h1>{t('Nothing to read yet.')}</h1>
+          <p>{t('Tell a dream in the morning and this page tells you what it might mean. After a few nights it starts to notice what comes back.')}</p>
+          <button className="btn-primary" onClick={onRecord}>{t('Tell a dream')}</button>
           <Older n={older} onPlan={onPlan} />
         </div>
       </div>
@@ -218,7 +219,7 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
     <div className="patterns-screen">
       <div className="pt-scroll">
         <section className="pt-reading">
-          <p className="pt-since rise">{n === 1 ? 'Your last dream' : `Your last ${n} dreams, since ${reading.since}`}</p>
+          <p className="pt-since rise">{n === 1 ? t('Your last dream') : t('Your last {n} dreams, since {since}', { n, since: reading.since })}</p>
           <h1><Words text={reading.headline} start={80} /></h1>
 
           <div className="rise" style={wait(320)}>
@@ -237,8 +238,8 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
 
           {reading.take.length > 0 && (
             <div className="pt-carry rise" style={wait(560)}>
-              <div><h2>Take with you</h2><ul>{reading.take.map(x => <li key={x}>{x}</li>)}</ul></div>
-              <div><h2>Leave there</h2><ul>{reading.leave.map(x => <li key={x}>{x}</li>)}</ul></div>
+              <div><h2>{t('Take with you')}</h2><ul>{reading.take.map(x => <li key={x}>{x}</li>)}</ul></div>
+              <div><h2>{t('Leave there')}</h2><ul>{reading.leave.map(x => <li key={x}>{x}</li>)}</ul></div>
             </div>
           )}
         </section>
@@ -247,9 +248,9 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
           {twin && (
             <button className="pt-tile pt-tile-twin" onClick={onTwin}>
               <span>
-                <span className="pt-tile-name">Dream twin</span>
-                <span className="pt-twin-say">{twin.found ? `${twin.found.name} also dreams of ${inWords(twin.found.shared.slice(0, 2))}.` : 'Somebody out there dreams like you.'}</span>
-                <span className="pt-twin-go">{twin.found ? 'Meet them' : twin.on ? 'Look again' : 'Find my twin'}</span>
+                <span className="pt-tile-name">{t('Dream twin')}</span>
+                <span className="pt-twin-say">{twin.found ? t('{name} also dreams of {what}.', { name: twin.found.name, what: inWords(twin.found.shared.slice(0, 2)) }) : t('Somebody out there dreams like you.')}</span>
+                <span className="pt-twin-go">{twin.found ? t('Meet them') : twin.on ? t('Look again') : t('Find my twin')}</span>
               </span>
               <TwinDoors height={132} pictureStyle={pictureStyle} state={twin.found ? 'met' : 'alone'} shows={twin.found?.shared[0] ?? twin.pictures[0]} />
             </button>
@@ -262,16 +263,16 @@ export function PatternsScreen({ dreams, pictureStyle, older, onPlan, twin, onTw
 
         {others.length > 0 && (
           <section className="pt-came">
-            <h2>What else was there</h2>
+            <h2>{t('What else was there')}</h2>
             <ul>{others.map(r => <Came key={r.theme.id} r={r} open={openId === r.theme.id} style={pictureStyle} onToggle={() => setOpenId(o => (o === r.theme.id ? null : r.theme.id))} onOpenDream={onOpenDream} />)}</ul>
           </section>
         )}
 
         <Older n={older} onPlan={onPlan} />
 
-        <nav className="pt-more" aria-label="More">
-          <h2>Look closer</h2>
-          <div>{MORE.map(l => <button key={l.view} onClick={() => (l.view === 'search' ? onSearch() : onOpen(l.view))}>{l.label}</button>)}</div>
+        <nav className="pt-more" aria-label={t('More')}>
+          <h2>{t('Look closer')}</h2>
+          <div>{MORE.map(l => <button key={l.view} onClick={() => (l.view === 'search' ? onSearch() : onOpen(l.view))}>{t(l.label)}</button>)}</div>
         </nav>
       </div>
     </div>

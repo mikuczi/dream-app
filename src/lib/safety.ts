@@ -1,5 +1,6 @@
 // Keeping the shared part of the app safe: report a dream, block a person, and stop the worst words
 // before they are shared. Reports are read in the admin dashboard (Wall → Reported).
+import { translatedFields } from './i18nFields.ts'
 import { arrayRemove, collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { unfollowUser } from './firestore'
@@ -12,6 +13,7 @@ export const REPORT_REASONS = [
   { id: 'spam', label: 'Spam or fake' },
   { id: 'other', label: 'Something else' },
 ] as const
+translatedFields([...REPORT_REASONS], ['label'])
 export type ReportReason = typeof REPORT_REASONS[number]['id']
 
 /** One report per person and post (or person), so sending it again changes nothing. */

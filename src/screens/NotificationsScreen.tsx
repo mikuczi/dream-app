@@ -6,6 +6,7 @@ import { dreamPicture } from '../lib/analyze'
 import { groupNotices, shortAgo, type Notice } from '../lib/notices'
 import { PostAvatar } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
+import { t } from '../lib/i18n'
 
 interface NotificationsScreenProps {
   notices: Notice[]
@@ -41,16 +42,16 @@ export function NotificationsScreen({ notices, fresh, dreams, followingSet, onFo
   return (
     <div className="notices">
       <header className="notices-head">
-        <button className="notices-back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-        <h1>Notifications</h1>
-        {notices.length > 0 && <button className="notices-clear" onClick={onClear}>Clear all</button>}
+        <button className="notices-back" onClick={onBack} aria-label={t('Back')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <h1>{t('Notifications')}</h1>
+        {notices.length > 0 && <button className="notices-clear" onClick={onClear}>{t('Clear all')}</button>}
       </header>
 
       {groups.length === 0 && (
         <div className="notices-empty">
           <DoorMark size={72} lit={false} />
-          <h2>Nothing yet.</h2>
-          <p>When someone follows you or likes a dream you shared, you’ll see it here.</p>
+          <h2>{t('Nothing yet.')}</h2>
+          <p>{t('When someone follows you or likes a dream you shared, you’ll see it here.')}</p>
         </div>
       )}
 
@@ -67,7 +68,7 @@ export function NotificationsScreen({ notices, fresh, dreams, followingSet, onFo
               return (
                 <li key={n.id}>
                   {n.uid
-                    ? <button className="notice-face" onClick={() => onOpenProfile(n.uid!)} aria-label={`Open ${name}’s profile`}><PostAvatar name={name ?? ''} photo={person?.photoURL} /></button>
+                    ? <button className="notice-face" onClick={() => onOpenProfile(n.uid!)} aria-label={t('Open {name}’s profile', { name })}><PostAvatar name={name ?? ''} photo={person?.photoURL} /></button>
                     : <span className="notice-face"><DoorMark size={30} /></span>}
                   <button className="notice-text" disabled={!open} onClick={open}>
                     {name && <b>{name}</b>} {n.text} <time dateTime={n.at}>{shortAgo(n.at)}</time>
@@ -75,10 +76,10 @@ export function NotificationsScreen({ notices, fresh, dreams, followingSet, onFo
                   {n.kind === 'follow' && n.uid
                     ? (
                       <button className={`notice-follow ${followingSet.has(n.uid) ? 'is-on' : ''}`} onClick={() => onFollow(n.uid!, name ?? '', person?.username ?? '')}>
-                        {followingSet.has(n.uid) ? 'Following' : 'Follow back'}
+                        {followingSet.has(n.uid) ? t('Following') : t('Follow back')}
                       </button>
                     )
-                    : picture && dream && <button className="notice-dream" onClick={() => onOpenDream(dream)} aria-label={`Open ${dream.title}`} style={{ backgroundImage: `url("${picture}")` }} />}
+                    : picture && dream && <button className="notice-dream" onClick={() => onOpenDream(dream)} aria-label={t('Open {name}', { name: dream.title })} style={{ backgroundImage: `url("${picture}")` }} />}
                 </li>
               )
             })}

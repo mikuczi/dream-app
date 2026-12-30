@@ -1,6 +1,7 @@
 // Dreams wrapped: a year of someone's own journal, counted. Only what is in their dreams:
 // nothing is made up, and a card whose numbers aren't there is left out.
 
+import { t as tr } from './i18n.ts'
 import type { Dream, DreamMood } from '../types/dream'
 import { themesIn, type Theme } from '../data/themes.ts'
 import { nightPicture } from '../data/pictureStyles.ts'
@@ -110,10 +111,11 @@ const KEEPER: Omit<Personality, 'id'> = { name: 'The quiet keeper', line: 'Few w
 const TELLER: Omit<Personality, 'id'> = { name: 'The storyteller', line: 'You come back and tell it, night after night.' }
 
 export function personalityOf(w: Pick<Wrapped, 'dreams' | 'lucid' | 'themes'>): Personality {
-  if (w.dreams >= 3 && w.lucid / w.dreams >= 1 / 3) return { id: 'lucid', ...TYPES.lucid }
+  const said = (id: string, p: Omit<Personality, 'id'>): Personality => ({ id, name: tr(p.name), line: tr(p.line) })
+  if (w.dreams >= 3 && w.lucid / w.dreams >= 1 / 3) return said('lucid', TYPES.lucid)
   const lead = w.themes.find(t => TYPES[t.item.id])
-  if (lead) return { id: lead.item.id, ...TYPES[lead.item.id] }
-  return w.dreams >= 10 ? { id: 'teller', ...TELLER } : { id: 'keeper', ...KEEPER }
+  if (lead) return said(lead.item.id, TYPES[lead.item.id])
+  return w.dreams >= 10 ? said('teller', TELLER) : said('keeper', KEEPER)
 }
 
 /**
@@ -134,7 +136,7 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
 
   const longest = dreams.reduce<Wrapped['longest']>((best, d) => {
     const n = wordCount(d.transcript)
-    return !best || n > best.words ? { id: d.id, title: d.title || 'Untitled dream', words: n } : best
+    return !best || n > best.words ? { id: d.id, title: d.title || tr('Untitled dream'), words: n } : best
   }, null)
 
   const clarities = new Set(dreams.map(d => d.clarity).filter(c => typeof c === 'number'))
@@ -146,7 +148,7 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
   const spoken = inOrder.filter(d => wordCount(d.transcript) > 0)
   const latest = spoken.slice(-LINES)
   if (longest && !latest.some(d => d.id === longest.id)) latest[0] = spoken.find(d => d.id === longest.id) ?? latest[0]
-  const lines = latest.map(d => ({ title: d.title || 'Untitled dream', words: wordCount(d.transcript), longest: d.id === longest?.id }))
+  const lines = latest.map(d => ({ title: d.title || tr('Untitled dream'), words: wordCount(d.transcript), longest: d.id === longest?.id }))
 
   // Only pictures made from the dream. One about something personal stays out, like its theme below.
   const pictured = inOrder.filter(d => d.imageUrl && !themesIn(d.transcript, d.tags).some(f => f.theme.personal))
@@ -191,9 +193,9 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
     months: MONTHS.map((_, i) => byMonth.get(i) ?? 0),
     busiestMonth: month && dreams.length >= 3 ? { month: MONTHS[month.item], dreams: month.count } : null,
     longest: longest && longest.words > 0 ? longest : null,
-    clearest: clearestDream ? { id: clearestDream.id, title: clearestDream.title || 'Untitled dream', clarity: clearestDream.clarity } : null,
+    clearest: clearestDream ? { id: clearestDream.id, title: clearestDream.title || tr('Untitled dream'), clarity: clearestDream.clarity } : null,
     lines,
-    pictures: pictured.slice(pictured.length === 7 ? -6 : -PICTURES).map(d => ({ url: d.imageUrl!, title: d.title || 'Untitled dream' })),
+    pictures: pictured.slice(pictured.length === 7 ? -6 : -PICTURES).map(d => ({ url: d.imageUrl!, title: d.title || tr('Untitled dream') })),
     themes,
     people: top(people, 3),
     places: top(places, 3),

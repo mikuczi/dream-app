@@ -1,6 +1,7 @@
 // Premium through the App Store, in the iPhone app (ios/App/App/DreamStorePlugin.swift).
 // Apple takes the payment. The purchase, signed by Apple, goes to our server, which checks it and
 // sets the plan on the account (backend/apple.js); that is what unlocks readings.
+import { t } from './i18n'
 import { useEffect, useState } from 'react'
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { idToken } from './analyze'
@@ -26,9 +27,9 @@ export const managePlan = () => Native.manage().catch(err => console.warn('[stor
 /** What to tell somebody when buying or restoring didn't end in a plan. Null: they changed their mind. */
 function problem(code: string | undefined): string | null {
   if (code === 'cancelled') return null
-  if (code === 'pending') return 'Waiting for approval. Premium opens by itself once it’s approved.'
-  if (code === 'unavailable') return 'The App Store isn’t answering. Nothing was charged. Try again in a moment.'
-  return 'That didn’t go through. Nothing was charged. Try again in a moment.'
+  if (code === 'pending') return t('Waiting for approval. Premium opens by itself once it’s approved.')
+  if (code === 'unavailable') return t('The App Store isn’t answering. Nothing was charged. Try again in a moment.')
+  return t('That didn’t go through. Nothing was charged. Try again in a moment.')
 }
 
 export type StoreAnswer = { state: StoreState } | { message: string | null }
@@ -45,8 +46,8 @@ export async function restorePlan(): Promise<StoreAnswer> {
   try {
     const state = await Native.restore()
     announce(state)
-    return state.active ? { state } : { message: 'No Premium found for this Apple account.' }
-  } catch (err: any) { return { message: err?.code === 'cancelled' ? null : 'The App Store isn’t answering. Try again in a moment.' } }
+    return state.active ? { state } : { message: t('No Premium found for this Apple account.') }
+  } catch (err: any) { return { message: err?.code === 'cancelled' ? null : t('The App Store isn’t answering. Try again in a moment.') } }
 }
 
 // Buying happens on the paywall, but the whole app has to know at once

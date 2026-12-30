@@ -3,6 +3,7 @@ import './LoginScreen.css'
 import { DoorLogo } from '../components/DoorLogo'
 import { SITE } from '../lib/site'
 import { signInOptions } from '../lib/nativeSignIn'
+import { t } from '../lib/i18n'
 
 interface LoginScreenProps {
   onGoogleSignIn?: () => Promise<void>
@@ -88,7 +89,7 @@ export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, d
       <div className="login-top">
         <DoorLogo size={168} />
         <h1 className="login-wordmark">Speak with Dreams</h1>
-        <p className="login-tagline">Last night you were somewhere.</p>
+        <p className="login-tagline">{t('Last night you were somewhere.')}</p>
       </div>
 
       {/* ── Sign in ────────────────────────────────────────── */}
@@ -100,16 +101,16 @@ export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, d
           <>
             {googleConfigured && options.apple && (
               <button className="login-google-btn login-apple" onClick={() => void native('apple', onAppleSignIn)} disabled={busy !== null} type="button">
-                <AppleMark />{busy === 'apple' ? 'Signing in…' : 'Continue with Apple'}
+                <AppleMark />{busy === 'apple' ? t('Signing in…') : t('Continue with Apple')}
               </button>
             )}
             {googleConfigured && options.google && (
               <button className="login-google-btn login-second" onClick={() => void native('google', onGoogleSignIn)} disabled={busy !== null} type="button">
-                <GoogleMark />{busy === 'google' ? 'Signing in…' : 'Continue with Google'}
+                <GoogleMark />{busy === 'google' ? t('Signing in…') : t('Continue with Google')}
               </button>
             )}
             <button className="login-without" onClick={onStartWithoutAccount} disabled={busy !== null} type="button">
-              Start without an account
+              {t('Start without an account')}
             </button>
           </>
         ) : googleConfigured ? (
@@ -120,13 +121,13 @@ export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, d
             type="button"
           >
             <GoogleMark />
-            {googleLoading ? 'Signing in…' : 'Continue with Google'}
+            {googleLoading ? t('Signing in…') : t('Continue with Google')}
           </button>
         ) : (
-          <p className="login-no-auth">Sign-in not configured.</p>
+          <p className="login-no-auth">{t('Sign-in not configured.')}</p>
         )}
         <p className="login-legal">
-          By continuing you agree to our <a href={`${SITE}/terms`} target="_blank" rel="noopener">Terms</a> and <a href={`${SITE}/privacy`} target="_blank" rel="noopener">Privacy policy</a>.
+          {t('By continuing you agree to our')} <a href={`${SITE}/terms`} target="_blank" rel="noopener">{t('Terms')}</a> {t('and')} <a href={`${SITE}/privacy`} target="_blank" rel="noopener">{t('our Privacy policy')}</a>.
         </p>
       </div>
 
@@ -135,32 +136,32 @@ export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, d
         <div className="login-install-banner">
           <div className="login-install-top">
             <div className="login-install-text">
-              <span className="login-install-title">Add to Home Screen</span>
-              <span className="login-install-sub">For the best experience</span>
+              <span className="login-install-title">{t('Add to Home Screen')}</span>
+              <span className="login-install-sub">{t('For the best experience')}</span>
             </div>
-            <button className="login-install-dismiss" onClick={handleDismissInstall} aria-label="Dismiss">×</button>
+            <button className="login-install-dismiss" onClick={handleDismissInstall} aria-label={t('Dismiss')}>×</button>
           </div>
 
           {isIOS ? (
             <div className="login-install-steps">
               <div className="login-install-step">
                 <span className="login-install-step-num">1</span>
-                <span>Tap the <strong>Share</strong> button
+                <span>{t('Tap the')} <strong>{t('Share')}</strong> {t('button')}
                   <svg className="login-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M8 12H4a1 1 0 00-1 1v7a1 1 0 001 1h16a1 1 0 001-1v-7a1 1 0 00-1-1h-4"/>
                     <polyline points="12 2 12 15"/>
                     <polyline points="9 5 12 2 15 5"/>
                   </svg>
-                  in Safari
+                  {t('in Safari')}
                 </span>
               </div>
               <div className="login-install-step">
                 <span className="login-install-step-num">2</span>
-                <span>Scroll down and tap <strong>Add to Home Screen</strong></span>
+                <span>{t('Scroll down and tap')} <strong>{t('Add to Home Screen')}</strong></span>
               </div>
               <div className="login-install-step">
                 <span className="login-install-step-num">3</span>
-                <span>Tap <strong>Add</strong> — done!</span>
+                <span>{t('Tap')} <strong>{t('Add')}</strong>{t(', done!')}</span>
               </div>
             </div>
           ) : (
@@ -169,7 +170,7 @@ export function LoginScreen({ onGoogleSignIn, onAppleSignIn, googleConfigured, d
               onClick={handleInstall}
               disabled={installing}
             >
-              {installing ? 'Installing…' : `Install App${isAndroid ? ' on Android' : ''}`}
+              {installing ? t('Installing…') : isAndroid ? t('Install the app on Android') : t('Install the app')}
             </button>
           )}
         </div>

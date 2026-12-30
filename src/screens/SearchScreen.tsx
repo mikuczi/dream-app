@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import './SearchScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import type { Dream } from '../types/dream'
+import { locale, t } from '../lib/i18n'
 
 interface Props {
   dreams: Dream[]
@@ -28,20 +29,20 @@ export function SearchScreen({ dreams, onClose, onOpenDream }: Props) {
   return (
     <div className="search-screen">
       <div className="search-bar-row">
-        <VoiceInput value={query} onChange={setQuery} onLive={setQuery} label="Search" placeholder="Say what you're looking for" autoStart maxLength={80}>
-          {query && <button className="voice-input-side is-quiet" onClick={() => setQuery('')}>Clear</button>}
+        <VoiceInput value={query} onChange={setQuery} onLive={setQuery} label={t('Search')} placeholder={t('Say what you\'re looking for')} autoStart maxLength={80}>
+          {query && <button className="voice-input-side is-quiet" onClick={() => setQuery('')}>{t('Clear')}</button>}
         </VoiceInput>
-        <button className="voice-input-side" onClick={onClose}>Close</button>
+        <button className="voice-input-side" onClick={onClose}>{t('Close')}</button>
       </div>
 
       <div className="search-results">
         {wanted.length > 0 && results.length === 0 && (
-          <p className="search-empty">No dreams with “{query}”</p>
+          <p className="search-empty">{t('No dreams with “{query}”', { query })}</p>
         )}
 
         {wanted.length === 0 && common.length > 0 && (
           <div className="search-hint">
-            <p className="search-hint-text">Often in your dreams</p>
+            <p className="search-hint-text">{t('Often in your dreams')}</p>
             <div className="search-chips">
               {common.map(tag => <button key={tag} className="log-chip" onClick={() => setQuery(tag)}>{tag}</button>)}
             </div>
@@ -53,8 +54,8 @@ export function SearchScreen({ dreams, onClose, onOpenDream }: Props) {
             <span className="search-result-left">
               <span className="search-result-title">{d.title}</span>
               <span className="search-result-meta">
-                {new Date(d.createdAt).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
-                {d.mood && <> · {d.mood}</>}
+                {new Date(d.createdAt).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })}
+                {d.mood && <> · {t(d.mood)}</>}
                 {d.tags.length > 0 && <> · {d.tags.slice(0, 2).join(', ')}</>}
               </span>
             </span>

@@ -15,6 +15,7 @@ import { SafetyMenu } from '../components/SafetyMenu'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { okToShare } from '../lib/safety'
 import { dreamBackground, hasPicture, wallBackground } from '../lib/feedPicture'
+import { t } from '../lib/i18n'
 
 interface SocialScreenProps {
   onOpenStory: (index: number) => void
@@ -54,7 +55,7 @@ type SocialTab = 'community' | 'circle'
 
 function feedPostToCommunityDream(p: FeedPost): CommunityDream {
   const mins = Math.floor((Date.now() - new Date(p.createdAt).getTime()) / 60000)
-  const timeAgo = mins < 1 ? 'Just now' : mins < 60 ? `${mins}m ago` : mins < 1440 ? `${Math.floor(mins/60)}h ago` : `${Math.floor(mins/1440)}d ago`
+  const timeAgo = mins < 1 ? t('Just now') : mins < 60 ? t('{n}m ago', { n: mins }) : mins < 1440 ? t('{n}h ago', { n: Math.floor(mins/60) }) : t('{n}d ago', { n: Math.floor(mins/1440) })
   return {
     id: p.id,
     userId: p.authorId,
@@ -174,7 +175,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   function submitComment() {
     const text = commentInput.trim()
     if (!text || !focusDream) return
-    if (!okToShare(text)) return setCommentProblem('That comment can’t be posted here.')
+    if (!okToShare(text)) return setCommentProblem(t('That comment can’t be posted here.'))
     setCommentProblem('')
     const comment: Comment = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -185,14 +186,14 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       createdAt: new Date().toISOString(),
     }
     // A dream in the database shows the new comment from there at once; one only on this phone keeps it here
-    if (!focusInDb) setLocalComments(prev => [...prev, { text, time: 'Just now' }])
+    if (!focusInDb) setLocalComments(prev => [...prev, { text, time: t('Just now') }])
     setCommentInput('')
     if (focusInDb && currentUserId) {
       // A comment that didn't save comes back into the box with a word, instead of vanishing
       addComment(focusDream.id, comment).catch(err => {
         console.warn('[comment] not saved:', (err as { code?: string })?.code ?? err)
         setCommentInput(prev => prev || text)
-        setCommentProblem('That comment didn’t go through. Try again.')
+        setCommentProblem(t('That comment didn’t go through. Try again.'))
       })
       const notif: AppNotification = {
         id: `comment_${comment.id}`,
@@ -217,7 +218,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     mood: d.mood,
     tags: d.tags.slice(0, 3),
     likes: 0, comments: 0, saves: 0,
-    timeAgo: 'Just now',
+    timeAgo: t('Just now'),
     liked: false, saved: false,
   }))
 
@@ -236,14 +237,14 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       visual: dreamBackground(d),
       mood: d.mood, tags: d.tags.slice(0, 3),
       likes: 0, comments: 0, saves: 0,
-      timeAgo: 'Just now', liked: false, saved: false,
+      timeAgo: t('Just now'), liked: false, saved: false,
     }))
   const liveCircleIds = new Set(circleLiveFeed.map(d => d.id))
   const mergedCircleFeed = [...circleLiveFeed, ...localCircleDreams.filter(d => !liveCircleIds.has(d.id))]
   const circleMembers = circle
     ? circle.memberIds.map(uid => {
         const post = circleLiveFeed.find(d => d.userId === uid)
-        const name = circlePeople[uid]?.name ?? post?.authorName ?? 'Dreamer'
+        const name = circlePeople[uid]?.name ?? post?.authorName ?? t('Dreamer')
         return { id: uid, name, initials: name.slice(0, 2).toUpperCase(), avatar: circlePeople[uid]?.photoURL ?? post?.authorPhoto }
       })
     : []
@@ -312,7 +313,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       <DreamPost
         key={dream.id}
         dream={dream}
-        name={isMe ? (myName ?? 'You') : (dream.authorName ?? 'Member')}
+        name={isMe ? (myName ?? t('You')) : (dream.authorName ?? t('Member'))}
         photo={isMe ? myAvatar : dream.authorPhoto}
         liked={like.on}
         likes={like.count}
@@ -334,19 +335,19 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
           className={`social-main-tab ${socialTab === 'community' ? 'active' : ''}`}
           onClick={() => setSocialTab('community')}
         >
-          Everyone
+          {t('Everyone')}
         </button>
         <button
           className={`social-main-tab ${socialTab === 'circle' ? 'active' : ''}`}
           onClick={() => setSocialTab('circle')}
         >
-          Circle
+          {t('Circle')}
           {circle && circle.memberIds.length > 0 && (
             <span className="social-main-tab-dot" />
           )}
         </button>
         {onFindPeople && (
-          <button className="social-find" onClick={onFindPeople} aria-label="Search people">
+          <button className="social-find" onClick={onFindPeople} aria-label={t('Search people')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
           </button>
         )}
@@ -368,13 +369,13 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                     style={myStories[0]?.artwork ? { background: myStories[0].artwork } : undefined}
                   >
                     {myAvatar
-                      ? <img src={myAvatar} alt="Me" className="story-avatar-img" />
-                      : <span className="story-avatar-initials">{myName ? myName.slice(0, 2).toUpperCase() : 'ME'}</span>
+                      ? <img src={myAvatar} alt={t('Me')} className="story-avatar-img" />
+                      : <span className="story-avatar-initials">{myName ? myName.slice(0, 2).toUpperCase() : t('ME')}</span>
                     }
                     {myStories.length === 0 && <div className="story-add-badge">+</div>}
                   </div>
                 </div>
-                <span className="story-avatar-name">You</span>
+                <span className="story-avatar-name">{t('You')}</span>
               </button>
 
               {/* Example people: only in a demo build (VITE_DEMO=1), empty for real users */}
@@ -437,7 +438,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
           {sharedPatterns.length > 0 && (
             <div className="shared-dreams-section">
               <div className="shared-dreams-header">
-                <span className="shared-dreams-title">Shared dreams</span>
+                <span className="shared-dreams-title">{t('Shared dreams')}</span>
               </div>
               <div className="shared-dreams-row">
                 {sharedPatterns.map(p => (
@@ -445,11 +446,11 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                     <p className="shared-dream-count">{p.totalCount}</p>
                     <p className="shared-dream-text">
                       {p.userCount > 1
-                        ? `You and ${p.totalCount - p.userCount} others dreamed about`
-                        : `You share a dream about`}
+                        ? t('You and {n} others dreamed about', { n: p.totalCount - p.userCount })
+                        : t('You share a dream about')}
                     </p>
                     <p className="shared-dream-symbol">{p.symbol}</p>
-                    <p className="shared-dream-sub">this month</p>
+                    <p className="shared-dream-sub">{t('this month')}</p>
                   </div>
                 ))}
               </div>
@@ -466,8 +467,8 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
             {!feedLoading && feed.length === 0 && (
               <div className="circle-feed-empty">
                 <div className="circle-feed-empty-icon"><DoorMark size={64} lit={false} /></div>
-                <p className="circle-feed-empty-title">No dreams shared yet</p>
-                <p className="circle-feed-empty-sub">Dreams are private until someone opens the door. When they do, you'll see them here.</p>
+                <p className="circle-feed-empty-title">{t('No dreams shared yet')}</p>
+                <p className="circle-feed-empty-sub">{t('Dreams are private until someone opens the door. When they do, you’ll see them here.')}</p>
               </div>
             )}
             {feed.filter(d => !blockedSet.has(d.userId)).filter(d => d.userId === 'me' || d.userId === currentUserId || d.authorName).map(renderPost)}
@@ -492,10 +493,10 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 </svg>
               </div>
               <div>
-                <p className="circle-feed-name">{circle?.name ?? 'Inner Circle'}</p>
+                <p className="circle-feed-name">{circle?.name ?? t('Inner Circle')}</p>
                 <p className="circle-feed-sub">
                   {circleMembers.length === 0
-                    ? 'No members yet'
+                    ? t('No members yet')
                     : circleMembers.slice(0, 3).map(m => m.name).join(', ')
                       + (circleMembers.length > 3 ? ` +${circleMembers.length - 3}` : '')
                   }
@@ -503,7 +504,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               </div>
             </div>
             <button className="circle-feed-manage" onClick={onManageCircle}>
-              Manage
+              {t('Manage')}
             </button>
           </div>
 
@@ -511,7 +512,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
           {circleMembers.length > 0 && (
             <div className="circle-members-strip">
               {circleMembers.map(m => (
-                <button key={m.id} className="circle-strip-img" aria-label={`Open ${m.name}’s profile`} onClick={() => onViewProfile?.(m.id)}>
+                <button key={m.id} className="circle-strip-img" aria-label={t('Open {name}’s profile', { name: m.name })} onClick={() => onViewProfile?.(m.id)}>
                   {m.avatar
                     ? <img src={m.avatar} alt={m.name} />
                     : <span>{m.initials}</span>
@@ -525,9 +526,9 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
           {mergedCircleFeed.length === 0 ? (
             <div className="circle-feed-empty">
               <div className="circle-feed-empty-icon"><DoorMark size={64} lit={false} /></div>
-              <p className="circle-feed-empty-title">Nothing shared yet</p>
+              <p className="circle-feed-empty-title">{t('Nothing shared yet')}</p>
               <p className="circle-feed-empty-sub">
-                Open one of your dreams, then choose Circle to share it with these people.
+                {t('Open one of your dreams, then choose Circle to share it with these people.')}
               </p>
             </div>
           ) : (
@@ -585,19 +586,19 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
                 style={!isMe && onViewProfile ? { cursor: 'pointer' } : undefined}
                 onClick={!isMe && onViewProfile ? () => onViewProfile(focusDream.userId) : undefined}
               >
-                <PostAvatar name={isMe ? (myName ?? 'Me') : (fUser?.name ?? '')} photo={isMe ? myAvatar : fUser?.avatar} />
-                <span className="post-name">{isMe ? (myName ?? 'You') : fUser?.name}</span>
+                <PostAvatar name={isMe ? (myName ?? t('Me')) : (fUser?.name ?? '')} photo={isMe ? myAvatar : fUser?.avatar} />
+                <span className="post-name">{isMe ? (myName ?? t('You')) : fUser?.name}</span>
               </div>
               {!isMe && (
                 <button
                   className={`feed-detail-follow-btn ${followingSet?.has(focusDream.userId) ? 'following' : ''}`}
                   onClick={() => onFollow?.(focusDream.userId, fUser?.name ?? '', '')}
                 >
-                  {followingSet?.has(focusDream.userId) ? 'Following' : 'Follow'}
+                  {followingSet?.has(focusDream.userId) ? t('Following') : t('Follow')}
                 </button>
               )}
               {!isMe && currentUserId && onBlock && (
-                <SafetyMenu me={currentUserId} author={{ uid: focusDream.userId, name: fUser?.name ?? 'this person' }} postId={focusDream.id}
+                <SafetyMenu me={currentUserId} author={{ uid: focusDream.userId, name: fUser?.name ?? t('this person') }} postId={focusDream.id}
                   onBlock={(uid, name) => { setFocusDream(null); onBlock(uid, name) }} />
               )}
             </div>
@@ -616,19 +617,19 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               {!picture && likedBy}
 
               <div className="feed-detail-comments">
-                <p className="feed-detail-comments-label">Comments · {focusInDb || DEMO ? responses.comments.length : focusDream.comments + localComments.length}</p>
+                <p className="feed-detail-comments-label">{t('Comments')} · {focusInDb || DEMO ? responses.comments.length : focusDream.comments + localComments.length}</p>
                 <CommentList comments={responses.comments} me={currentUserId} myName={myName}
                   onPerson={onViewProfile ? uid => { setFocusDream(null); setShowLikers(false); onViewProfile(uid) } : undefined} />
                 {localComments.map((c, i) => (
                   <div key={i} className="feed-detail-comment-row">
-                    <span className="feed-detail-comment-name">You</span>
+                    <span className="feed-detail-comment-name">{t('You')}</span>
                     <span className="feed-detail-comment-text">{c.text}</span>
                     <span className="feed-detail-comment-time">{c.time}</span>
                   </div>
                 ))}
                 <div className="feed-detail-comment-input-row">
-                  <VoiceInput typeable value={commentInput} onChange={setCommentInput} onEnter={submitComment} label="Comment" placeholder="Write or say something about it" maxLength={500}>
-                    {commentInput && <button className="voice-input-side" onClick={submitComment}>Send</button>}
+                  <VoiceInput typeable value={commentInput} onChange={setCommentInput} onEnter={submitComment} label={t('Comment')} placeholder={t('Write or say something about it')} maxLength={500}>
+                    {commentInput && <button className="voice-input-side" onClick={submitComment}>{t('Send')}</button>}
                   </VoiceInput>
                 </div>
                 {commentProblem && <p className="feed-detail-comment-time" role="alert">{commentProblem}</p>}

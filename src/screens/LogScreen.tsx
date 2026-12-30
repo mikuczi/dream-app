@@ -4,6 +4,7 @@ import { VoiceInput } from '../components/VoiceInput'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
 import { ALL_SYMBOLS } from '../lib/newDream'
 import type { Dream, DreamMood, DreamVisibility } from '../types/dream'
+import { t } from '../lib/i18n'
 
 interface LogScreenProps {
   dream: Dream
@@ -66,8 +67,8 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
   }
 
   function addTag(spoken: string) {
-    const t = spoken[0].toUpperCase() + spoken.slice(1)
-    setSymbols(prev => (prev.some(s => s.toLowerCase() === t.toLowerCase()) ? prev : [...prev, t]))
+    const tag = spoken[0].toUpperCase() + spoken.slice(1)
+    setSymbols(prev => (prev.some(s => s.toLowerCase() === tag.toLowerCase()) ? prev : [...prev, tag]))
   }
 
   function done() {
@@ -95,7 +96,7 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
     <div className="log-screen screen">
       {/* Header */}
       <div className="log-header">
-        <button className="glass glass-circle" onClick={done} aria-label="Back to your dream">
+        <button className="glass glass-circle" onClick={done} aria-label={t('Back to your dream')}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
       </div>
@@ -104,7 +105,7 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
 
         {/* Generated title — large, editable */}
         <div className="log-title-section">
-          <VoiceInput kind="title" label="Title" value={title} onChange={setTitle} placeholder="Name this dream" maxLength={80} />
+          <VoiceInput kind="title" label={t('Title')} value={title} onChange={setTitle} placeholder={t('Name this dream')} maxLength={80} />
           {/* Date picker */}
           <div className="log-date-row">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
@@ -125,17 +126,17 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
 
         {/* The dream itself. Speaking adds to it. */}
         <div className="log-section">
-          <VoiceInput kind="note" label="Say more" value={transcript} onChange={setTranscript} placeholder="Tell the dream" maxLength={8000} />
-          <p className="log-hint">Tap the microphone to add what you just remembered.</p>
+          <VoiceInput kind="note" label={t('Say more')} value={transcript} onChange={setTranscript} placeholder={t('Tell the dream')} maxLength={8000} />
+          <p className="log-hint">{t('Tap the microphone to add what you just remembered.')}</p>
         </div>
 
         {/* Symbols & patterns */}
         <div className="log-section">
-          <div className="log-label">Symbols & patterns</div>
+          <div className="log-label">{t('Symbols & patterns')}</div>
           <div className="log-chips-row">
             {symbols.map(s => (
               <button key={s} className="log-chip log-chip-selected" onClick={() => toggleSymbol(s)}>
-                {s} ×
+                {t(s)} ×
               </button>
             ))}
           </div>
@@ -144,25 +145,25 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
           <div className="log-add-symbols">
             {unusedSymbols.slice(0, 8).map(s => (
               <button key={s} className="log-chip" onClick={() => toggleSymbol(s)}>
-                + {s}
+                + {t(s)}
               </button>
             ))}
           </div>
 
           {/* Custom tag input */}
           <div className="log-custom-tag-row">
-            <VoiceInput label="Symbol" value="" onChange={() => {}} onSaid={addTag} placeholder="Say another symbol" maxLength={30} />
+            <VoiceInput label={t('Symbol')} value="" onChange={() => {}} onSaid={addTag} placeholder={t('Say another symbol')} maxLength={30} />
           </div>
         </div>
 
         {/* Mood */}
         <div className="log-section">
-          <div className="log-label">How did it feel?</div>
+          <div className="log-label">{t('How did it feel?')}</div>
           <div className="mood-pills">
             {MOODS.map(value => (
               <button key={value} className={`mood-pill ${mood === value ? 'selected' : ''}`} aria-pressed={mood === value} onClick={() => setMood(m => m === value ? undefined : value)}>
                 <MoodMark mood={value} size={16} />
-                {value}
+                {t(value)}
               </button>
             ))}
           </div>
@@ -171,16 +172,16 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
         {/* More details toggle */}
         <div className="log-section">
           <button className="log-more-toggle" onClick={() => setShowMore(v => !v)}>
-            {showMore ? 'Fewer details' : 'More details'}
+            {showMore ? t('Fewer details') : t('More details')}
           </button>
           {showMore && (
             <div className="log-more-content">
               <div className="log-more-row">
-                <span className="log-more-label">Lucid dream</span>
+                <span className="log-more-label">{t('Lucid dream')}</span>
                 <Toggle active={lucid} onToggle={() => setLucid(v => !v)} />
               </div>
               <div className="log-more-row">
-                <span className="log-more-label">Recurring</span>
+                <span className="log-more-label">{t('Recurring')}</span>
                 <Toggle active={recurring} onToggle={() => setRecurring(v => !v)} />
               </div>
             </div>
@@ -189,7 +190,7 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
 
         {/* Visibility */}
         <div className="log-section">
-          <div className="log-label">Who can see this?</div>
+          <div className="log-label">{t('Who can see this?')}</div>
           <div className="log-visibility-row">
             {VISIBILITY_OPTIONS.map(({ value, label, desc }) => (
               <button
@@ -198,8 +199,8 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
                 onClick={() => handleSetVisibility(value)}
               >
                 <VisibilityMark who={value} size={20} />
-                <span className="log-vis-label">{label}</span>
-                <span className="log-vis-desc">{desc}</span>
+                <span className="log-vis-label">{t(label)}</span>
+                <span className="log-vis-desc">{t(desc)}</span>
               </button>
             ))}
           </div>
@@ -210,9 +211,9 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
           {visibility !== 'private' && (
             <div className="log-more-row">
               <div className="log-toggle-info">
-                <span className="log-more-label">Add to Dream Story</span>
+                <span className="log-more-label">{t('Add to Dream Story')}</span>
                 <span className="log-more-hint">
-                  {visibility === 'circle' ? 'Your circle and followers see it for 24h' : 'Everyone sees it for 24h'}
+                  {visibility === 'circle' ? t('Your circle and followers see it for 24h') : t('Everyone sees it for 24h')}
                 </span>
               </div>
               <Toggle active={inStory} onToggle={() => setInStory(v => !v)} />
@@ -221,9 +222,9 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
           {visibility !== 'private' && (
             <div className="log-more-row">
               <div className="log-toggle-info">
-                <span className="log-more-label">Share to Feed</span>
+                <span className="log-more-label">{t('Share to Feed')}</span>
                 <span className="log-more-hint">
-                  {visibility === 'circle' ? 'Visible to your circle' : 'Visible to everyone'}
+                  {visibility === 'circle' ? t('Visible to your circle') : t('Visible to everyone')}
                 </span>
               </div>
               <Toggle active={inFeed} onToggle={() => setInFeed(v => !v)} />
@@ -233,7 +234,7 @@ export function LogScreen({ dream, onDone }: LogScreenProps) {
 
         {/* Save */}
         <div className="log-save-section">
-          <button className="btn-primary" onClick={done}>Done</button>
+          <button className="btn-primary" onClick={done}>{t('Done')}</button>
         </div>
 
       </div>

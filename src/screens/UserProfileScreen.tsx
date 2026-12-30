@@ -10,6 +10,7 @@ import { behindPicture, hasPicture, pictureIn, wallBackground } from '../lib/fee
 import { LazyPicture } from '../components/LazyPicture'
 import '../components/DreamPost.css'
 import { PeopleScreen, type PeopleTab } from './PeopleScreen'
+import { t, plural, locale } from '../lib/i18n'
 
 interface UserProfileScreenProps {
   targetUid: string
@@ -63,12 +64,12 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
 
       {/* Header */}
       <div className="userprofile-header">
-        <button className="userprofile-back" onClick={onBack} aria-label="Back">
+        <button className="userprofile-back" onClick={onBack} aria-label={t('Back')}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
-        <span className="userprofile-header-title">Profile</span>
+        <span className="userprofile-header-title">{t('Profile')}</span>
         {currentUserId && currentUserId !== targetUid && profile && !blocked && onBlock
           ? <SafetyMenu me={currentUserId} author={{ uid: targetUid, name: profile.name }} onBlock={onBlock} />
           : <div style={{ width: 36 }} />}
@@ -82,8 +83,8 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
           </div>
         ) : blocked ? (
           <div className="userprofile-empty">
-            <p>You blocked {profile?.name ?? 'this person'}.</p>
-            <button className="userprofile-follow-btn following" onClick={() => onUnblock?.(targetUid)}>Unblock</button>
+            <p>{t('You blocked {name}.', { name: profile?.name ?? t('this person') })}</p>
+            <button className="userprofile-follow-btn following" onClick={() => onUnblock?.(targetUid)}>{t('Unblock')}</button>
           </div>
         ) : profile ? (
           <>
@@ -104,9 +105,9 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
               )}
 
               <div className="userprofile-counts">
-                <span><b>{dreams.length}</b>{dreams.length === 1 ? 'Dream' : 'Dreams'}</span>
+                <span><b>{dreams.length}</b>{plural(dreams.length, 'Dream', 'Dreams')}</span>
                 <button onClick={() => setList('followers')}><b>{followers.length}</b>{followerLabel(followers.length)}</button>
-                <button onClick={() => setList('following')}><b>{following.length}</b>Following</button>
+                <button onClick={() => setList('following')}><b>{following.length}</b>{t('Following')}</button>
               </div>
 
               {canFollow(currentUserId, targetUid) && (
@@ -114,19 +115,19 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
                   className={`userprofile-follow-btn ${isFollowing ? 'following' : ''}`}
                   onClick={() => onFollow?.(targetUid, profile.name, profile.username ?? '')}
                 >
-                  {isFollowing ? 'Following' : 'Follow'}
+                  {isFollowing ? t('Following') : t('Follow')}
                 </button>
               )}
             </div>
 
             {/* Public dreams */}
             <div className="userprofile-dreams-header">
-              <span className="userprofile-dreams-title">Dreams they share</span>
+              <span className="userprofile-dreams-title">{t('Dreams they share')}</span>
             </div>
 
             {dreams.length === 0 ? (
               <div className="userprofile-empty">
-                <p>No shared dreams yet.</p>
+                <p>{t('No shared dreams yet.')}</p>
               </div>
             ) : (
               <div className="userprofile-grid">
@@ -145,7 +146,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
           </>
         ) : (
           <div className="userprofile-empty">
-            <p>User not found.</p>
+            <p>{t('User not found.')}</p>
           </div>
         )}
       </div>
@@ -157,7 +158,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
         return (
           <div className="userprofile-screen overlay-screen screen-enter">
             <div className="userprofile-header">
-              <button className="userprofile-back" onClick={() => setOpenDream(null)} aria-label="Back to profile">
+              <button className="userprofile-back" onClick={() => setOpenDream(null)} aria-label={t('Back to profile')}>
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M12 4L6 10l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
               <span className="userprofile-header-title">{profile.username ? `@${profile.username}` : profile.name}</span>
@@ -170,7 +171,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
                   <h3 className="post-title">{d.title}</h3>
                   <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={20} /></span>
                   <p className="post-text userprofile-dream-full">{d.transcript}</p>
-                  <p className="userprofile-dream-date">{new Date(d.createdAt).toLocaleDateString('en', { day: 'numeric', month: 'long' })}</p>
+                  <p className="userprofile-dream-date">{new Date(d.createdAt).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}</p>
                 </div>
               </article>
               <div style={{ height: 80 }} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './AddDreamsScreen.css'
 import { dayKey, splitDreams, type DreamPiece } from '../lib/splitDreams'
+import { plural, t } from '../lib/i18n'
 
 interface Entry { id: number; text: string; date: string }
 
@@ -58,16 +59,16 @@ export function AddDreamsScreen({ onSave, onBack }: Props) {
     if (entry.text.trim() || (pieces.length < 2 && !pieces[0]?.date)) return // an ordinary paste
     e.preventDefault()
     setEntries(all => all.flatMap(x => (x.id === entry.id ? pieces.map(blank) : [x])).slice(0, MOST))
-    setNote(pieces.length > 1 ? `We found ${pieces.length} dreams. Check the nights, then save.` : '')
+    setNote(pieces.length > 1 ? plural(pieces.length, 'We found {n} dream. Check the nights, then save.', 'We found {n} dreams. Check the nights, then save.') : '')
   }
 
   return (
     <div className="add-dreams" onFocus={showCurrentBox}>
-      <button className="add-dreams-back glass glass-circle" onClick={() => (ready.length ? setLeaving(true) : onBack())} aria-label="Close">
+      <button className="add-dreams-back glass glass-circle" onClick={() => (ready.length ? setLeaving(true) : onBack())} aria-label={t('Close')}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
-      <h1>Several dreams</h1>
-      <p className="add-dreams-sub">One box for each. Or paste a page of old notes and it’s split up for you.</p>
+      <h1>{t('Several dreams')}</h1>
+      <p className="add-dreams-sub">{t('One box for each. Or paste a page of old notes and it’s split up for you.')}</p>
       {note && <p className="add-dreams-note" role="status">{note}</p>}
 
       <ol>
@@ -75,33 +76,33 @@ export function AddDreamsScreen({ onSave, onBack }: Props) {
           <li key={e.id}>
             <div className="add-dreams-top">
               <label>
-                <span>Night before</span>
-                <input type="date" value={e.date} max={today} aria-label={`Dream ${i + 1}, date`} onChange={x => change(e.id, { date: x.target.value && x.target.value <= today ? x.target.value : today })} />
+                <span>{t('Night before')}</span>
+                <input type="date" value={e.date} max={today} aria-label={t('Dream {n}, date', { n: i + 1 })} onChange={x => change(e.id, { date: x.target.value && x.target.value <= today ? x.target.value : today })} />
               </label>
-              {entries.length > 1 && <button onClick={() => setEntries(entries.filter(x => x.id !== e.id))} aria-label={`Remove dream ${i + 1}`}>Remove</button>}
+              {entries.length > 1 && <button onClick={() => setEntries(entries.filter(x => x.id !== e.id))} aria-label={t('Remove dream {n}', { n: i + 1 })}>{t('Remove')}</button>}
             </div>
             <textarea
               ref={box => { if (box) boxes.current.set(e.id, box); else boxes.current.delete(e.id) }}
-              value={e.text} rows={3} maxLength={20000} placeholder="What do you remember?" aria-label={`Dream ${i + 1}`}
+              value={e.text} rows={3} maxLength={20000} placeholder={t('What do you remember?')} aria-label={t('Dream {n}', { n: i + 1 })}
               onChange={x => change(e.id, { text: x.target.value })} onPaste={x => paste(x, e)} />
           </li>
         ))}
       </ol>
-      {entries.length < MOST && <button className="btn-quiet" onClick={addBox}>Another dream</button>}
+      {entries.length < MOST && <button className="btn-quiet" onClick={addBox}>{t('Another dream')}</button>}
 
       <div className="add-dreams-foot">
         <button className="btn-primary" disabled={!ready.length} onClick={() => onSave(ready.map(e => ({ text: e.text.trim(), date: e.date })))}>
-          {ready.length > 1 ? `Save ${ready.length} dreams` : 'Save dream'}
+          {ready.length > 1 ? plural(ready.length, 'Save {n} dream', 'Save {n} dreams') : t('Save dream')}
         </button>
       </div>
 
       {leaving && (
         <div className="sheet-scrim add-dreams-scrim" onClick={() => setLeaving(false)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="add-leave" onClick={e => e.stopPropagation()}>
-            <p className="sheet-title" id="add-leave">Leave without saving?</p>
-            <p className="sheet-sub">What you wrote here will be gone.</p>
-            <button className="btn-primary" onClick={() => setLeaving(false)}>Keep writing</button>
-            <button className="btn-quiet is-danger" onClick={onBack}>Throw away</button>
+            <p className="sheet-title" id="add-leave">{t('Leave without saving?')}</p>
+            <p className="sheet-sub">{t('What you wrote here will be gone.')}</p>
+            <button className="btn-primary" onClick={() => setLeaving(false)}>{t('Keep writing')}</button>
+            <button className="btn-quiet is-danger" onClick={onBack}>{t('Throw away')}</button>
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { haptic } from '../lib/haptics'
+import { t as tr } from '../lib/i18n'
 
 export type ActiveView =
   | 'patterns' | 'gallery' | 'symbols' | 'characters' | 'places' | 'collections'
@@ -59,7 +60,7 @@ export function BottomBar({ active, onSelect, onRecord, homeBadge }: BottomBarPr
   return (
     <>
       <div className="fnav-scrim" aria-hidden="true" />
-      <nav className="fnav" aria-label="Main">
+      <nav className="fnav" aria-label={tr('Main')}>
         <div className="fnav-tabs" role="tablist">
           {TABS.map(t => (
             <button
@@ -70,12 +71,12 @@ export function BottomBar({ active, onSelect, onRecord, homeBadge }: BottomBarPr
               onClick={() => { if (t.id !== current) haptic('selection'); onSelect(t.id) }}
             >
               {t.icon}
-              <span>{t.label}</span>
+              <span>{tr(t.label)}</span>
               {t.id === 'social' && homeBadge && <span className="fnav-badge" />}
             </button>
           ))}
         </div>
-        <button className="fnav-record" onClick={() => { haptic('medium'); onRecord() }} aria-label="Record a dream">
+        <button className="fnav-record" onClick={() => { haptic('medium'); onRecord() }} aria-label={tr('Record a dream')}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <rect x="9" y="3" width="6" height="11" rx="3" />
             <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />

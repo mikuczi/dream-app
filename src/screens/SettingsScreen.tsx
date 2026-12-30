@@ -18,6 +18,7 @@ import { fetchPublicProfile } from '../lib/firestore'
 import type { DeleteResult } from '../lib/deleteAccount'
 import { SITE } from '../lib/site'
 import { BIRTH_PLACES } from '../data/birthPlaces'
+import { t } from '../lib/i18n'
 
 type ProfileResult = 'ok' | 'taken' | 'invalid' | 'offline'
 
@@ -100,8 +101,8 @@ function Row({ label, sub, children, onClick, danger }: { label: string; sub?: R
 
 function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
   const [name, setName] = useState('…')
-  useEffect(() => { void fetchPublicProfile(uid).catch(() => null).then(p => setName(p?.name ?? 'Someone who left')) }, [uid])
-  return <Row label={name} sub="Tap to unblock" onClick={onUnblock} />
+  useEffect(() => { void fetchPublicProfile(uid).catch(() => null).then(p => setName(p?.name ?? t('Someone who left'))) }, [uid])
+  return <Row label={name} sub={t('Tap to unblock')} onClick={onUnblock} />
 }
 
 export function SettingsScreen({
@@ -156,28 +157,28 @@ export function SettingsScreen({
   }
 
   const reminderNote = !NATIVE
-    ? 'Reminders arrive through the iPhone app. Your choice is saved to your account.'
+    ? t('Reminders arrive through the iPhone app. Your choice is saved to your account.')
     : reminders.frequency === 'off'
-      ? 'No reminders. Open the app whenever you like.'
+      ? t('No reminders. Open the app whenever you like.')
       : permission === 'granted'
         ? (reminders.frequency === 'daily'
-          ? 'Every morning at this time, except on days you have already recorded.'
-          : 'Every third morning, counted from the last dream you recorded.')
+          ? t('Every morning at this time, except on days you have already recorded.')
+          : t('Every third morning, counted from the last dream you recorded.'))
         : permission === 'denied'
-          ? `Notifications are turned off for this app. Turn them on in iPhone Settings → ${NATIVE ? 'Dreams' : 'Speak with Dreams'} → Notifications.`
+          ? t('Notifications are turned off for this app. Turn them on in iPhone Settings → {app} → Notifications.', { app: NATIVE ? 'Dreams' : 'Speak with Dreams' })
           : null
 
   return (
     <div className="settings-screen screen">
       <header className="st-top">
-        <button className="glass glass-circle" onClick={onBack} aria-label="Back">
+        <button className="glass glass-circle" onClick={onBack} aria-label={t('Back')}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
       </header>
 
       <div className="st-scroll">
-        <h1 className="st-title rise">Settings</h1>
-        <p className="st-lede rise" style={{ '--d': '60ms' } as React.CSSProperties}>Yours alone. These follow your account to any phone you sign in on.</p>
+        <h1 className="st-title rise">{t('Settings')}</h1>
+        <p className="st-lede rise" style={{ '--d': '60ms' } as React.CSSProperties}>{t('Yours alone. These follow your account to any phone you sign in on.')}</p>
 
         {user && (
           <Group delay={120}>
@@ -185,29 +186,29 @@ export function SettingsScreen({
               <span className="st-avatar">{(user.name || 'D').charAt(0).toUpperCase()}</span>
               <span className="st-profile-text">
                 <span className="st-profile-name">{user.name}</span>
-                <span className="st-profile-handle">{hasAccount ? `@${user.username}` : 'On this phone only'}</span>
+                <span className="st-profile-handle">{hasAccount ? `@${user.username}` : t('On this phone only')}</span>
               </span>
             </div>
             {hasAccount && (
               <div className="st-row st-field">
-                <span className="st-row-label">Username</span>
+                <span className="st-row-label">{t('Username')}</span>
                 <span className="st-handle">
                   <span>@</span>
                   <input value={username} maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false}
                     onChange={e => { setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')); setNameState('idle') }}
                     onBlur={() => void saveUsername()}
                     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                    aria-label="Username" />
+                    aria-label={t('Username')} />
                 </span>
               </div>
             )}
             {nameState !== 'idle' && (
               <p className={`st-inline ${nameState === 'saved' ? 'is-ok' : nameState === 'saving' ? '' : 'is-bad'}`}>
-                {nameState === 'saving' ? 'Saving…'
-                  : nameState === 'saved' ? 'Saved. Your link changed too.'
-                  : nameState === 'taken' ? 'Someone already has that name.'
-                  : nameState === 'invalid' ? '2 to 20 letters, numbers or underscores.'
-                  : 'Could not save right now. Try again in a moment.'}
+                {nameState === 'saving' ? t('Saving…')
+                  : nameState === 'saved' ? t('Saved. Your link changed too.')
+                  : nameState === 'taken' ? t('Someone already has that name.')
+                  : nameState === 'invalid' ? t('2 to 20 letters, numbers or underscores.')
+                  : t('Could not save right now. Try again in a moment.')}
               </p>
             )}
           </Group>
@@ -216,59 +217,59 @@ export function SettingsScreen({
         {onPortrait && (() => {
           const lit = portraitLights(settings.profile ?? {}, user?.dob || settings.dob).filter(l => l.lit && l.id !== 'about' && l.id !== 'onMind' && l.id !== 'recurring')
           return (
-            <Group title="Your portrait" delay={130} note="What the reader knows about you. Every dream reading and the dream chat use it. Only you can see it.">
-              <Row label={lit.length ? lit.map(l => l.value).join(' · ') : 'Not drawn yet'} sub={lit.length ? 'Answer again or change it' : 'A few questions, by voice, like sitting with a fortune teller'} onClick={onPortrait} />
+            <Group title={t('Your portrait')} delay={130} note={t('What the reader knows about you. Every dream reading and the dream chat use it. Only you can see it.')}>
+              <Row label={lit.length ? lit.map(l => l.value).join(' · ') : t('Not drawn yet')} sub={lit.length ? t('Answer again or change it') : t('A few questions, by voice, like sitting with a fortune teller')} onClick={onPortrait} />
               {/* What they told the reader in dream chats, newest first, each one can be forgotten */}
               {[...(settings.profile?.notes ?? [])].reverse().map(note => (
-                <Row key={note} label={note} sub="From a dream chat">
-                  <button className="st-forget" aria-label={`Forget: ${note}`}
-                    onClick={() => onChangeSettings({ ...settings, profile: { ...settings.profile, notes: (settings.profile?.notes ?? []).filter(n => n !== note) } })}>Forget</button>
+                <Row key={note} label={note} sub={t('From a dream chat')}>
+                  <button className="st-forget" aria-label={t('Forget: {note}', { note })}
+                    onClick={() => onChangeSettings({ ...settings, profile: { ...settings.profile, notes: (settings.profile?.notes ?? []).filter(n => n !== note) } })}>{t('Forget')}</button>
                 </Row>
               ))}
             </Group>
           )
         })()}
 
-        <Group title="Your plan" delay={150}>
-          <Row label={tester ? 'Tester' : paid ? 'Premium' : 'Free'} sub={tester ? 'No limits' : 'As many dreams as you like'} />
-          {READINGS && <Row label="AI readings" sub={paid ? 'For every dream' : `${FREE_READINGS}, then 1 a month`} />}
-          <Row label="Patterns" sub={paid ? 'From all your dreams' : `From the last ${FREE_PATTERN_DAYS} days`} />
-          {storePlan && <Row label="Change or cancel" sub="Opens your Apple account" onClick={() => void managePlan()} />}
+        <Group title={t('Your plan')} delay={150}>
+          <Row label={tester ? t('Tester') : paid ? 'Premium' : t('Free')} sub={tester ? t('No limits') : t('As many dreams as you like')} />
+          {READINGS && <Row label={t('AI readings')} sub={paid ? t('For every dream') : t('{n}, then 1 a month', { n: FREE_READINGS })} />}
+          <Row label={t('Patterns')} sub={paid ? t('From all your dreams') : t('From the last {n} days', { n: FREE_PATTERN_DAYS })} />
+          {storePlan && <Row label={t('Change or cancel')} sub={t('Opens your Apple account')} onClick={() => void managePlan()} />}
           {HAS_STORE && PAYMENTS_OPEN && !paid && (
-            <Row label="Restore purchases" sub={restored || 'If you already have Premium from the App Store'}
-              onClick={() => { setRestored('Looking…'); void restorePlan().then(r => setRestored('message' in r ? r.message ?? '' : 'Premium is on')) }} />
+            <Row label={t('Restore purchases')} sub={restored || t('If you already have Premium from the App Store')}
+              onClick={() => { setRestored(t('Looking…')); void restorePlan().then(r => setRestored('message' in r ? r.message ?? '' : t('Premium is on'))) }} />
           )}
           {hasAccount && (
-            <Row label="Write to me about the dream course" sub={settings.courseNews ? 'One email when it opens' : 'Off'}>
-              <Toggle label="Write to me about the dream course" on={Boolean(settings.courseNews)} onChange={v => onChangeSettings({ ...settings, courseNews: v ? new Date().toISOString() : null })} />
+            <Row label={t('Write to me about the dream course')} sub={settings.courseNews ? t('One email when it opens') : t('Off')}>
+              <Toggle label={t('Write to me about the dream course')} on={Boolean(settings.courseNews)} onChange={v => onChangeSettings({ ...settings, courseNews: v ? new Date().toISOString() : null })} />
             </Row>
           )}
         </Group>
 
-        <Group title="Reminders" delay={180} note={reminderNote}>
-          <div className="st-segment" role="radiogroup" aria-label="Reminder frequency">
+        <Group title={t('Reminders')} delay={180} note={reminderNote}>
+          <div className="st-segment" role="radiogroup" aria-label={t('Reminder frequency')}>
             {FREQ.map(f => (
               <button key={f.id} role="radio" aria-checked={reminders.frequency === f.id}
                 className={reminders.frequency === f.id ? 'is-on' : ''}
-                onClick={() => { haptic('selection'); setReminders({ frequency: f.id }) }}>{f.label}</button>
+                onClick={() => { haptic('selection'); setReminders({ frequency: f.id }) }}>{t(f.label)}</button>
             ))}
             <span className="st-segment-lens" style={{ '--i': FREQ.findIndex(f => f.id === reminders.frequency) } as React.CSSProperties} />
           </div>
           {reminders.frequency !== 'off' && (
-            <Row label="Time">
-              <input className="st-time" type="time" value={reminders.time} onChange={e => e.target.value && setReminders({ time: e.target.value })} aria-label="Reminder time" />
+            <Row label={t('Time')}>
+              <input className="st-time" type="time" value={reminders.time} onChange={e => e.target.value && setReminders({ time: e.target.value })} aria-label={t('Reminder time')} />
             </Row>
           )}
           {NATIVE && reminders.frequency !== 'off' && permission === 'prompt' && (
-            <Row label="Allow notifications" sub="iPhone asks once" onClick={() => void allowNotifications()} />
+            <Row label={t('Allow notifications')} sub={t('iPhone asks once')} onClick={() => void allowNotifications()} />
           )}
         </Group>
 
         {languages.length > 1 && (
-          <Group title="Voice" delay={210}
-            note={canTranscribe ? 'OpenAI writes your recordings down. We keep the words, not the recording.' : null}>
-            <Row label="I speak">
-              <select className="st-select" value={language} aria-label="Language you speak"
+          <Group title={t('Voice')} delay={210}
+            note={canTranscribe ? t('OpenAI writes your recordings down. We keep the words, not the recording.') : null}>
+            <Row label={t('I speak')}>
+              <select className="st-select" value={language} aria-label={t('Language you speak')}
                 onChange={e => { setLanguage(e.target.value); saveLanguage(e.target.value) }}>
                 {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
               </select>
@@ -276,94 +277,94 @@ export function SettingsScreen({
           </Group>
         )}
 
-        {READINGS && <Group title="Readings" delay={240}
-          note="As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.">
-          <Row label="Talk about each dream" sub={autoRead ? 'The reader starts the chat and the picture is made after every recording' : 'Only when I ask'}>
-            <Toggle label="Talk about each dream" on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
+        {READINGS && <Group title={t('Readings')} delay={240}
+          note={t("As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.")}>
+          <Row label={t('Talk about each dream')} sub={autoRead ? t('The reader starts the chat and the picture is made after every recording') : t('Only when I ask')}>
+            <Toggle label={t('Talk about each dream')} on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
           </Row>
         </Group>}
 
         {canChooseStyle && (
-          <Group title="Dream pictures" delay={270} note="New pictures use this look. Pictures you already have stay as they are.">
+          <Group title={t('Dream pictures')} delay={270} note={t('New pictures use this look. Pictures you already have stay as they are.')}>
             <div className="st-styles"><StylePicker value={settings.imageStyle ?? DEFAULT_STYLE} onChange={imageStyle => onChangeSettings({ ...settings, imageStyle })} /></div>
           </Group>
         )}
 
-        <Group title="Privacy" delay={300}
-          note="Every dream is private until you share it. Only dreams you share appear on the wall, for your circle or for everyone. A dream in your story is also shown to your followers, for 24 hours.">
-          <Row label="Birthday" sub="Only used for readings. Never shown.">
-            <input className="st-date" type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={e => saveDob(e.target.value)} aria-label="Birthday" />
+        <Group title={t('Privacy')} delay={300}
+          note={t('Every dream is private until you share it. Only dreams you share appear on the wall, for your circle or for everyone. A dream in your story is also shown to your followers, for 24 hours.')}>
+          <Row label={t('Birthday')} sub={t('Only used for readings. Never shown.')}>
+            <input className="st-date" type="date" value={dob} max={new Date().toISOString().slice(0, 10)} onChange={e => saveDob(e.target.value)} aria-label={t('Birthday')} />
           </Row>
-          <Row label="Show my star sign" sub={sign ? `${sign.sign[0].toUpperCase()}${sign.sign.slice(1)}, on your profile` : 'Add a birthday first'}>
-            <Toggle label="Show my star sign" on={settings.showSign} onChange={v => onChangeSettings({ ...settings, showSign: v })} />
+          <Row label={t('Show my star sign')} sub={sign ? t('{sign}, on your profile', { sign: t(`${sign.sign[0].toUpperCase()}${sign.sign.slice(1)}`) }) : t('Add a birthday first')}>
+            <Toggle label={t('Show my star sign')} on={settings.showSign} onChange={v => onChangeSettings({ ...settings, showSign: v })} />
           </Row>
-          <Row label="Birth time" sub="For your moon and rising sign. Never shown.">
-            <input className="st-time" type="time" value={settings.birthTime ?? ''} onChange={e => onChangeSettings({ ...settings, birthTime: e.target.value || undefined })} aria-label="Birth time" />
+          <Row label={t('Birth time')} sub={t('For your moon and rising sign. Never shown.')}>
+            <input className="st-time" type="time" value={settings.birthTime ?? ''} onChange={e => onChangeSettings({ ...settings, birthTime: e.target.value || undefined })} aria-label={t('Birth time')} />
           </Row>
-          <Row label="Birth place" sub="The nearest city is close enough">
-            <select className="st-select st-place" value={settings.birthPlace ?? ''} aria-label="Birth place"
+          <Row label={t('Birth place')} sub={t('The nearest city is close enough')}>
+            <select className="st-select st-place" value={settings.birthPlace ?? ''} aria-label={t('Birth place')}
               onChange={e => onChangeSettings({ ...settings, birthPlace: e.target.value || undefined })}>
-              <option value="">Not set</option>
+              <option value="">{t('Not set')}</option>
               {BIRTH_PLACES.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
             </select>
           </Row>
           {hasAccount && (
-            <Row label="Dream matches" sub={settings.matches !== false ? 'See dreams close to mine, and let mine be found' : 'Off. Nobody is matched with your dreams'}>
-              <Toggle label="Dream matches" on={settings.matches !== false} onChange={v => onChangeSettings({ ...settings, matches: v })} />
+            <Row label={t('Dream matches')} sub={settings.matches !== false ? t('See dreams close to mine, and let mine be found') : t('Off. Nobody is matched with your dreams')}>
+              <Toggle label={t('Dream matches')} on={settings.matches !== false} onChange={v => onChangeSettings({ ...settings, matches: v })} />
             </Row>
           )}
           {hasAccount && (
-            <Row label="Let people find me" sub={settings.findable !== false ? 'Your name and the dreams you share with everyone show up in search' : 'Nobody can find you in search'}>
-              <Toggle label="Let people find me" on={settings.findable !== false} onChange={v => onChangeSettings({ ...settings, findable: v })} />
+            <Row label={t('Let people find me')} sub={settings.findable !== false ? t('Your name and the dreams you share with everyone show up in search') : t('Nobody can find you in search')}>
+              <Toggle label={t('Let people find me')} on={settings.findable !== false} onChange={v => onChangeSettings({ ...settings, findable: v })} />
             </Row>
           )}
           {/* Turned on from Patterns, where it says what others see. Here it can only be turned off. */}
           {settings.twin && (
-            <Row label="Dream twin" sub="Others looking for a twin can find you">
-              <Toggle label="Let a dream twin find me" on onChange={() => onChangeSettings({ ...settings, twin: false })} />
+            <Row label={t('Dream twin')} sub={t('Others looking for a twin can find you')}>
+              <Toggle label={t('Let a dream twin find me')} on onChange={() => onChangeSettings({ ...settings, twin: false })} />
             </Row>
           )}
         </Group>
 
-        <Group title="Friends" delay={360}>
-          {onFindPeople && <Row label="Find people" sub="Search by name, or meet people who dream like you" onClick={onFindPeople} />}
-          <Row label="Invite a friend" sub="10 more readings and pictures for you both" onClick={onInvite} />
-          {onWhatsApp && <Row label="WhatsApp" sub="Send dreams as voice notes" onClick={onWhatsApp} />}
-          {onWrapped && <Row label="Dreams wrapped" sub="Your year in dreams" onClick={onWrapped} />}
+        <Group title={t('Friends')} delay={360}>
+          {onFindPeople && <Row label={t('Find people')} sub={t('Search by name, or meet people who dream like you')} onClick={onFindPeople} />}
+          <Row label={t('Invite a friend')} sub={t('10 more readings and pictures for you both')} onClick={onInvite} />
+          {onWhatsApp && <Row label="WhatsApp" sub={t('Send dreams as voice notes')} onClick={onWhatsApp} />}
+          {onWrapped && <Row label={t('Dreams wrapped')} sub={t('Your year in dreams')} onClick={onWrapped} />}
         </Group>
 
         {blocked.length > 0 && (
-          <Group title="Blocked people" delay={390} note="You don't see their dreams, and they aren't in your circle.">
+          <Group title={t('Blocked people')} delay={390} note={t("You don't see their dreams, and they aren't in your circle.")}>
             {blocked.map(uid => <Blocked key={uid} uid={uid} onUnblock={() => onUnblock?.(uid)} />)}
           </Group>
         )}
 
         {onReplayOnboarding && (
-          <Group title="Admin" delay={400} note="Only admins see this. Your portrait and settings stay until you answer again.">
-            <Row label="Replay onboarding" sub="The welcome and the fortune teller, from the start" onClick={onReplayOnboarding} />
-            {onAnalytics && <Row label="Product analytics" sub="Funnel, where people leave, sources, paid, coming back" onClick={onAnalytics} />}
+          <Group title="Admin" delay={400} note={t('Only admins see this. Your portrait and settings stay until you answer again.')}>
+            <Row label={t('Replay onboarding')} sub={t('The welcome and the fortune teller, from the start')} onClick={onReplayOnboarding} />
+            {onAnalytics && <Row label={t('Product analytics')} sub={t('Funnel, where people leave, sources, paid, coming back')} onClick={onAnalytics} />}
           </Group>
         )}
 
-        <Group title="This phone" delay={420}>
-          <Row label={clearConfirm ? 'Tap again to clear' : 'Clear dreams on this phone'} danger
-            sub={hasAccount ? 'Dreams saved to your account come back when you sign in' : 'Removes the copy kept on this phone'}
+        <Group title={t('This phone')} delay={420}>
+          <Row label={clearConfirm ? t('Tap again to clear') : t('Clear dreams on this phone')} danger
+            sub={hasAccount ? t('Dreams saved to your account come back when you sign in') : t('Removes the copy kept on this phone')}
             onClick={() => { if (!clearConfirm) { setClearConfirm(true); return } onClearDreams() }} />
         </Group>
 
-        <Group title="About" delay={460}>
-          <Row label="Privacy policy" onClick={() => openPage('/privacy')} />
-          <Row label="Terms of use" onClick={() => openPage('/terms')} />
-          <Row label="Help and contact" onClick={() => openPage('/support')} />
+        <Group title={t('About')} delay={460}>
+          <Row label={t('Privacy policy')} onClick={() => openPage('/privacy')} />
+          <Row label={t('Terms of use')} onClick={() => openPage('/terms')} />
+          <Row label={t('Help and contact')} onClick={() => openPage('/support')} />
         </Group>
 
         <Group delay={480}>
-          {user?.email && <Row label="Signed in as" sub={user.email} />}
-          <Row label={hasAccount ? 'Sign out' : 'Leave this phone-only journal'} danger onClick={onSignOut} />
+          {user?.email && <Row label={t('Signed in as')} sub={user.email} />}
+          <Row label={hasAccount ? t('Sign out') : t('Leave this phone-only journal')} danger onClick={onSignOut} />
         </Group>
 
-        <Group delay={520} note="Deletes your dreams, readings, posts, circle and profile for good, and closes your account.">
-          <Row label="Delete my account" danger onClick={() => setDeleting('ask')} />
+        <Group delay={520} note={t('Deletes your dreams, readings, posts, circle and profile for good, and closes your account.')}>
+          <Row label={t('Delete my account')} danger onClick={() => setDeleting('ask')} />
         </Group>
 
         <p className="st-foot eyebrow">Speak with Dreams 1.0</p>
@@ -373,31 +374,31 @@ export function SettingsScreen({
         <div className="sheet-scrim st-sheet-scrim" onClick={() => { if (deleting !== 'working') setDeleting('closed') }}>
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="st-delete-title" onClick={e => e.stopPropagation()}>
             <h2 className="sheet-title" id="st-delete-title">
-              {deleting === 'failed' ? 'That didn’t work' : deleting === 'sign-in-again' ? 'Sign in once more' : 'Delete your account?'}
+              {deleting === 'failed' ? t('That didn’t work') : deleting === 'sign-in-again' ? t('Sign in once more') : t('Delete your account?')}
             </h2>
             <p className="sheet-sub">
               {deleting === 'failed'
-                ? 'Nothing more was deleted. Check your connection and try again, or write to us from Help and contact.'
+                ? t('Nothing more was deleted. Check your connection and try again, or write to us from Help and contact.')
                 : deleting === 'sign-in-again'
-                  ? `To keep your account safe, ${NATIVE ? 'you have' : 'Google has'} to confirm it’s you. Sign out, sign in again, then delete.`
-                  : `Every dream, reading, post and your profile${hasAccount && user?.username ? ` @${user.username}` : ''} go for good, on every phone. This can’t be undone.`}
+                  ? (NATIVE ? t('To keep your account safe, you have to confirm it’s you. Sign out, sign in again, then delete.') : t('To keep your account safe, Google has to confirm it’s you. Sign out, sign in again, then delete.'))
+                  : t('Every dream, reading, post and your profile{handle} go for good, on every phone. This can’t be undone.', { handle: hasAccount && user?.username ? ` @${user.username}` : '' })}
             </p>
             {storePlan && deleting === 'ask' && (
-              <p className="sheet-sub">Deleting doesn’t stop your Premium, because Apple bills it. <button className="st-link" onClick={() => void managePlan()}>Cancel it first</button></p>
+              <p className="sheet-sub">{t('Deleting doesn’t stop your Premium, because Apple bills it.')} <button className="st-link" onClick={() => void managePlan()}>{t('Cancel it first')}</button></p>
             )}
             {(deleting === 'ask' || deleting === 'working') && (
               <button className="btn-quiet is-danger" disabled={deleting === 'working'} onClick={() => void deleteAccount()}>
-                {deleting === 'working' ? 'Deleting…' : 'Delete everything'}
+                {deleting === 'working' ? t('Deleting…') : t('Delete everything')}
               </button>
             )}
             {deleting === 'failed' && (
-              <button className="btn-quiet is-danger" onClick={() => void deleteAccount()}>Try again</button>
+              <button className="btn-quiet is-danger" onClick={() => void deleteAccount()}>{t('Try again')}</button>
             )}
             {deleting === 'sign-in-again' && (
-              <button className="btn-quiet" onClick={onSignOut}>Sign out</button>
+              <button className="btn-quiet" onClick={onSignOut}>{t('Sign out')}</button>
             )}
             <button className="btn-primary" disabled={deleting === 'working'} onClick={() => setDeleting('closed')}>
-              {deleting === 'ask' || deleting === 'working' ? 'Keep my account' : 'Close'}
+              {deleting === 'ask' || deleting === 'working' ? t('Keep my account') : t('Close')}
             </button>
           </div>
         </div>

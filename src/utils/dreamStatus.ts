@@ -1,3 +1,4 @@
+import { translatedFields } from '../lib/i18nFields.ts'
 import type { Dream } from '../types/dream'
 
 export type DreamStage = 'transcribing' | 'reading' | 'imaging' | 'failed'
@@ -22,3 +23,4 @@ export const STAGE_LABEL: Record<DreamStage, string> = {
   imaging: 'Painting your dream…',
   failed: 'This dream didn\'t come through. Try sending it again.',
 }
+translatedFields([STAGE_LABEL], ['transcribing', 'reading', 'imaging', 'failed'])

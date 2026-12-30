@@ -4,6 +4,7 @@ import './PeopleScreen.css'
 import { fetchPublicProfile, searchPeople, type FoundPerson } from '../lib/firestore'
 import { DoorMark } from '../components/DoorMark'
 import { PostAvatar } from '../components/DreamPost'
+import { t } from '../lib/i18n'
 
 export type PeopleTab = 'find' | 'following' | 'followers'
 interface Person { name: string; username: string; photoURL?: string }
@@ -85,8 +86,8 @@ export function PeopleScreen({ tab, onTab, hasAccount, following, followers, of,
           <PostAvatar name={p.name} photo={p.photoURL} />
           <span className="people-name"><b>{p.name}</b>{p.username && <small>@{p.username}</small>}</span>
         </button>
-        {uid !== me && <button className={`people-follow ${on ? 'is-on' : ''}`} onClick={() => onFollow(uid, p.name, p.username)} aria-label={`${on ? 'Unfollow' : 'Follow'} ${p.name}`}>
-          {on ? 'Following' : idle}
+        {uid !== me && <button className={`people-follow ${on ? 'is-on' : ''}`} onClick={() => onFollow(uid, p.name, p.username)} aria-label={on ? t('Unfollow {name}', { name: p.name }) : t('Follow {name}', { name: p.name })}>
+          {on ? t('Following') : idle}
         </button>}
       </li>
     )
@@ -98,9 +99,9 @@ export function PeopleScreen({ tab, onTab, hasAccount, following, followers, of,
     <div className="people">
       <header className="people-head">
         <div className="people-top">
-          <button className="people-back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
-          <h1>{of ?? 'People'}</h1>
-          {canSearch && <button className="people-invite" onClick={onInvite}>Invite</button>}
+          <button className="people-back" onClick={onBack} aria-label={t('Back')}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
+          <h1>{of ?? t('People')}</h1>
+          {canSearch && <button className="people-invite" onClick={onInvite}>{t('Invite')}</button>}
         </div>
 
         {canSearch && (
@@ -113,20 +114,20 @@ export function PeopleScreen({ tab, onTab, hasAccount, following, followers, of,
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
-              placeholder="Search by name or username"
+              placeholder={t('Search by name or username')}
               value={text}
               onChange={e => setText(e.target.value)}
               onFocus={() => { if (tab !== 'find' && !text) onTab('find') }}
-              aria-label="Search people"
+              aria-label={t('Search people')}
             />
-            {text && <button className="people-clear" onClick={e => { e.preventDefault(); setText(''); box.current?.focus() }} aria-label="Clear search"><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8" /></svg></button>}
+            {text && <button className="people-clear" onClick={e => { e.preventDefault(); setText(''); box.current?.focus() }} aria-label={t('Clear search')}><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8" /></svg></button>}
           </label>
         )}
 
         <div className="people-tabs" role="tablist">
-          {searchMode && <button role="tab" aria-selected={true}>Search</button>}
-          <button role="tab" aria-selected={!searchMode && listTab === 'following'} onClick={() => { setText(''); onTab('following') }}>Following <span>{following.length}</span></button>
-          <button role="tab" aria-selected={!searchMode && listTab === 'followers'} onClick={() => { setText(''); onTab('followers') }}>Followers <span>{followers.length}</span></button>
+          {searchMode && <button role="tab" aria-selected={true}>{t('Search')}</button>}
+          <button role="tab" aria-selected={!searchMode && listTab === 'following'} onClick={() => { setText(''); onTab('following') }}>{t('Following')} <span>{following.length}</span></button>
+          <button role="tab" aria-selected={!searchMode && listTab === 'followers'} onClick={() => { setText(''); onTab('followers') }}>{t('Followers')} <span>{followers.length}</span></button>
         </div>
       </header>
 
@@ -134,32 +135,32 @@ export function PeopleScreen({ tab, onTab, hasAccount, following, followers, of,
         !text.trim() ? (
           <div className="people-hint">
             <span className="people-hint-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5" /><path d="M3.5 19.5c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5M18.5 8v6M15.5 11h6" /></svg></span>
-            <h2>Find people you know</h2>
-            <p>Type a name or a username. Follow anyone who has an account here in one tap.</p>
+            <h2>{t('Find people you know')}</h2>
+            <p>{t('Type a name or a username. Follow anyone who has an account here in one tap.')}</p>
           </div>
         ) : searching && !results ? (
           <ul className="people-list">{[0, 1, 2].map(i => loadingRow(`s${i}`))}</ul>
         ) : results && results.length === 0 && !searching ? (
           <div className="people-hint">
-            <h2>Nobody called “{text.trim()}” yet</h2>
-            <p>Check the spelling, or send them your link so they can join.</p>
-            <button className="btn-primary" onClick={onInvite}>Invite a friend</button>
+            <h2>{t('Nobody called “{name}” yet', { name: text.trim() })}</h2>
+            <p>{t('Check the spelling, or send them your link so they can join.')}</p>
+            <button className="btn-primary" onClick={onInvite}>{t('Invite a friend')}</button>
           </div>
         ) : (
           <ul className={`people-list ${searching ? 'is-busy' : ''}`}>
-            {(results ?? []).map(p => row(p.uid, p, 'Follow'))}
+            {(results ?? []).map(p => row(p.uid, p, t('Follow')))}
           </ul>
         )
       ) : uids.length === 0 ? (
         <div className="jn-empty">
           <DoorMark size={72} lit={false} />
-          <h2>{listTab === 'followers' ? 'No followers yet.' : mine ? 'You don’t follow anyone yet.' : `${of} doesn’t follow anyone yet.`}</h2>
+          <h2>{listTab === 'followers' ? t('No followers yet.') : mine ? t('You don’t follow anyone yet.') : t('{name} doesn’t follow anyone yet.', { name: of })}</h2>
           {mine && <p>{!hasAccount
-            ? (canSignIn ? 'Sign in first. Then you can follow people and they can follow you.' : 'Following people opens together with signing in. Both are coming soon.')
+            ? (canSignIn ? t('Sign in first. Then you can follow people and they can follow you.') : t('Following people opens together with signing in. Both are coming soon.'))
             : listTab === 'following'
-              ? 'Search for someone above, or invite a friend whose dreams you’d like to hear about.'
-              : 'Send your link to people you trust. They only see dreams you choose to share.'}</p>}
-          {mine && (hasAccount || canSignIn) && <button className="btn-primary" onClick={hasAccount ? onInvite : onSignIn}>{hasAccount ? 'Invite a friend' : 'Sign in'}</button>}
+              ? t('Search for someone above, or invite a friend whose dreams you’d like to hear about.')
+              : t('Send your link to people you trust. They only see dreams you choose to share.')}</p>}
+          {mine && (hasAccount || canSignIn) && <button className="btn-primary" onClick={hasAccount ? onInvite : onSignIn}>{hasAccount ? t('Invite a friend') : t('Sign in')}</button>}
         </div>
       ) : (
         <ul className="people-list">
@@ -167,7 +168,7 @@ export function PeopleScreen({ tab, onTab, hasAccount, following, followers, of,
             const p = people[uid]
             if (p === undefined) return loadingRow(uid)
             if (p === null) return null
-            return row(uid, p, mine && listTab === 'followers' ? 'Follow back' : 'Follow')
+            return row(uid, p, mine && listTab === 'followers' ? t('Follow back') : t('Follow'))
           })}
         </ul>
       )}

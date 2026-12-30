@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import './DashboardScreen.css'
 import type { Dream } from '../types/dream'
+import { t, locale } from '../lib/i18n'
 
 interface DashboardScreenProps { dreams: Dream[] }
 
@@ -51,7 +52,7 @@ export function DashboardScreen({ dreams }: DashboardScreenProps) {
   return (
     <div className="dash-screen">
       <div className="dash-topbar">
-        <h1 className="dash-title">Dashboard</h1>
+        <h1 className="dash-title">{t('Dashboard')}</h1>
       </div>
 
       <div className="dash-scroll">
@@ -65,21 +66,21 @@ export function DashboardScreen({ dreams }: DashboardScreenProps) {
           ].map(s => (
             <div key={s.label} className="dash-stat-card">
               <span className="dash-stat-val">{s.val}</span>
-              <span className="dash-stat-label">{s.label}</span>
+              <span className="dash-stat-label">{t(s.label)}</span>
             </div>
           ))}
         </div>
 
         {/* Activity grid */}
         <div className="dash-section">
-          <p className="dash-section-label">LAST 28 DAYS</p>
+          <p className="dash-section-label">{t('LAST 28 DAYS')}</p>
           <div className="dash-activity-grid">
             {dayGrid.map((day, i) => (
               <div
                 key={i}
                 className="dash-day-cell"
                 style={{ opacity: day.count > 0 ? Math.min(0.3 + day.count * 0.4, 1) : 0.08 }}
-                title={day.date.toLocaleDateString()}
+                title={day.date.toLocaleDateString(locale())}
               />
             ))}
           </div>
@@ -88,11 +89,11 @@ export function DashboardScreen({ dreams }: DashboardScreenProps) {
         {/* Moods */}
         {moodCounts.length > 0 && (
           <div className="dash-section">
-            <p className="dash-section-label">MOODS</p>
+            <p className="dash-section-label">{t('MOODS')}</p>
             <div className="dash-mood-list">
               {moodCounts.map(([mood, count]) => (
                 <div key={mood} className="dash-mood-row">
-                  <span className="dash-mood-name">{mood}</span>
+                  <span className="dash-mood-name">{t(mood)}</span>
                   <div className="dash-mood-bar-wrap">
                     <div className="dash-mood-bar" style={{ width: `${(count / dreams.length) * 100}%` }} />
                   </div>
@@ -106,7 +107,7 @@ export function DashboardScreen({ dreams }: DashboardScreenProps) {
         {/* Top symbols */}
         {tagCounts.length > 0 && (
           <div className="dash-section">
-            <p className="dash-section-label">TOP SYMBOLS</p>
+            <p className="dash-section-label">{t('TOP SYMBOLS')}</p>
             <div className="dash-tag-chips">
               {tagCounts.map(([tag, count]) => (
                 <span key={tag} className="dash-tag-chip">
@@ -119,7 +120,7 @@ export function DashboardScreen({ dreams }: DashboardScreenProps) {
 
         {dreams.length === 0 && (
           <div className="dash-empty">
-            <p className="dash-empty-text">Start recording dreams to see your dashboard.</p>
+            <p className="dash-empty-text">{t('Start recording dreams to see your dashboard.')}</p>
           </div>
         )}
 

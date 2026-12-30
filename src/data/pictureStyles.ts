@@ -1,3 +1,4 @@
+import { translatedFields } from '../lib/i18nFields.ts'
 import type { Theme } from './themes'
 
 /**
@@ -19,6 +20,7 @@ export const PICTURE_STYLES: PictureStyle[] = [
   { id: 'paper-cut', name: 'Paper cut', picture: '/photos/styles/paper-cut.jpg' },
   { id: 'grain', name: 'Grain', picture: '/photos/styles/grain.jpg' },
 ]
+translatedFields(PICTURE_STYLES, ['name'])
 
 export const canChooseStyle = PICTURE_STYLES.length > 1
 

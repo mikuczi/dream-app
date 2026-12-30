@@ -73,6 +73,7 @@ import type { Dream, User, DreamVisibility, FeedPost } from './types/dream'
 import { getEarnedBadgeIds, BADGES, type BadgeFlags } from './data/badges'
 import { STORY_DREAMS, COMMUNITY_USERS } from './data/mockCommunity'
 import type { CommunityDream, CommunityUser } from './data/mockCommunity'
+import { t, plural } from './lib/i18n'
 
 const KEY_USER              = 'dj_user'
 const KEY_GUEST             = 'dj_guest'     // '1' = using the app without an account (iOS, device-only)
@@ -201,8 +202,8 @@ export function App() {
     let message = ''
     for (const [id, stage] of now) {
       const prev = before.get(id)
-      if (!prev && stage !== 'ready' && stage !== 'failed') message = 'A dream from WhatsApp is arriving'
-      else if (prev && prev !== 'ready' && stage === 'ready') message = 'Your WhatsApp dream is ready'
+      if (!prev && stage !== 'ready' && stage !== 'failed') message = t('A dream from WhatsApp is arriving')
+      else if (prev && prev !== 'ready' && stage === 'ready') message = t('Your WhatsApp dream is ready')
     }
     if (!message) return
     setSaveToast(message)
@@ -537,7 +538,7 @@ export function App() {
       unfollowUser(fbUser.uid, targetUid).catch(err => {
         console.warn('[follow] unfollow failed:', err?.code ?? err)
         setFollowingSet(prev => new Set([...prev, targetUid]))
-        flashToast('Couldn’t unfollow. Try again.')
+        flashToast(t('Couldn’t unfollow. Try again.'))
       })
     } else {
       setFollowingSet(prev => new Set([...prev, targetUid]))
@@ -546,7 +547,7 @@ export function App() {
         .catch(err => {
           console.warn('[follow] follow failed:', err?.code ?? err)
           setFollowingSet(prev => { const s = new Set(prev); s.delete(targetUid); return s })
-          flashToast('Couldn’t follow. Try again.')
+          flashToast(t('Couldn’t follow. Try again.'))
         })
     }
   }
@@ -651,14 +652,14 @@ export function App() {
     : (import.meta.env.VITE_PUBLIC_URL as string | undefined) ?? 'https://speakwithdreams.com')
   async function handleInvite() {
     const link = inviteLink()
-    const text = 'Keep a dream journal with me '
+    const text = t('Keep a dream journal with me') + ' '
     if (navigator.share) {
       try { await navigator.share({ title: 'Speak with Dreams', text, url: link }) } catch { /* closed the share sheet */ }
       return
     }
     try {
       await navigator.clipboard.writeText(link)
-      setSaveToast('Invite link copied')
+      setSaveToast(t('Invite link copied'))
     } catch {
       setSaveToast(link)
     }
@@ -678,11 +679,11 @@ export function App() {
     setProfiles(open => open.filter(id => id !== uid))
     try {
       await block(fbUser.uid, uid)
-      setSaveToast(`${name} is blocked`)
+      setSaveToast(t('{name} is blocked', { name }))
     } catch (err) {
       console.error('[block] failed:', err)
       setBlocked(prev => { const s = new Set(prev); s.delete(uid); return s })
-      setSaveToast('That didn’t work. Check your connection and try again.')
+      setSaveToast(t('That didn’t work. Check your connection and try again.'))
     }
     setTimeout(() => setSaveToast(''), 3500)
   }
@@ -696,7 +697,7 @@ export function App() {
   /** The worst words stay out of the shared part. The dream itself is kept as it is. */
   function mayShare(dream: Dream): boolean {
     if (okToShare(dream.title, dream.transcript, ...dream.tags)) return true
-    setSaveToast(NOT_SHARED)
+    setSaveToast(t(NOT_SHARED))
     setTimeout(() => setSaveToast(''), 4000)
     return false
   }
@@ -737,10 +738,10 @@ export function App() {
   const loadAnalytics = useCallback(async (from: string, to: string): Promise<AnalyticsReport> => {
     const base = ANALYTICS_DEMO ? 'http://localhost:3987' : import.meta.env.VITE_BACKEND_URL
     const token = ANALYTICS_DEMO ? 'demo-admin' : await fbUser?.getIdToken()
-    if (!token) throw new Error('Sign in with an admin account')
+    if (!token) throw new Error(t('Sign in with an admin account'))
     const res = await fetch(`${base}/analytics/report?from=${from}&to=${to}`, { headers: { Authorization: `Bearer ${token}` } })
-    if (res.status === 403) throw new Error('Admins only')
-    if (!res.ok) throw new Error(`The server answered ${res.status}. Try again in a moment.`)
+    if (res.status === 403) throw new Error(t('Admins only'))
+    if (!res.ok) throw new Error(t('The server answered {status}. Try again in a moment.', { status: res.status }))
     return res.json()
   }, [fbUser])
 
@@ -800,7 +801,7 @@ export function App() {
       .then(list => { if (live) setMatches({ dreamId: dream.id, list }) })
       .catch(err => {
         console.warn('[matches] could not look:', err?.code ?? err)
-        if (live) setMatches({ dreamId: dream.id, list: [], problem: 'We couldn’t look through the wall just now. Try again in a moment.' })
+        if (live) setMatches({ dreamId: dream.id, list: [], problem: t('We couldn’t look through the wall just now. Try again in a moment.') })
       })
     return () => { live = false }
   }, [openDreamId, openDreamText, matchesOn, matchUid, blockedKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -859,7 +860,7 @@ export function App() {
     const asked = takeFromSite()
     if (asked.course && !settings.courseNews) {
       updateSettings({ ...settings, courseNews: new Date().toISOString() })
-      setSaveToast('You’re on the list for the course')
+      setSaveToast(t('You’re on the list for the course'))
       setTimeout(() => setSaveToast(''), 4000)
     }
     if (asked.dream) {
@@ -900,7 +901,7 @@ export function App() {
       updateDream(dream.id, patch)
       if (patch.title) showNewTitle(now, patch.title)
       if (opts.toast) {
-        setSaveToast('Your dream has been read')
+        setSaveToast(t('Your dream has been read'))
         setTimeout(() => setSaveToast(''), 3000)
       }
       return null
@@ -977,7 +978,7 @@ export function App() {
     setTimeout(async () => {
       const friend = await firstDreamDone()
       if (!friend) return
-      setSaveToast(`You and ${friend} each got ${REWARD} readings and ${REWARD} pictures`)
+      setSaveToast(t('You and {friend} each got {n} readings and {n} pictures', { friend, n: REWARD }))
       setTimeout(() => setSaveToast(''), 5000)
     }, 4000)
   }
@@ -997,7 +998,7 @@ export function App() {
     if (lastNight) { markDreamLogged(); void applyReminders(settings.reminders) }
     setOverlay(null)
     setActiveView('me')
-    setSaveToast(list.length === 1 ? 'Dream saved. Only you can see it' : `${list.length} dreams saved. Only you can see them`)
+    setSaveToast(list.length === 1 ? t('Dream saved. Only you can see it') : plural(list.length, '{n} dream saved. Only you can see it', '{n} dreams saved. Only you can see them'))
     setTimeout(() => setSaveToast(''), 4000)
     thankInviter()
   }
@@ -1075,7 +1076,7 @@ export function App() {
     }
 
     if (dream !== added) return // the toast already says why it wasn't shared
-    setSaveToast(shouldPost ? 'Saved and shared' : 'Saved')
+    setSaveToast(shouldPost ? t('Saved and shared') : t('Saved'))
     setTimeout(() => setSaveToast(''), 3000)
   }
 
@@ -1232,15 +1233,15 @@ export function App() {
     return (
       <div className="app-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100dvh', padding: '32px', textAlign: 'center', flexDirection: 'column', gap: '16px' }}>
         <DoorMark size={64} lit={false} />
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', color: 'var(--text-primary)', margin: 0 }}>This account can’t get in yet</h2>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', color: 'var(--text-primary)', margin: 0 }}>{t('This account can’t get in yet')}</h2>
         <p style={{ fontFamily: 'var(--font-ui)', fontSize: '15px', color: 'var(--text-secondary)', maxWidth: '280px', lineHeight: 1.6, margin: 0 }}>
-          It isn’t on the early access list. Ask the person who invited you to add it.
+          {t('It isn’t on the early access list. Ask the person who invited you to add it.')}
         </p>
         <button
           onClick={() => { fbSignOut().catch(() => {}); setAppState('login') }}
           style={{ marginTop: '8px', padding: '12px 24px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)', border: '1px solid var(--border-strong)', color: 'var(--text-primary)', fontFamily: 'var(--font-ui)', fontSize: '14px', cursor: 'pointer' }}
         >
-          Sign out
+          {t('Sign out')}
         </button>
       </div>
     )
@@ -1251,13 +1252,13 @@ export function App() {
       <div className="app-shell">
         {inviteFrom && (
           <div className="invite-banner glass" role="status">
-            <span className="eyebrow">Invitation</span>
-            <span>@{inviteFrom} keeps a dream journal here. Sign in to follow along.</span>
+            <span className="eyebrow">{t('Invitation')}</span>
+            <span>{t('@{name} keeps a dream journal here. Sign in to follow along.', { name: inviteFrom })}</span>
           </div>
         )}
         {!inviteFrom && waitingFromSite() && (
           <div className="invite-banner glass" role="status">
-            <span>{waitingFromSite() === 'dream' ? 'Your dream is waiting. Sign in and it’s saved, with all eight readings.' : 'Sign in and you’re on the list for the course. One email when it opens.'}</span>
+            <span>{waitingFromSite() === 'dream' ? t('Your dream is waiting. Sign in and it’s saved, with all eight readings.') : t('Sign in and you’re on the list for the course. One email when it opens.')}</span>
           </div>
         )}
         <LoginScreen
@@ -1373,7 +1374,7 @@ export function App() {
       </div>
 
       {subParent && (
-        <button key={`back-${activeView}`} className="sub-back glass glass-circle" onClick={() => setActiveView(subParent)} aria-label="Back to Patterns">
+        <button key={`back-${activeView}`} className="sub-back glass glass-circle" onClick={() => setActiveView(subParent)} aria-label={t('Back to Patterns')}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
       )}
@@ -1665,7 +1666,7 @@ export function App() {
         const myUserId = fbUser?.uid ?? 'me'
         const myUserEntry = {
           id: myUserId,
-          name: user?.name ?? 'You',
+          name: user?.name ?? t('You'),
           initials: (user?.name ?? 'ME').slice(0, 2).toUpperCase(),
           zodiac: user?.zodiacSign ?? '',
           viewed: false,
@@ -1681,7 +1682,7 @@ export function App() {
           mood: d.mood,
           tags: d.tags.slice(0, 3),
           likes: 0, comments: 0, saves: 0,
-          timeAgo: 'Just now',
+          timeAgo: t('Just now'),
           liked: false, saved: false,
         }))
         const allStories = [...myStoriesMapped, ...STORY_DREAMS]
@@ -1716,7 +1717,7 @@ export function App() {
       <button
         className={`app-bell-btn glass glass-circle ${heard.some(n => !n.read) ? 'has-unread' : ''}`}
         onClick={openNotifications}
-        aria-label="Notifications"
+        aria-label={t('Notifications')}
       >
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
           <path d="M10 2a6 6 0 016 6v3l1.5 2.5H2.5L4 11V8a6 6 0 016-6z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
@@ -1739,7 +1740,7 @@ export function App() {
         <div className="app-badge-toast">
           <span className="app-badge-toast-icon"><DoorMark size={40} /></span>
           <div className="app-badge-toast-text">
-            <span className="app-badge-toast-label">A door opened</span>
+            <span className="app-badge-toast-label">{t('A door opened')}</span>
             <span className="app-badge-toast-name">{newBadge.name}</span>
           </div>
         </div>
@@ -1751,21 +1752,21 @@ export function App() {
           <div className="app-checkin-sheet" onClick={e => e.stopPropagation()}>
             <div className="app-checkin-handle" />
             <span className="app-checkin-icon"><DoorMark size={56} /></span>
-            <h3 className="app-checkin-title">Did you dream last night?</h3>
-            <p className="app-checkin-sub">Capture it before it fades.</p>
+            <h3 className="app-checkin-title">{t('Did you dream last night?')}</h3>
+            <p className="app-checkin-sub">{t('Capture it before it fades.')}</p>
             <div className="app-checkin-btns">
               <button className="app-checkin-yes" onClick={() => {
                 setCheckInOpen(false)
                 localStorage.setItem(KEY_CHECKIN_DATE, new Date().toDateString())
                 openRecording()
               }}>
-                Yes, record it
+                {t('Yes, record it')}
               </button>
               <button className="app-checkin-no" onClick={() => {
                 setCheckInOpen(false)
                 localStorage.setItem(KEY_CHECKIN_DATE, new Date().toDateString())
               }}>
-                Not today
+                {t('Not today')}
               </button>
             </div>
           </div>

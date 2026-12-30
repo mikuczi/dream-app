@@ -3,6 +3,7 @@ import { behindPicture, pictureIn } from '../lib/feedPicture'
 import { LazyPicture } from './LazyPicture'
 import { MoodMark } from './MoodMark'
 import './DreamPost.css'
+import { t } from '../lib/i18n'
 
 /** The round photo of a person, or their initials */
 export function PostAvatar({ name, photo }: { name: string; photo?: string }) {
@@ -30,20 +31,20 @@ interface PostActionsProps {
 export function PostActions({ liked, likes, saved, comments = 0, onLike, onComment, onSave, onLikes }: PostActionsProps) {
   return (
     <div className="post-actions" onClick={e => e.stopPropagation()}>
-      <button className={`post-action ${liked ? 'is-on' : ''} ${onLikes ? 'has-count-apart' : ''}`} onClick={onLike} aria-label="Like" aria-pressed={liked}>
+      <button className={`post-action ${liked ? 'is-on' : ''} ${onLikes ? 'has-count-apart' : ''}`} onClick={onLike} aria-label={t('Like')} aria-pressed={liked}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3.4 15.2 3.4 9.1A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.6 2.3c0 6.1-8.6 11.2-8.6 11.2Z" /></svg>
         {likes > 0 && !onLikes && <span>{likes}</span>}
       </button>
       {likes > 0 && onLikes && (
-        <button className="post-action post-like-count" onClick={onLikes} aria-label={`See who liked it (${likes})`}>{likes}</button>
+        <button className="post-action post-like-count" onClick={onLikes} aria-label={t('See who liked it ({n})', { n: likes })}>{likes}</button>
       )}
       {onComment && (
-        <button className="post-action" onClick={onComment} aria-label="Comments">
+        <button className="post-action" onClick={onComment} aria-label={t('Comments')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 1 0-3.6 7l3.5.9-.9-3.4a8.4 8.4 0 0 0 1-4.5Z" /></svg>
           {comments > 0 && <span>{comments}</span>}
         </button>
       )}
-      <button className={`post-action post-save ${saved ? 'is-on' : ''}`} onClick={onSave} aria-label="Save" aria-pressed={saved}>
+      <button className={`post-action post-save ${saved ? 'is-on' : ''}`} onClick={onSave} aria-label={t('Save')} aria-pressed={saved}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.8h12v16.4l-6-4.5-6 4.5V3.8Z" /></svg>
       </button>
     </div>

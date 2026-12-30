@@ -1,6 +1,8 @@
 // What can come back in a dream, and a short way to read it. Used by Patterns and the dream twin.
 // These are readings to think with, not facts: every one of them ends in a question.
 
+import { translatedFields } from '../lib/i18nFields.ts'
+
 export interface Theme {
   id: string
   /** Starts a sentence: "Water came up in three of your last seven dreams." */
@@ -97,6 +99,8 @@ export const THEMES: Theme[] = [
 ]
 
 /** Symbols picked by hand in "Add more", for dreams told in other words or another language */
+translatedFields(THEMES, ['label', 'the', 'once', 'again', 'means', 'ask', 'take', 'leave'])
+
 const BY_TAG: Record<string, string> = {
   Water: 'water', Ocean: 'water', House: 'house', Flying: 'flying', Falling: 'falling', 'Being chased': 'chased', Animals: 'animal', Family: 'family',
   Childhood: 'child', Mirror: 'mirror', Forest: 'forest', Stars: 'sky', Darkness: 'dark', Journey: 'journey', Death: 'ending', Fire: 'fire', School: 'exam',

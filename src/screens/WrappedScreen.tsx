@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom'
 import './WrappedScreen.css'
 import type { Dream, DreamMood } from '../types/dream'
 import { buildWrapped, cardsFor, num, themePicture, MONTHS, type CardId, type Wrapped } from '../lib/wrapped'
-import { renderWrappedImage, wrappedTitle } from '../lib/wrappedImage'
+import { renderWrappedImage } from '../lib/wrappedImage'
 import { Said, Spot, WrappedLights, type WrappedLightsHandle } from '../components/WrappedLights'
+import { plural as pluralOf, t } from '../lib/i18n'
 
 interface Props {
   /** The person's own journal. Nothing else is counted. */
@@ -17,13 +18,17 @@ interface Props {
 
 const MOOD_WORD: Record<DreamMood, string> = { peaceful: 'Peaceful', joyful: 'Joyful', anxious: 'Uneasy', scary: 'Frightening', strange: 'Strange' }
 
+/** "My 2026 in dreams", in the person's language (lib/wrappedImage has the English one for the picture) */
+const wrappedTitle = (w: Wrapped) => w.year ? t('My {year} in dreams', { year: w.year }) : t('My dreams, so far')
+
 const LEAVE_MS = 450
 /** Longer than this is holding, not tapping */
 const HOLD_MS = 350
 /** The ones with more to read stay longer */
 const STAY_MS: Partial<Record<CardId, number>> = { intro: 6000, cast: 9000, themes: 8500, pictures: 8500 }
 
-const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`
+/** "3 dreams", with the number written the app's way; the words carry {n} */
+const plural = (n: number, one: string, many: string) => pluralOf(n, one, many, { n: num(n) })
 
 export function WrappedScreen({ dreams, pictureStyle, onRecord, onBack }: Props) {
   const w = useMemo(() => buildWrapped(dreams), [dreams])
@@ -110,7 +115,7 @@ export function WrappedScreen({ dreams, pictureStyle, onRecord, onBack }: Props)
       }
       setShared({ url: URL.createObjectURL(blob), file })
     } catch {
-      setProblem('The picture didn’t come out. Try again in a moment.')
+      setProblem(t('The picture didn’t come out. Try again in a moment.'))
     } finally {
       setBusy(false)
     }
@@ -125,7 +130,7 @@ export function WrappedScreen({ dreams, pictureStyle, onRecord, onBack }: Props)
       <div className="wrapped-bars" aria-hidden="true">
         {cards.map((c, i) => <span key={c} className={i < at || at === cards.length - 1 ? 'is-done' : ''}>{i === at && at < cards.length - 1 && <i ref={fill} />}</span>)}
       </div>
-      <button className="wrapped-close" onClick={onBack} aria-label="Close">
+      <button className="wrapped-close" onClick={onBack} aria-label={t('Close')}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
 
@@ -138,8 +143,8 @@ export function WrappedScreen({ dreams, pictureStyle, onRecord, onBack }: Props)
       {shared && (
         <div className="wrapped-saved" onClick={e => { e.stopPropagation(); setShared(null) }}>
           <img src={shared.url} alt={wrappedTitle(w)} onClick={e => e.stopPropagation()} />
-          <p>Press and hold the picture to save it, then add it to your story.</p>
-          <a className="btn-quiet" href={shared.url} download={shared.file.name} onClick={e => e.stopPropagation()}>Download picture</a>
+          <p>{t('Press and hold the picture to save it, then add it to your story.')}</p>
+          <a className="btn-quiet" href={shared.url} download={shared.file.name} onClick={e => e.stopPropagation()}>{t('Download picture')}</a>
         </div>
       )}
     </div>,
@@ -169,24 +174,24 @@ function Big({ n }: { n: number }) {
 function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }: {
   id: CardId; w: Wrapped; pictureStyle?: string; onRecord: () => void; onShare: () => void; busy: boolean; problem: string; onDone: () => void
 }) {
-  const when = w.year ? `in ${w.year}` : 'so far'
+  const when = w.year ? t('in {year}', { year: w.year }) : t('so far')
   switch (id) {
     case 'intro':
       if (w.dreams === 0) return (
         <>
           <div className="wrapped-stage is-door"><Spot glow={0.3} water={1} /></div>
-          <p className="wrapped-label">Dreams wrapped</p>
-          <Said>Nothing to wrap yet.</Said>
-          <p className="wrapped-text">Tell one dream and this starts counting. It only ever uses what you say.</p>
-          <button className="btn-primary" onClick={onRecord}>Record a dream</button>
+          <p className="wrapped-label">{t('Dreams wrapped')}</p>
+          <Said>{t('Nothing to wrap yet.')}</Said>
+          <p className="wrapped-text">{t('Tell one dream and this starts counting. It only ever uses what you say.')}</p>
+          <button className="btn-primary" onClick={onRecord}>{t('Record a dream')}</button>
         </>
       )
       return (
         <>
           <div className="wrapped-stage is-door"><Spot water={1} /></div>
-          <p className="wrapped-label">Dreams wrapped</p>
-          <Said>{w.year ? `Your ${w.year}, told in dreams.` : 'Your dreams, so far.'}</Said>
-          <p className="wrapped-text">Everything here comes from your own journal. Hold to stay a little longer.</p>
+          <p className="wrapped-label">{t('Dreams wrapped')}</p>
+          <Said>{w.year ? t('Your {year}, told in dreams.', { year: w.year }) : t('Your dreams, so far.')}</Said>
+          <p className="wrapped-text">{t('Everything here comes from your own journal. Hold to stay a little longer.')}</p>
         </>
       )
 
@@ -197,13 +202,13 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
         <>
           <div className="wrapped-stage is-months">
             {w.year
-              ? w.months.map((n, i) => <span key={i} className={n ? 'is-lit' : ''}><Spot glow={n ? 1 : 0.14} style={{ height: n ? `${24 + 76 * (n / most)}%` : '12%' }} /><small aria-label={`${MONTHS[i]}: ${n}`}>{MONTHS[i][0]}</small></span>)
+              ? w.months.map((n, i) => <span key={i} className={n ? 'is-lit' : ''}><Spot glow={n ? 1 : 0.14} style={{ height: n ? `${24 + 76 * (n / most)}%` : '12%' }} /><small aria-label={`${t(MONTHS[i])}: ${n}`}>{t(MONTHS[i])[0]}</small></span>)
               : Array.from({ length: Math.min(w.dreams, 14) }, (_, i) => <span key={i}><Spot style={{ height: '60%' }} /></span>)}
           </div>
-          <p className="wrapped-label">You came back and told it</p>
+          <p className="wrapped-label">{t('You came back and told it')}</p>
           <Big n={w.dreams} />
-          <h2>{w.dreams === 1 ? 'dream' : 'dreams'} {when}</h2>
-          <p className="wrapped-text">On {plural(w.nights, 'night', 'different nights')}.{w.busiestMonth && ` ${w.busiestMonth.month} was the busiest, with ${plural(w.busiestMonth.dreams, 'dream', 'dreams')}.`}</p>
+          <h2>{pluralOf(w.dreams, 'dream {when}', 'dreams {when}', { when })}</h2>
+          <p className="wrapped-text">{plural(w.nights, 'On {n} night.', 'On {n} different nights.')}{w.busiestMonth && ` ${t('{month} was the busiest, with {dreams}.', { month: t(w.busiestMonth.month), dreams: plural(w.busiestMonth.dreams, '{n} dream', '{n} dreams') })}`}</p>
         </>
       )
     }
@@ -216,12 +221,12 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
           <div className="wrapped-stage is-lines">
             {w.lines.map((l, i) => <Spot key={i} glow={l.longest ? 1 : 0.32} round={3} style={{ width: `${14 + 86 * (l.words / most)}%` }} />)}
           </div>
-          <p className="wrapped-label">Out loud</p>
+          <p className="wrapped-label">{t('Out loud')}</p>
           <Big n={w.words} />
-          <h2>{w.words === 1 ? 'word' : 'words'}</h2>
+          <h2>{pluralOf(w.words, 'word', 'words')}</h2>
           <p className="wrapped-text">
-            About {plural(w.minutes, 'minute', 'minutes')} if you said them all again, at an easy pace.
-            {w.longest && w.dreams > 1 && <> The bright line is your longest: “{w.longest.title}”, {plural(w.longest.words, 'word', 'words')}.</>}
+            {t('About {minutes} if you said them all again, at an easy pace.', { minutes: plural(w.minutes, '{n} minute', '{n} minutes') })}
+            {w.longest && w.dreams > 1 && <> {t('The bright line is your longest: “{title}”, {words}.', { title: w.longest.title, words: plural(w.longest.words, '{n} word', '{n} words') })}</>}
           </p>
         </>
       )
@@ -234,9 +239,9 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
           <div className={`wrapped-stage is-pictures has-${w.pictures.length <= 3 ? 'one' : w.pictures.length === 4 ? 'four' : w.pictures.length <= 6 ? 'two' : 'three'}`}>
             {w.pictures.map(p => <Spot key={p.url} picture={p.url} />)}
           </div>
-          <p className="wrapped-label">What you saw</p>
-          <Said>Your words, as pictures.</Said>
-          <p className="wrapped-text">{w.clearest ? `The clearest was “${w.clearest.title}”.` : `The latest is “${w.pictures[w.pictures.length - 1].title}”.`}</p>
+          <p className="wrapped-label">{t('What you saw')}</p>
+          <Said>{t('Your words, as pictures.')}</Said>
+          <p className="wrapped-text">{w.clearest ? t('The clearest was “{title}”.', { title: w.clearest.title }) : t('The latest is “{title}”.', { title: w.pictures[w.pictures.length - 1].title })}</p>
         </>
       )
 
@@ -246,10 +251,10 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
       return (
         <>
           <div className="wrapped-stage is-picture"><Spot picture={themePicture(lead, pictureStyle)} water={0.8} /></div>
-          <p className="wrapped-label">What came back most</p>
+          <p className="wrapped-label">{t('What came back most')}</p>
           <Said>{lead.item.label}</Said>
           <ol className="wrapped-list">
-            {w.themes.map(t => <li key={t.item.id}><span>{t.item.label}</span><b>{plural(t.count, 'dream', 'dreams')}</b></li>)}
+            {w.themes.map(th => <li key={th.item.id}><span>{th.item.label}</span><b>{plural(th.count, '{n} dream', '{n} dreams')}</b></li>)}
           </ol>
         </>
       )
@@ -259,13 +264,13 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
     case 'cast': {
       const most = Math.max(...[...w.people, ...w.places].map(p => p.count))
       const row = (p: { item: string; count: number }) => (
-        <li key={p.item}><em><Spot style={{ height: `${36 + 64 * (p.count / most)}%` }} /></em><span>{p.item}</span><b>{plural(p.count, 'dream', 'dreams')}</b></li>
+        <li key={p.item}><em><Spot style={{ height: `${36 + 64 * (p.count / most)}%` }} /></em><span>{p.item}</span><b>{plural(p.count, '{n} dream', '{n} dreams')}</b></li>
       )
       return (
         <>
-          <p className="wrapped-label">Who was there, and where</p>
-          {w.people.length > 0 && <><h3>People and creatures</h3><ol className="wrapped-cast">{w.people.map(row)}</ol></>}
-          {w.places.length > 0 && <><h3>Places</h3><ol className="wrapped-cast">{w.places.map(row)}</ol></>}
+          <p className="wrapped-label">{t('Who was there, and where')}</p>
+          {w.people.length > 0 && <><h3>{t('People and creatures')}</h3><ol className="wrapped-cast">{w.people.map(row)}</ol></>}
+          {w.places.length > 0 && <><h3>{t('Places')}</h3><ol className="wrapped-cast">{w.places.map(row)}</ol></>}
         </>
       )
     }
@@ -275,17 +280,17 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
       const most = w.moods[0].count
       return (
         <>
-          <p className="wrapped-label">How it felt</p>
-          <Said>{`Mostly ${MOOD_WORD[w.moods[0].item].toLowerCase()}.`}</Said>
+          <p className="wrapped-label">{t('How it felt')}</p>
+          <Said>{t('Mostly {mood}.', { mood: t(MOOD_WORD[w.moods[0].item]).toLowerCase() })}</Said>
           <ul className="wrapped-moods">
             {w.moods.map((m, i) => (
               <li key={m.item}>
-                <span>{MOOD_WORD[m.item]}</span><b>{num(m.count)}</b>
+                <span>{t(MOOD_WORD[m.item])}</span><b>{num(m.count)}</b>
                 <Spot glow={i ? 0.45 : 1} round={3} style={{ width: `${Math.max(4, (m.count / most) * 100)}%` }} />
               </li>
             ))}
           </ul>
-          {w.withMood < w.dreams && <p className="wrapped-text is-small">From the {plural(w.withMood, 'dream', 'dreams')} you gave a feeling.</p>}
+          {w.withMood < w.dreams && <p className="wrapped-text is-small">{plural(w.withMood, 'From the {n} dream you gave a feeling.', 'From the {n} dreams you gave a feeling.')}</p>}
         </>
       )
     }
@@ -299,9 +304,9 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
           <div className="wrapped-stage is-again">
             {Array.from({ length: Math.max(2, Math.min(r.dreams, 5)) }, (_, i) => <Spot key={i} glow={[1, 0.6, 0.38, 0.24, 0.14][i]} water={i ? 0 : 0.8} picture={lead && themePicture(lead, pictureStyle)} />)}
           </div>
-          <p className="wrapped-label">It came back</p>
-          <Said>{r.theme ? r.theme.again : 'One dream kept returning.'}</Said>
-          <p className="wrapped-text">{r.theme ? `${r.theme.label} was in ${plural(r.dreams, 'dream', 'dreams')} ${when}.` : `You marked ${plural(r.dreams, 'dream', 'dreams')} as coming back.`}</p>
+          <p className="wrapped-label">{t('It came back')}</p>
+          <Said>{r.theme ? r.theme.again : t('One dream kept returning.')}</Said>
+          <p className="wrapped-text">{r.theme ? t('{theme} was in {dreams} {when}.', { theme: r.theme.label, dreams: plural(r.dreams, '{n} dream', '{n} dreams'), when }) : plural(r.dreams, 'You marked {n} dream as coming back.', 'You marked {n} dreams as coming back.')}</p>
           {r.theme && <p className="wrapped-text is-small">{r.theme.ask}</p>}
         </>
       )
@@ -313,10 +318,10 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
       return (
         <>
           <div className="wrapped-stage is-nights">{Array.from({ length: Math.min(nights, 14) }, (_, i) => <Spot key={i} water={1} />)}</div>
-          <p className="wrapped-label">Your best run</p>
+          <p className="wrapped-label">{t('Your best run')}</p>
           <Big n={nights} />
-          <h2>{w.bestStreak > 1 ? 'nights in a row' : 'night at a time'}</h2>
-          {w.lucid > 0 && <p className="wrapped-text">{plural(w.lucid, 'lucid dream', 'lucid dreams')}: you knew you were dreaming.</p>}
+          <h2>{w.bestStreak > 1 ? pluralOf(w.bestStreak, 'night in a row', 'nights in a row') : t('night at a time')}</h2>
+          {w.lucid > 0 && <p className="wrapped-text">{plural(w.lucid, '{n} lucid dream: you knew you were dreaming.', '{n} lucid dreams: you knew you were dreaming.')}</p>}
         </>
       )
     }
@@ -326,9 +331,9 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
       return (
         <>
           <div className="wrapped-stage is-tall"><Spot water={1} /></div>
-          <p className="wrapped-label">Your dream type</p>
-          <Said>{w.personality.name}</Said>
-          <p className="wrapped-text">{w.personality.line}</p>
+          <p className="wrapped-label">{t('Your dream type')}</p>
+          <Said>{t(w.personality.name)}</Said>
+          <p className="wrapped-text">{t(w.personality.line)}</p>
         </>
       )
 
@@ -337,17 +342,17 @@ function Card({ id, w, pictureStyle, onRecord, onShare, busy, problem, onDone }:
         <>
           <div className="wrapped-stage is-summary">
             <Spot picture={themePicture(w.themes[0], pictureStyle)} water={0.8} />
-            {w.dreams >= 3 && <p><small>Dream type</small>{w.personality.name}</p>}
+            {w.dreams >= 3 && <p><small>{t('Dream type')}</small>{t(w.personality.name)}</p>}
           </div>
           <Said>{wrappedTitle(w)}</Said>
           <dl className="wrapped-sums">
-            <div><dt>{num(w.dreams)}</dt><dd>{w.dreams === 1 ? 'dream told' : 'dreams told'}</dd></div>
-            <div><dt>{num(w.words)}</dt><dd>words</dd></div>
-            <div><dt>{num(Math.max(w.bestStreak, 1))}</dt><dd>{w.bestStreak > 1 ? 'nights in a row' : 'night, best run'}</dd></div>
-            <div><dt>{w.themes[0]?.item.label ?? num(w.nights)}</dt><dd>{w.themes[0] ? 'came back most' : (w.nights === 1 ? 'night' : 'nights')}</dd></div>
+            <div><dt>{num(w.dreams)}</dt><dd>{pluralOf(w.dreams, 'dream told', 'dreams told')}</dd></div>
+            <div><dt>{num(w.words)}</dt><dd>{pluralOf(w.words, 'word', 'words')}</dd></div>
+            <div><dt>{num(Math.max(w.bestStreak, 1))}</dt><dd>{w.bestStreak > 1 ? pluralOf(w.bestStreak, 'night in a row', 'nights in a row') : t('night, best run')}</dd></div>
+            <div><dt>{w.themes[0]?.item.label ?? num(w.nights)}</dt><dd>{w.themes[0] ? t('came back most') : pluralOf(w.nights, 'night', 'nights')}</dd></div>
           </dl>
-          <button className="btn-primary" onClick={onShare} disabled={busy}>{busy ? 'Making the picture…' : 'Share to your story'}</button>
-          <button className="wrapped-done" onClick={onDone}>Done</button>
+          <button className="btn-primary" onClick={onShare} disabled={busy}>{busy ? t('Making the picture…') : t('Share to your story')}</button>
+          <button className="wrapped-done" onClick={onDone}>{t('Done')}</button>
           {problem && <p className="wrapped-text is-small" role="alert">{problem}</p>}
         </>
       )
