@@ -57,10 +57,10 @@ async function wipeData(store: Firestore, user: FBUser) {
     for (const post of posts?.docs ?? []) {
       const comments = await getDocs(collection(post.ref, 'comments')).catch(() => null)
       await removeAll(comments?.docs.map(c => c.ref) ?? [])
-      const myLike = doc(post.ref, 'likes', uid)
-      await deleteDoc(myLike).catch(() => {})
     }
     await removeAll(posts?.docs.map(p => p.ref) ?? [])
+    // My own likes on them go once the posts are gone (the rules only let a like go with its count, or with its post)
+    for (const post of posts?.docs ?? []) await deleteDoc(doc(post.ref, 'likes', uid)).catch(() => {})
     // My username, so someone else can have it.
     const name = profile?.data()?.username
     if (typeof name === 'string' && name) {

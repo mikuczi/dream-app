@@ -10,7 +10,7 @@
 //   feed/{postId}                    — Denormalised public/circle posts
 
 import type { Dream, FeedPost, AppNotification, CircleInvitation, CircleMembership, Comment } from '../types/dream'
-import { deleteField, waitForPendingWrites } from 'firebase/firestore'
+import { deleteField, waitForPendingWrites, runTransaction, getCountFromServer } from 'firebase/firestore'
 import {
   db, doc, setDoc, collection, query,
   getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit,
@@ -325,20 +325,49 @@ export async function addComment(postId: string, comment: Comment): Promise<void
 // ── Likes subcollection ───────────────────────────────────
 //   feed/{postId}/likes/{uid}   (doc existence = liked)
 
+/**
+ * Like or unlike, once per person. The like and the count move together in one transaction, and
+ * only when the like really changes: a second tap from another device, or after a reload, can't
+ * count twice. firestore.rules checks the same thing on the server.
+ */
 export async function setLike(postId: string, uid: string, liked: boolean, who?: { name?: string; photo?: string }): Promise<void> {
   if (!db) return
-  if (liked) {
-    await setDoc(doc(db, 'feed', postId, 'likes', uid), {
-      createdAt: new Date().toISOString(), _updatedAt: serverTimestamp(),
-      // Who liked it, so the list of likers shows without a lookup (older likes are looked up)
-      ...(who?.name ? { name: who.name } : {}),
-      ...(who?.photo && !who.photo.startsWith('data:') ? { photo: who.photo } : {}),
-    })
-  } else {
-    await deleteDoc(doc(db, 'feed', postId, 'likes', uid))
-  }
-  // Keep denormalized count in sync
-  await updateDoc(doc(db, 'feed', postId), { likeCount: increment(liked ? 1 : -1) }).catch(() => {})
+  const store = db
+  const postRef = doc(store, 'feed', postId)
+  const likeRef = doc(store, 'feed', postId, 'likes', uid)
+  await runTransaction(store, async tx => {
+    const [post, mine] = await Promise.all([tx.get(postRef), tx.get(likeRef)])
+    if (mine.exists() === liked) return            // already so: nothing to change
+    if (liked) {
+      if (!post.exists()) return
+      tx.set(likeRef, {
+        uid, createdAt: new Date().toISOString(), _updatedAt: serverTimestamp(),
+        // Who liked it, so the list of likers shows without a lookup (older likes are looked up)
+        ...(who?.name ? { name: who.name } : {}),
+        ...(who?.photo && !who.photo.startsWith('data:') ? { photo: who.photo } : {}),
+      })
+      tx.update(postRef, { likeCount: increment(1) })
+    } else {
+      tx.delete(likeRef)
+      if (post.exists()) tx.update(postRef, { likeCount: increment(-1) })
+    }
+  })
+}
+
+/** Did I like these shared dreams, and how many people really did (counted from the likes, not the saved number) */
+export async function fetchLikeStates(postIds: string[], uid: string): Promise<Record<string, { on: boolean; count: number }>> {
+  if (!db || !uid || postIds.length === 0) return {}
+  const store = db
+  const pairs = await Promise.all(postIds.map(async id => {
+    try {
+      const [mine, total] = await Promise.all([
+        getDoc(doc(store, 'feed', id, 'likes', uid)),
+        getCountFromServer(collection(store, 'feed', id, 'likes')),
+      ])
+      return [id, { on: mine.exists(), count: total.data().count }] as const
+    } catch { return null }
+  }))
+  return Object.fromEntries(pairs.filter((p): p is NonNullable<typeof p> => p !== null))
 }
 
 // ── Saved (bookmarked) dreams from the wall ───────────────

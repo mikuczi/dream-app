@@ -185,6 +185,15 @@ service cloud.firestore {
       function oneStep(field) {
         return post().get(field, 0) - resource.data.get(field, 0) <= 1 && resource.data.get(field, 0) - post().get(field, 0) <= 1;
       }
+      // The like count only moves together with the person's own like: +1 when their like is
+      // created in the same write, -1 when it is removed in it. So nobody can like twice.
+      function likeStep() {
+        let mine = /databases/$(database)/documents/feed/$(postId)/likes/$(request.auth.uid);
+        let step = post().get('likeCount', 0) - resource.data.get('likeCount', 0);
+        return step == 0
+          || (step == 1 && !exists(mine) && existsAfter(mine))
+          || (step == -1 && exists(mine) && !existsAfter(mine));
+      }
       function fair() {
         return post().authorId == request.auth.uid
           && (post().visibility == 'public' || (post().visibility == 'circle' && post().audience is list && post().audience.size() <= 500));
@@ -195,9 +204,9 @@ service cloud.firestore {
       allow delete: if member() && resource.data.authorId == request.auth.uid;
       allow update: if member() && (
         (resource.data.authorId == request.auth.uid && post().authorId == request.auth.uid
-          && !changed().hasAny(['moderation'])
+          && !changed().hasAny(['moderation']) && likeStep()
           && (resource.data.visibility == 'hidden' ? post().visibility == 'hidden' : fair()))
-        || (maySeeNow(resource.data) && changed().hasOnly(['likeCount', 'commentCount']) && oneStep('likeCount') && oneStep('commentCount'))
+        || (maySeeNow(resource.data) && changed().hasOnly(['likeCount', 'commentCount']) && likeStep() && oneStep('commentCount'))
       );
     }
 
@@ -206,8 +215,15 @@ service cloud.firestore {
     // its writer in userId; the dream's author may also remove comments on their own dream.
     match /feed/{postId}/likes/{likerId} {
       allow read: if member() && (request.auth.uid == likerId || maySee(postAt(postId)));
-      allow create, update: if member() && request.auth.uid == likerId && maySeeNow(postAt(postId));
-      allow delete: if member() && request.auth.uid == likerId;
+      // One like per person per dream (its id is their uid), made or removed together with the count.
+      // A like is never rewritten, so tapping again can't add to it.
+      function countNow() { return postAt(postId).get('likeCount', 0); }
+      function countAfter() { return getAfter(/databases/$(database)/documents/feed/$(postId)).data.get('likeCount', 0); }
+      allow create: if member() && request.auth.uid == likerId && maySeeNow(postAt(postId))
+        && countAfter() == countNow() + 1;
+      allow update: if false;
+      allow delete: if member() && request.auth.uid == likerId
+        && (!existsAfter(/databases/$(database)/documents/feed/$(postId)) || countAfter() == countNow() - 1);
     }
     match /feed/{postId}/comments/{commentId} {
       function said() { return request.resource.data; }

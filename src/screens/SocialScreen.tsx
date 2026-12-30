@@ -6,7 +6,7 @@ import { COMMUNITY_USERS, DEMO, STORY_DREAMS } from '../data/mockCommunity'
 import type { Dream, Comment, AppNotification, FeedPost } from '../types/dream'
 import { getSharedPatterns } from '../utils/dreamConnections'
 import type { DreamCircle } from './DreamCircleScreen'
-import { setLike, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed, fetchFeedPost } from '../lib/firestore'
+import { setLike, fetchLikeStates, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed, fetchFeedPost } from '../lib/firestore'
 import type { SavedPost, SaveablePost } from '../lib/savedPosts'
 import { buildStoryStrip } from '../lib/storyStrip'
 import { DreamPost, PostActions, PostAvatar } from '../components/DreamPost'
@@ -155,7 +155,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     const from = liveStoryUsers.findIndex(a => a.uid === uid)
     if (from === -1) return
     const queue = liveStoryUsers.slice(from)
-    const stories = queue.flatMap(a => a.posts.map(feedPostToCommunityDream))
+    const stories = queue.flatMap(a => a.posts.map(feedPostToCommunityDream)).map(d => { const l = likeOf(d); return { ...d, liked: l.on, likes: l.count } })
     const users: CommunityUser[] = queue.map(a => ({
       id: a.uid, name: a.name, initials: a.name.slice(0, 2).toUpperCase(), zodiac: '', viewed: false, avatar: a.photo,
     }))
@@ -248,11 +248,31 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       })
     : []
 
-  const likeOf = (dream: CommunityDream) => liked[dream.id] ?? { on: dream.liked, count: dream.likes }
+  // My own likes and the real number of likes, read from the database for every shared dream shown,
+  // so a heart I gave is still lit after closing the app and the number is the people who liked it
+  const [dbLikes, setDbLikes] = useState<Record<string, { on: boolean; count: number }>>({})
+  const shownIds = [...new Set([...allFeed, ...allCircleFeed].map(d => d.id).concat(theirPosts.map(p => p.id), storyPosts.map(p => p.id)))].sort().join(',')
+  useEffect(() => {
+    if (!currentUserId || !shownIds) return
+    let live = true
+    fetchLikeStates(shownIds.split(','), currentUserId).then(states => {
+      if (live) setDbLikes(d => ({ ...d, ...states }))
+    }).catch(() => {})
+    return () => { live = false }
+  }, [shownIds, currentUserId])
+
+  const likeOf = (dream: CommunityDream) => liked[dream.id] ?? dbLikes[dream.id] ?? { on: dream.liked, count: dream.likes }
   function toggleLike(dream: CommunityDream, now = likeOf(dream)): boolean {
     const { on, count } = now
     setLiked(l => ({ ...l, [dream.id]: { on: !on, count: Math.max(0, count + (on ? -1 : 1)) } }))
-    if (currentUserId) setLike(dream.id, currentUserId, !on, { name: currentUserName ?? myName, photo: myAvatar }).catch(() => {})
+    if (currentUserId) {
+      setLike(dream.id, currentUserId, !on, { name: currentUserName ?? myName, photo: myAvatar })
+        .catch(() => {
+          // Not saved: show what the database says again
+          setLiked(l => { const { [dream.id]: _gone, ...rest } = l; return rest })
+          fetchLikeStates([dream.id], currentUserId).then(s => setDbLikes(d => ({ ...d, ...s }))).catch(() => {})
+        })
+    }
     return !on
   }
 

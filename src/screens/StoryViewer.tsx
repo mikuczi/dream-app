@@ -41,9 +41,11 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
   const [current, setCurrent] = useState(startIndex)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
-  // Likes are remembered on this device, so a heart is still filled the next time
-  const [liked, setLiked] = useState<Record<string, boolean>>(() => loadFlags(LIKES_KEY))
-  const [likedBefore] = useState(liked)
+  // Real stories (onLike given) take my like from the database, sent in as story.liked. The sample
+  // stories remember theirs on this device, so a heart is still filled the next time.
+  const [likedBefore] = useState<Record<string, boolean>>(() => loadFlags(LIKES_KEY))
+  const [taps, setTaps] = useState<Record<string, boolean>>({})
+  const likedAtStart = (d: CommunityDream) => onLike ? Boolean(d.liked) : Boolean(likedBefore[d.id])
   const [replyText, setReplyText] = useState('')
   const [replySent, setReplySent] = useState('')
   const [inputFocused, setInputFocused] = useState(false)
@@ -55,7 +57,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
   const touchActive = useRef(false)
   const suppressClick = useRef(false)
 
-  useEffect(() => { storeFlags(LIKES_KEY, liked) }, [liked])
+  useEffect(() => { if (!onLike) storeFlags(LIKES_KEY, { ...likedBefore, ...taps }) }, [taps]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const dream = stories[current]
   const user  = users.find(u => u.id === dream?.userId)
@@ -160,14 +162,14 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
   }
 
   function toggleLike() {
-    const next = !liked[dream.id]
-    setLiked(l => ({ ...l, [dream.id]: next }))
+    const next = !(taps[dream.id] ?? likedAtStart(dream))
+    setTaps(l => ({ ...l, [dream.id]: next }))
     onLike?.(dream, next)
   }
 
   if (!dream || !user) return null
 
-  const isLiked = liked[dream.id]
+  const isLiked = taps[dream.id] ?? likedAtStart(dream)
 
   return (
     <div
@@ -264,7 +266,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
               <svg width="16" height="16" viewBox="0 0 16 16" fill={isLiked ? 'currentColor' : 'none'}>
                 <path d="M8 13.5S2 9.5 2 5.5a3 3 0 016 0 3 3 0 016 0c0 4-6 8-6 8z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
               </svg>
-              <span>{dream.likes + Number(Boolean(isLiked)) - Number(Boolean(likedBefore[dream.id]))}</span>
+              <span>{Math.max(0, dream.likes + Number(isLiked) - Number(likedAtStart(dream)))}</span>
             </button>
             <button className="story-stat-btn" onClick={e => e.stopPropagation()}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
