@@ -10,8 +10,13 @@ import type {
   JungianParts, NarrativeParts, NeuroscienceParts, NightmareParts, SymbolicParts,
 } from '../types/dream'
 import { t } from '../lib/i18n'
+import { sourcesFor } from '../data/readingSources'
 
 export function LensReading({ interp }: { interp: DreamInterpretation }) {
+  return <>{lensBody(interp)}<ReadingSources interp={interp} /></>
+}
+
+function lensBody(interp: DreamInterpretation) {
   const p = interp.parts
   if (!p) return <p className="dd-interp-text">{interp.text}</p>
   switch (interp.framework) {
@@ -28,6 +33,36 @@ export function LensReading({ interp }: { interp: DreamInterpretation }) {
     case 'nightmare':    return <NewEnding p={p as NightmareParts} />
     default:             return <p className="dd-interp-text">{interp.text}</p>
   }
+}
+
+/* ── Where the reading's ideas come from: picked from a fixed list of real works, closed until tapped ── */
+function ReadingSources({ interp }: { interp: DreamInterpretation }) {
+  const cited = sourcesFor(interp)
+  if (!cited.length) return null
+  return (
+    <details className="lens-sources">
+      <summary>
+        <svg className="lens-icon" viewBox="0 0 24 24" aria-hidden><path d="M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6" /></svg>
+        <span>{t('Sources')}</span>
+        <span className="lens-sources-count">{cited.length}</span>
+        <svg className="lens-sources-chev" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <ul>
+        {cited.map(({ source, why }) => (
+          <li key={source.id}>
+            <p className="lens-sources-title">
+              {source.url
+                ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                : source.title}
+            </p>
+            <p className="lens-sources-by">{source.author}, {source.year}</p>
+            <p className="lens-sources-why">{t(why)}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="lens-sources-note">{t('Dream interpretation is a way to reflect, not scientific fact.')}</p>
+    </details>
+  )
 }
 
 /* ── Jungian: who appears, the shadow, the balance, a question ── */
