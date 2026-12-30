@@ -463,10 +463,13 @@ export function factsFromWords(said: string, today = new Date()): WordsFacts {
       if (when && when !== 'unknown' && !out.bornWhen && (at || /(morning|afternoon|evening|night|dawn|dusk|noon|midnight|rano|wiecz|w nocy|nocą|po południu|północ)/.test(s))) out.bornWhen = when
     }
     if (/dream|nightmare|śni|sen\b|sny\b|snu\b|koszmar/.test(s)) {
-      const t = parseThemes(s)
-      if (t.length) out.themes = [...new Set([...(out.themes ?? []), ...t])]
       // "I keep dreaming that…", "ciągle śni mi się…": the dream that comes back
       const again = /keep (on )?(dreaming|having)|recurring|same dream|again and again|over and over|kept dreaming|ciągle (mi )?(się )?śni|wciąż (mi )?(się )?śni|często (mi )?(się )?śni|powtarza|ten sam sen|wraca(jący)? sen|sen,? który wraca/.exec(s)
+      // One dream told ("last night I dreamt…", "śniło mi się…") goes to the journal (lib/introSplit), not into the
+      // dreams that come to them: its water or falling is not a theme of theirs
+      const once = !again && /\bi (dreamt|dreamed)\b|\bi had (a|this|the|such a|one) (\w+ ){0,2}dream\b|\bi was dreaming\b|(prz)?yśnił[oay]? (mi )?się|śniło (mi )?się|miał(em|am) (\S+ ){0,2}sen\b/.test(s)
+      const t = once ? [] : parseThemes(s)
+      if (t.length) out.themes = [...new Set([...(out.themes ?? []), ...t])]
       if (!out.recurring && again) out.recurring = dreamClause(said, again[0])
     }
   }

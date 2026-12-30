@@ -75,3 +75,10 @@ test('the same dream told again has the same key, another dream another one', ()
   assert.equal(introDreamKey('Śniło mi się, że latam.'), introDreamKey('śniło mi się że latam'))
   assert.notEqual(introDreamKey('I dreamt of a red door.'), introDreamKey('I dreamt of a blue door.'))
 })
+
+test('a dream told once is not read as the dreams that keep coming to them', () => {
+  assert.equal(factsFromWords('Last night I dreamt that I was swimming in a dark lake and my grandmother was calling me.', TODAY).themes, undefined)
+  assert.equal(factsFromWords('Dziś w nocy śniło mi się, że spadałam z dachu do wody.', TODAY).themes, undefined)
+  // Said as what they often dream, it still counts
+  assert.deepEqual(factsFromWords('I often dream about falling.', TODAY).themes, ['falling'])
+})
