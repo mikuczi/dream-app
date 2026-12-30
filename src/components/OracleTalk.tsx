@@ -9,10 +9,11 @@ import { askOracle } from '../lib/talk'
 import { t } from '../lib/i18n'
 import {
   ORACLE_STEPS, BORN_READS, ORDER_READS, THEME_LABELS, LENS_LABELS, LENSES, THEMES,
-  signOf, parseBirthday, parseBornWhen, parseBirthOrder, parseThemes, localFollowUp, factsFromWords, confirmLine,
+  signOf, parseBirthday, parseBornWhen, parseBirthOrder, parseThemes, localFollowUp, factsFromWords, fillFacts, confirmLine,
   portraitLights, portraitReading, remarkAfter, SIGN_GLYPH, signName,
-  type DreamerProfile, type BornWhen, type BirthOrder,
+  type DreamerProfile, type BornWhen, type BirthOrder, type WordsFacts, type DreamTheme,
 } from '../lib/dreamerProfile'
+import type { OracleFacts } from '../lib/talk'
 
 interface Props {
   initial?: DreamerProfile
@@ -61,6 +62,8 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
   at.current = revealed ? -1 : index
 
   const step = ORACLE_STEPS[index]
+  /** A late transcript from a question already left must not land in the next one */
+  const here = index
   const question = step.id === 'more' ? followUp : t(step.question)
   const sign = signOf(dob)
   const lights = portraitLights(p, dob)
@@ -99,27 +102,27 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
     }
   }
 
-  /** What an open answer already said about later questions (a birthday, born at night, the firstborn) fills them in, never over an answer */
-  function withFacts(now: DreamerProfile): DreamerProfile {
+  /** What an open answer already said about later questions (a birthday, born at night, the firstborn, a dream that
+   * comes back) fills them in, never over an answer */
+  function withFacts(now: DreamerProfile, ai?: OracleFacts): DreamerProfile {
     if (step.kind !== 'open') return now
-    const f = factsFromWords([draft, liveWords].join(' '))
-    if (f.dob && !signOf(dob)) setDob(f.dob)
-    return {
-      ...now,
-      bornWhen: now.bornWhen ?? f.bornWhen,
-      birthOrder: now.birthOrder ?? f.birthOrder,
-      themes: now.themes?.length ? now.themes : f.themes,
-    }
+    const said = factsFromWords([draft, liveWords].join(' '))
+    // The AI read the whole answer: where it heard something, it knows better than the word rules
+    const heard: WordsFacts = ai ? { ...said, ...ai, themes: ai.themes?.filter((x): x is DreamTheme => THEMES.includes(x as DreamTheme)) ?? said.themes } : said
+    const born = heard.dob && signOf(heard.dob) && heard.dob <= today() ? heard.dob : undefined
+    if (born && !signOf(initialDob) && (ai || !signOf(dob))) setDob(born)
+    return fillFacts(now, heard)
   }
 
   async function next() {
     haptic(answered ? 'light' : 'selection')
-    const now = withFacts(withDraft())
+    const before = withDraft()
+    const now = withFacts(before)
     setP(now)
     if (step.id === 'about') {
       // The reader thinks for a moment and asks about what you said
       const n = ++asked.current
-      let said = { remark: remarkAfter('about', now, dob), question: localFollowUp(now.about ?? '') }
+      let said: { remark: string; question: string; facts?: OracleFacts } = { remark: remarkAfter('about', now, dob), question: localFollowUp(now.about ?? '') }
       if (now.about && canAsk) {
         setThinking(true)
         try {
@@ -130,6 +133,8 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
         } catch { /* the app's own question is fine */ }
         if (n !== asked.current) return
         setThinking(false)
+        // The questions it heard answered are checked, not asked again
+        if (said.facts) setP(withFacts(before, said.facts))
       }
       setFollowUp(said.question)
       setRemark(now.about ? said.remark : t('Shy. That’s all right, I’ll ask.'))
@@ -240,7 +245,7 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
 
           <div className="or-answer rise" style={d(remark ? 1000 : 560)}>
             {(step.kind === 'open') && (
-              <SayOrType key={step.id} value={draft} onChange={setDraft} label={question} placeholder={step.hint ? t(step.hint) : t('Tap and talk')}
+              <SayOrType key={step.id} value={draft} onChange={v => { if (at.current === here) { setDraft(v); setLiveWords('') } }} label={question} placeholder={step.hint ? t(step.hint) : t('Tap and talk')}
                 onLive={setLiveWords} onSaid={words => { if (words.trim()) moveOnAfterVoice() }} />
             )}
 

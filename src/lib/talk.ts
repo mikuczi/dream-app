@@ -34,11 +34,30 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return json as T
 }
 
-/** One remark back and one follow-up question, after "tell me about yourself". Throws when the server can't. */
-export async function askOracle(about: string, sign?: ZodiacSign | null): Promise<{ remark: string; question: string }> {
-  const said = await post<{ remark?: unknown; question?: unknown }>('/oracle', { about, sign: sign ?? undefined })
+/** What the AI heard in "tell me about yourself" that answers a later question */
+export interface OracleFacts { dob?: string; bornAt?: string; bornWhen?: 'morning' | 'afternoon' | 'evening' | 'night'; birthOrder?: 'eldest' | 'middle' | 'youngest' | 'only'; bornPlace?: string; onMind?: string; recurring?: string; themes?: string[] }
+
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+function readFacts(raw: unknown): OracleFacts | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const r = raw as Record<string, unknown>
+  const f: OracleFacts = {}
+  const dob = str(r.birthDate); if (dob && /^\d{4}-\d{2}-\d{2}$/.test(dob)) f.dob = dob
+  const at = str(r.birthTime); if (at && /^([01]\d|2[0-3]):[0-5]\d$/.test(at)) f.bornAt = at
+  if (['morning', 'afternoon', 'evening', 'night'].includes(r.bornWhen as string)) f.bornWhen = r.bornWhen as OracleFacts['bornWhen']
+  if (['eldest', 'middle', 'youngest', 'only'].includes(r.birthOrder as string)) f.birthOrder = r.birthOrder as OracleFacts['birthOrder']
+  const place = str(r.birthPlace); if (place) f.bornPlace = place.slice(0, 60)
+  const onMind = str(r.onMind); if (onMind) f.onMind = onMind.slice(0, 300)
+  const recurring = str(r.recurring); if (recurring) f.recurring = recurring.slice(0, 400)
+  if (Array.isArray(r.themes)) f.themes = r.themes.filter((x): x is string => typeof x === 'string')
+  return Object.keys(f).length ? f : undefined
+}
+
+/** One remark back, one follow-up question and the later answers already given, after "tell me about yourself". Throws when the server can't. */
+export async function askOracle(about: string, sign?: ZodiacSign | null): Promise<{ remark: string; question: string; facts?: OracleFacts }> {
+  const said = await post<{ remark?: unknown; question?: unknown; facts?: unknown }>('/oracle', { about, sign: sign ?? undefined })
   if (typeof said.remark !== 'string' || typeof said.question !== 'string') throw new ReadingError('server_error', message('server_error'))
-  return { remark: said.remark, question: said.question }
+  return { remark: said.remark, question: said.question, facts: readFacts(said.facts) }
 }
 
 export type School = DreamInterpretation['framework'] | 'stars'

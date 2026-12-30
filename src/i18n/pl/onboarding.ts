@@ -147,6 +147,11 @@ export const PL_ONBOARDING: Record<string, string> = {
 
   // Confirming what was already said
   'You were born on {date}, right?': 'Urodziłeś się {date}, tak?',
+  'You were born on {date} in {place}, right?': 'Urodziłeś się {date} w {place}, tak?',
+  'You were born at {time}, in the morning, right?': 'Urodziłeś się o {time}, rano, tak?',
+  'You were born at {time}, in the afternoon, right?': 'Urodziłeś się o {time}, po południu, tak?',
+  'You were born at {time}, in the evening, right?': 'Urodziłeś się o {time}, wieczorem, tak?',
+  'You were born at {time}, at night, right?': 'Urodziłeś się o {time}, w nocy, tak?',
   'Nobody knows what time you were born, right?': 'Nikt nie wie, o której się urodziłeś, tak?',
   'You were born in the morning, right?': 'Urodziłeś się rano, tak?',
   'You were born in the afternoon, right?': 'Urodziłeś się po południu, tak?',
