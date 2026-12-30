@@ -125,17 +125,115 @@ export function signOf(dob?: string): ZodiacSign | null {
 
 // ── Understanding spoken answers ────────────────────────────
 
+// Month names after accents are taken off (marca, pazdziernika), English, Polish in every case, Italian
 const MONTHS: [RegExp, number][] = [
-  [/\b(jan(uary)?|stycz\w*|gennaio)\b/, 1], [/\b(feb(ruary)?|lut\w*|febbraio)\b/, 2], [/\b(mar(ch)?|marz\w*|marzo)\b/, 3],
-  [/\b(apr(il)?|kwie\w*|aprile)\b/, 4], [/\b(may|maj\w*|maggio)\b/, 5], [/\b(jun[e]?|czerw\w*|giugno)\b/, 6],
-  [/\b(jul[y]?|lip\w*|luglio)\b/, 7], [/\b(aug(ust)?|sierp\w*|agosto)\b/, 8], [/\b(sep(t(ember)?)?|wrze\w*|settembre)\b/, 9],
-  [/\b(oct(ober)?|pa[zź]dzier\w*|ottobre)\b/, 10], [/\b(nov(ember)?|listopad\w*|novembre)\b/, 11], [/\b(dec(ember)?|grud\w*|dicembre)\b/, 12],
+  [/^(jan(uary)?|stycz\w*|gennaio)$/, 1], [/^(feb(ruary)?|lut\w*|febbraio)$/, 2], [/^(mar(ch)?|marc\w*|marz\w*)$/, 3],
+  [/^(apr(il)?|kwie\w*|aprile)$/, 4], [/^(may|maj\w*|maggio)$/, 5], [/^(june?|czerw\w*|giugno)$/, 6],
+  [/^(july?|lip\w*|luglio)$/, 7], [/^(aug(ust)?|sierp\w*|agosto)$/, 8], [/^(sept?(ember)?|wrze\w*|settembre)$/, 9],
+  [/^(oct(ober)?|pazdziern\w*|ottobre)$/, 10], [/^(nov(ember)?|listopad\w*|novembre)$/, 11], [/^(dec(ember)?|grud\w*|dicembre)$/, 12],
 ]
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** A birthday from what was said or typed: "21 May 1994", "May 21st, 1994", "21.05.1994", "1994-05-21". Null when unsure. */
+/** Number words, English and Polish (no accents), cardinal and ordinal in any case. Order matters: longer stems first. */
+type NumWord = { v: number; ord?: boolean; big?: boolean }
+const NUMBER_WORDS: [RegExp, NumWord][] = [
+  // Polish tens and hundreds before the units they start with
+  [/^dwadziescia$/, { v: 20 }], [/^dwudziest\w*$/, { v: 20, ord: true }],
+  [/^trzydziesci$/, { v: 30 }], [/^trzydziest\w*$/, { v: 30, ord: true }],
+  [/^czterdziesci$/, { v: 40 }], [/^czterdziest\w*$/, { v: 40, ord: true }],
+  [/^piecdziesiat$/, { v: 50 }], [/^piecdziesiat\w+$/, { v: 50, ord: true }],
+  [/^szescdziesiat$/, { v: 60 }], [/^szescdziesiat\w+$/, { v: 60, ord: true }],
+  [/^siedemdziesiat$/, { v: 70 }], [/^siedemdziesiat\w+$/, { v: 70, ord: true }],
+  [/^osiemdziesiat$/, { v: 80 }], [/^osiemdziesiat\w+$/, { v: 80, ord: true }],
+  [/^dziewiecdziesiat$/, { v: 90 }], [/^dziewiecdziesiat\w+$/, { v: 90, ord: true }],
+  [/^dziewiecset\w*$/, { v: 900 }], [/^osiemset\w*$/, { v: 800 }],
+  [/^dwutysieczn\w*$/, { v: 2000, ord: true }], [/^tysiac\w*$|^tysiec\w*$/, { v: 1000, big: true }],
+  // Polish teens
+  [/^jedenascie$/, { v: 11 }], [/^jedenast\w+$/, { v: 11, ord: true }],
+  [/^dwanascie$/, { v: 12 }], [/^dwunast\w+$/, { v: 12, ord: true }],
+  [/^trzynascie$/, { v: 13 }], [/^trzynast\w+$/, { v: 13, ord: true }],
+  [/^czternascie$/, { v: 14 }], [/^czternast\w+$/, { v: 14, ord: true }],
+  [/^pietnascie$/, { v: 15 }], [/^pietnast\w+$/, { v: 15, ord: true }],
+  [/^szesnascie$/, { v: 16 }], [/^szesnast\w+$/, { v: 16, ord: true }],
+  [/^siedemnascie$/, { v: 17 }], [/^siedemnast\w+$/, { v: 17, ord: true }],
+  [/^osiemnascie$/, { v: 18 }], [/^osiemnast\w+$/, { v: 18, ord: true }],
+  [/^dziewietnascie$/, { v: 19 }], [/^dziewietnast\w+$/, { v: 19, ord: true }],
+  // Polish units
+  [/^(jeden|jedna|jedno)$/, { v: 1 }], [/^pierwsz\w*$/, { v: 1, ord: true }],
+  [/^(dwa|dwie)$/, { v: 2 }], [/^drugi\w*$|^drugiego$/, { v: 2, ord: true }],
+  [/^trzy$/, { v: 3 }], [/^trzec\w*$/, { v: 3, ord: true }],
+  [/^cztery$/, { v: 4 }], [/^czwart\w*$/, { v: 4, ord: true }],
+  [/^piec$/, { v: 5 }], [/^piat\w+$/, { v: 5, ord: true }],
+  [/^szesc$/, { v: 6 }], [/^szost\w+$/, { v: 6, ord: true }],
+  [/^siedem$/, { v: 7 }], [/^siodm\w+$/, { v: 7, ord: true }],
+  [/^osiem$/, { v: 8 }], [/^osm\w+$/, { v: 8, ord: true }],
+  [/^dziewiec$/, { v: 9 }], [/^dziewiat\w+$/, { v: 9, ord: true }],
+  [/^dziesiec$/, { v: 10 }], [/^dziesiat\w+$/, { v: 10, ord: true }],
+  // English
+  [/^one$/, { v: 1 }], [/^first$/, { v: 1, ord: true }], [/^two$/, { v: 2 }], [/^second$/, { v: 2, ord: true }],
+  [/^three$/, { v: 3 }], [/^third$/, { v: 3, ord: true }], [/^four$/, { v: 4 }], [/^fourth$/, { v: 4, ord: true }],
+  [/^five$/, { v: 5 }], [/^fifth$/, { v: 5, ord: true }], [/^six$/, { v: 6 }], [/^sixth$/, { v: 6, ord: true }],
+  [/^seven$/, { v: 7 }], [/^seventh$/, { v: 7, ord: true }], [/^eight$/, { v: 8 }], [/^eighth$/, { v: 8, ord: true }],
+  [/^nine$/, { v: 9 }], [/^ninth$/, { v: 9, ord: true }], [/^ten$/, { v: 10 }], [/^tenth$/, { v: 10, ord: true }],
+  [/^eleven$/, { v: 11 }], [/^eleventh$/, { v: 11, ord: true }], [/^twelve$/, { v: 12 }], [/^twelfth$/, { v: 12, ord: true }],
+  [/^thirteen$/, { v: 13 }], [/^thirteenth$/, { v: 13, ord: true }], [/^fourteen$/, { v: 14 }], [/^fourteenth$/, { v: 14, ord: true }],
+  [/^fifteen$/, { v: 15 }], [/^fifteenth$/, { v: 15, ord: true }], [/^sixteen$/, { v: 16 }], [/^sixteenth$/, { v: 16, ord: true }],
+  [/^seventeen$/, { v: 17 }], [/^seventeenth$/, { v: 17, ord: true }], [/^eighteen$/, { v: 18 }], [/^eighteenth$/, { v: 18, ord: true }],
+  [/^nineteen$/, { v: 19 }], [/^nineteenth$/, { v: 19, ord: true }],
+  [/^twenty$/, { v: 20 }], [/^twentieth$/, { v: 20, ord: true }], [/^thirty$/, { v: 30 }], [/^thirtieth$/, { v: 30, ord: true }],
+  [/^forty$/, { v: 40 }], [/^fifty$/, { v: 50 }], [/^sixty$/, { v: 60 }], [/^seventy$/, { v: 70 }], [/^eighty$/, { v: 80 }], [/^ninety$/, { v: 90 }],
+  [/^ninetieth$/, { v: 90, ord: true }], [/^eightieth$/, { v: 80, ord: true }], [/^seventieth$/, { v: 70, ord: true }],
+  [/^oh$/, { v: 0 }], [/^hundred$/, { v: 100, big: true }], [/^thousand$/, { v: 1000, big: true }],
+]
+const numberWord = (w: string): NumWord | null => NUMBER_WORDS.find(([re]) => re.test(w))?.[1] ?? null
+
+/** Spoken numbers to digits: "twelfth of march nineteen ninety" → "12 of march 19 90", "dwa tysiące piątego" → "2005" */
+function wordsToDigits(words: string[]): string[] {
+  const out: string[] = []
+  let run: NumWord[] = []
+  const flush = () => {
+    if (!run.length) return
+    if (run.some(n => n.big || n.v >= 100)) {
+      // "tysiąc dziewięćset dziewięćdziesiąt", "two thousand and one": add it all up
+      let total = 0, current = 0
+      for (const n of run) {
+        if (n.big) { current = (current || 1) * n.v; if (n.v >= 1000) { total += current; current = 0 } }
+        else current += n.v
+      }
+      out.push(String(total + current))
+    } else {
+      // "nineteen ninety", "twenty one": tens take one unit, then a new number starts
+      let current: number | null = null
+      for (const n of run) {
+        if (current !== null && current % 10 === 0 && current >= 20 && n.v < 10 && n.v > 0) current += n.v
+        else { if (current !== null) out.push(String(current)); current = n.v }
+      }
+      if (current !== null) out.push(String(current))
+    }
+    run = []
+  }
+  for (const w of words) {
+    const n = numberWord(w)
+    if (n) {
+      const last = run[run.length - 1]
+      // An ordinal ends a number ("twelfth", "dwunastego"), except Polish tens before their unit ("dwudziestego pierwszego")
+      if (last?.ord && !(last.v % 10 === 0 && last.v >= 20 && last.v < 100 && n.v < 10)) flush()
+      run.push(n)
+      continue
+    }
+    if (run.length && w === 'and' && run.some(n => n.big)) continue
+    flush()
+    out.push(w)
+  }
+  flush()
+  return out
+}
+
+/** A birthday from what was said or typed: "21 May 1994", "May 21st, 1994", "21.05.1994", "1994-05-21",
+ * "the twelfth of March nineteen ninety", "12 marca 1990", "dwunasty marca dziewięćdziesiątego". Null when unsure. */
 export function parseBirthday(said: string, today = new Date()): string | null {
-  const t = said.toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1')
+  const t = said.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l')
+    .replace(/(\d)\s*-?\s*(st|nd|rd|th|go|ego|ty|tego|ci|ciego|gi|giego)\b/g, '$1')
   let y: number | undefined, mo: number | undefined, d: number | undefined
   const iso = /\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/.exec(t)
   const eu = /\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/.exec(t)
@@ -145,10 +243,30 @@ export function parseBirthday(said: string, today = new Date()): string | null {
     // 05/21/1994 is American: the month can't be over 12
     if (mo > 12 && d <= 12) [d, mo] = [mo, d]
   } else {
-    const month = MONTHS.find(([re]) => re.test(t))
-    const year = /\b(19\d{2}|20\d{2})\b/.exec(t)
-    const day = t.replace(year?.[0] ?? '', ' ').match(/\b(\d{1,2})\b/)
-    if (month && year && day) [y, mo, d] = [Number(year[1]), month[1], Number(day[1])]
+    let tokens = wordsToDigits(t.split(/[^a-z0-9]+/).filter(Boolean))
+    // "nineteen ninety" and "19 90" are one year
+    if (!tokens.some(w => /^\d{4}$/.test(w))) {
+      // Not as the very first words: "nineteen ninety" comes after the day and month
+      const at = tokens.findIndex((w, i) => i > 0 && (w === '19' || w === '20') && /^\d{1,2}$/.test(tokens[i + 1] ?? ''))
+      if (at >= 0) tokens = [...tokens.slice(0, at), String(Number(tokens[at]) * 100 + Number(tokens[at + 1])), ...tokens.slice(at + 2)]
+    }
+    const isNum = (w: string) => /^\d+$/.test(w)
+    const monthOf = (w: string) => MONTHS.find(([re]) => re.test(w))?.[1]
+    // The month word with a number next to it ("I may have been born on 12 March" picks March)
+    const months = tokens.map((w, i) => ({ i, m: monthOf(w) })).filter(x => x.m)
+    const mAt = months.find(x => [x.i - 2, x.i - 1, x.i + 1, x.i + 2].some(j => isNum(tokens[j] ?? ''))) ?? months[0]
+    const at = tokens.map((w, i) => ({ i, n: isNum(w) ? Number(w) : NaN })).filter(x => !Number.isNaN(x.n))
+    const year = at.find(x => x.n >= 1000)
+    if (mAt) {
+      // The day is the number closest to the month ("w piątek 12 marca": 12, not Friday)
+      const day = at.filter(x => x !== year && x.n >= 1 && x.n <= 31).sort((p, q) => Math.abs(p.i - mAt.i) - Math.abs(q.i - mAt.i))[0]
+      // No full year: a two-digit one after the month ("12th of March 90", "marca dziewięćdziesiątego")
+      const y2 = year ?? at.find(x => x !== day && x.i > mAt.i && x.n < 100)
+      if (day && y2) [y, mo, d] = [y2.n, mAt.m!, day.n]
+    } else if (at.length === 3 && at[2] === year) {
+      // "12 3 1990", "dwunasty trzeci tysiąc dziewięćset dziewięćdziesiąt": day, month, year
+      [d, mo, y] = at.map(x => x.n)
+    }
   }
   if (y === undefined || mo === undefined || d === undefined) return null
   if (y < 100) y += y > today.getFullYear() % 100 ? 1900 : 2000

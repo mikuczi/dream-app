@@ -31,7 +31,45 @@ test('a birthday from speech, in English, Polish and as numbers', () => {
   assert.equal(parseBirthday('21.05.94', TODAY), '1994-05-21')
 })
 
+test('a spoken birthday in English: ordinals and years said as words', () => {
+  const said: [string, string][] = [
+    ['twelfth of March 1990', '1990-03-12'],
+    ['the twelfth of March nineteen ninety', '1990-03-12'],
+    ['March twelfth nineteen ninety', '1990-03-12'],
+    ['March twelve nineteen ninety', '1990-03-12'],
+    ['12th of March 90', '1990-03-12'],
+    ['the twenty first of May nineteen ninety four', '1994-05-21'],
+    ['second of June two thousand and one', '2001-06-02'],
+    ['I may have been born on 12 March 1990', '1990-03-12'],
+    ['March 12, 1990.', '1990-03-12'],
+  ]
+  for (const [s, iso] of said) assert.equal(parseBirthday(s, TODAY), iso, s)
+})
+
+test('a spoken birthday in Polish: every month form, ordinals and years as words', () => {
+  const said: [string, string][] = [
+    ['12 marca 1990', '1990-03-12'],
+    ['12 marca 1990 roku', '1990-03-12'],
+    ['12-go marca 1990', '1990-03-12'],
+    ['12 marzec 1990', '1990-03-12'],
+    ['dwunasty marca dziewięćdziesiątego', '1990-03-12'],
+    ['dwunastego marca tysiąc dziewięćset dziewięćdziesiątego roku', '1990-03-12'],
+    ['dwudziestego pierwszego maja tysiąc dziewięćset dziewięćdziesiątego czwartego', '1994-05-21'],
+    ['trzydziestego pierwszego grudnia dwa tysiące piątego', '2005-12-31'],
+    ['pierwszego stycznia dwutysięcznego', '2000-01-01'],
+    ['urodziłem się w piątek 12 marca 1990', '1990-03-12'],
+    ['15 października 1988', '1988-10-15'],
+    ['3 września 2001', '2001-09-03'],
+    ['dwunasty trzeci tysiąc dziewięćset dziewięćdziesiąt', '1990-03-12'],
+    ['12 3 1990', '1990-03-12'],
+  ]
+  for (const [s, iso] of said) assert.equal(parseBirthday(s, TODAY), iso, s)
+})
+
 test('no birthday when it is impossible, in the future, or missing a part', () => {
+  assert.equal(parseBirthday('12 marca', TODAY), null)
+  assert.equal(parseBirthday('I was born in 1990 and have two sisters', TODAY), null)
+  assert.equal(parseBirthday('trzydziestego pierwszego lutego 1990', TODAY), null)
   assert.equal(parseBirthday('31 February 1994', TODAY), null)
   assert.equal(parseBirthday('1 January 2030', TODAY), null)
   assert.equal(parseBirthday('sometime in May', TODAY), null)

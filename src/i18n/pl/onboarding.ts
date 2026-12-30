@@ -89,6 +89,7 @@ export const PL_ONBOARDING: Record<string, string> = {
   'Dreams you have': 'Sny, które ci się śnią',
   'Or say them': 'Albo je wymień',
   'Which reader sounds like you': 'Który sposób czytania brzmi jak ty',
+  'I heard “{heard}”. Say the day, month and year, like “12 March 1990”, or pick it below.': 'Usłyszałam „{heard}”. Powiedz dzień, miesiąc i rok, np. „12 marca 1990”, albo wybierz datę niżej.',
   'I heard “{heard}”. Tap one above, or say it another way.': 'Usłyszałam „{heard}”. Dotknij jednej odpowiedzi wyżej albo powiedz to inaczej.',
   'I don’t know': 'Nie wiem',
   'Morning': 'Rano',

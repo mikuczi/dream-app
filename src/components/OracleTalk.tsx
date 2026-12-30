@@ -157,7 +157,9 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
   }
 
   // Spoken answers to the questions with choices
-  function heardChoice(words: string) {
+  function heardChoice(said: string) {
+    // A date said in two goes ("12 marca", then "1990") is read together
+    const words = step.id === 'birthday' && heard && !parseBirthday(said) && parseBirthday(`${heard} ${said}`) ? `${heard} ${said}` : said
     setHeard(words)
     if (step.id === 'birthday') { const iso = parseBirthday(words); if (iso) { setDob(iso); haptic('success') } }
     if (step.id === 'bornWhen') { const b = parseBornWhen(words); if (b) setP(x => ({ ...x, bornWhen: b })) }
@@ -316,7 +318,9 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
               </div>
             )}
 
-            {missed && <p className="or-missed" role="status">{t('I heard “{heard}”. Tap one above, or say it another way.', { heard })}</p>}
+            {missed && <p className="or-missed" role="status">{step.id === 'birthday'
+              ? t('I heard “{heard}”. Say the day, month and year, like “12 March 1990”, or pick it below.', { heard })
+              : t('I heard “{heard}”. Tap one above, or say it another way.', { heard })}</p>}
             {step.id === 'bornWhen' && p.bornWhen && <p className="or-said" key={p.bornWhen}>{t(BORN_READS[p.bornWhen].label)}</p>}
           </div>
           </>}
