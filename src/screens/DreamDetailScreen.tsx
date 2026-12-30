@@ -3,9 +3,9 @@ import { dreamStage, STAGE_LABEL } from '../utils/dreamStatus'
 import './DreamDetailScreen.css'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
 import { DoorLogo } from '../components/DoorLogo'
-import { SayOrType } from '../components/SayOrType'
+import { VoiceInput } from '../components/VoiceInput'
 import { Words } from '../components/Glyphs'
-import { WORD_STEP, writtenAfter, asksSomething } from '../lib/conversation'
+import { WORD_STEP } from '../lib/conversation'
 import type { Dream, DreamChatMessage, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { ShareDreamSheet } from './ShareDreamSheet'
 import { LensReading } from '../components/LensReading'
@@ -150,11 +150,8 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   const [showShare, setShowShare] = useState(false)
   const [storyShared, setStoryShared] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  // The reader's line that arrived while the page is open writes itself on; then the mic opens for the answer
+  // The reader's line that arrived while the page is open writes itself on; the answer is typed, the mic is one tap away
   const [fresh, setFresh] = useState<number | null>(null)
-  const [listen, setListen] = useState(false)
-  const listenTimer = useRef<ReturnType<typeof setTimeout>>()
-  useEffect(() => () => clearTimeout(listenTimer.current), [])
   const bottom = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const live = useLiveReading(dream.id)
@@ -183,15 +180,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     if (!canTalk) return
     setError('')
     setWaiting(true)
-    setListen(false)
-    clearTimeout(listenTimer.current)
     try {
       const turn = await talkAboutDream(dream, dreamer, before)
       const line: DreamChatMessage = { role: 'dream', text: turn.reply, at: new Date().toISOString(), ...(turn.reading ? { school: turn.reading } : {}) }
       setChat([...chatNow.current, line])
       setFresh(chatNow.current.length - 1)
-      // A question: once it has been written on, the mic is already listening for the answer
-      if (!turn.reading && asksSomething(turn.reply)) listenTimer.current = setTimeout(() => setListen(true), writtenAfter(turn.reply))
       onTalked?.(dream, turn)
       haptic('selection')
       if (turn.reading) startSchool(turn.reading)
@@ -213,7 +206,6 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     const text = words.trim()
     if (!text || waiting) return
     haptic('light')
-    setListen(false)
     const next = [...chatNow.current, { role: 'user' as const, text, at: new Date().toISOString() }]
     setChat(next)
     setDraft('')
@@ -235,8 +227,6 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   function askSchool(school: School) {
     if (waiting) return
     haptic('light')
-    setListen(false)
-    clearTimeout(listenTimer.current)
     const at = new Date().toISOString()
     setChat([...chatNow.current, { role: 'user', text: t(SCHOOL_ASK[school]), at }, { role: 'dream', text: '', at, school }])
     startSchool(school)
@@ -394,7 +384,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         {/* ── The conversation ────────────────────────── */}
         <div className="dd-convo-head">
           <h2 className="dd-section-title">{t('Conversation')}</h2>
-          {canTalk && told && <p>{t('Speak with your dream. It asks, you answer out loud.')}</p>}
+          {canTalk && told && <p>{t('Talk with your dream. It asks, you answer by writing or out loud.')}</p>}
         </div>
         <div className="dd-talk-flow" aria-live="polite">
           {/* The dream, as they told it */}
@@ -489,8 +479,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
       {canTalk && told && (
         <footer className="dc-bar">
-          <SayOrType line={false} sendLabel={t('Send')} value={draft} onChange={setDraft} onSaid={say} autoStart={listen && !waiting}
-            label={t('Answer the reader')} placeholder={chat.length ? t('Tap and answer, or ask for a reading') : t('Say something about it')} />
+          {/* Typing first; the mic beside the box sends what was said once you stop */}
+          <VoiceInput typeable careful value={draft} onChange={setDraft} onSaid={say} onEnter={() => say(draft)} maxLength={1500}
+            label={t('Answer the reader')} placeholder={chat.length ? t('Write your answer, or ask for a reading') : t('Write something about it')}>
+            {draft.trim() && <button className="voice-input-side" onClick={() => say(draft)} disabled={waiting}>{t('Send')}</button>}
+          </VoiceInput>
         </footer>
       )}
 
