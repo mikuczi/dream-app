@@ -1,4 +1,5 @@
-import { StrictMode } from 'react'
+import { StrictMode, useSyncExternalStore } from 'react'
+import { onUiLang, uiLang } from './lib/i18n'
 import { createRoot } from 'react-dom/client'
 import './styles/global.css'
 import './styles/system.css'
@@ -39,10 +40,16 @@ window.addEventListener('vite:preloadError', () => {
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Root element not found')
 
+// The whole app draws again in the new language when the person changes it (lib/i18n.ts)
+function InLanguage() {
+  const lang = useSyncExternalStore(onUiLang, uiLang)
+  return <App key={lang} />
+}
+
 createRoot(rootElement).render(
   <StrictMode>
     <Crash>
-      <App />
+      <InLanguage />
     </Crash>
   </StrictMode>
 )

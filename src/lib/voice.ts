@@ -2,6 +2,7 @@
 // it keeps the audio, says how loud the voice is, and writes the words down live with the best
 // speech model the phone has. In a browser it uses what the browser offers.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { refreshUiLang } from './i18n'
 import { canTranscribe, serverWritesDown, transcribePiece } from './transcribe'
 import { isIOSWeb, recordPieces, VOICE, type Pieces } from './voicePieces'
 
@@ -113,7 +114,7 @@ function browserLanguages(): VoiceLanguage[] {
 }
 
 export const savedLanguage = () => localStorage.getItem(KEY_LANGUAGE)
-export const saveLanguage = (id: string) => localStorage.setItem(KEY_LANGUAGE, id)
+export const saveLanguage = (id: string) => { localStorage.setItem(KEY_LANGUAGE, id); refreshUiLang() }
 
 /** Straight to this app's page in the iPhone's Settings, where the microphone is switched on. */
 export const canOpenSettings = NATIVE
