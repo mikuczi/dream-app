@@ -33,6 +33,7 @@ import { createInvites } from './invites.js'
 import { closeOwnAccount } from './ownAccount.js'
 import { appleVerifiers, createApple } from './apple.js'
 import { createActivity } from './activity.js'
+import { createAnalytics } from './analytics.js'
 import { createCosts } from './costs.js'
 import { createGuide } from './readingGuide.js'
 import { createPlans } from './plans.js'
@@ -159,6 +160,12 @@ const readDream = async (dream, live) => {
 // ── The app was opened (backend/activity.js) ───────────────
 const seen = db && createActivity({ db, verifyToken: async token => verifyToken(token), onSeen: uid => plans.settle(uid) })
 app.post('/seen', (req, res) => seen ? seen(req, res) : res.status(503).json({ error: 'try_again' }))
+
+// ── Product analytics of our own (backend/analytics.js) ────
+// Text bodies too, so a closing page can send its last events with sendBeacon (no preflight).
+const analytics = db && createAnalytics({ db, adminAuth, verifyToken: async (token, checkRevoked) => adminAuth.verifyIdToken(token, checkRevoked) })
+app.post('/events', express.text({ type: 'text/plain', limit: '64kb' }), (req, res) => analytics ? analytics.collect(req, res) : res.status(503).json({ error: 'try_again' }))
+app.get('/analytics/report', (req, res) => analytics ? analytics.report(req, res) : res.status(503).json({ error: 'try_again' }))
 
 // ── Invite a friend (backend/invites.js) ───────────────────
 const invites = db && createInvites({

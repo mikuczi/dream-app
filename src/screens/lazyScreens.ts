@@ -26,6 +26,7 @@ export const DreamConstellationScreen = lazy(() => import('./DreamConstellationS
 export const DreamDetailScreen      = lazy(() => import('./DreamDetailScreen').then(m => ({ default: m.DreamDetailScreen })))
 export const WhatsAppScreen         = lazy(() => import('./WhatsAppScreen').then(m => ({ default: m.WhatsAppScreen })))
 export const SettingsScreen         = lazy(() => import('./SettingsScreen').then(m => ({ default: m.SettingsScreen })))
+export const AnalyticsScreen        = lazy(() => import('./AnalyticsScreen').then(m => ({ default: m.AnalyticsScreen })))
 export const AddDreamsScreen        = lazy(() => import('./AddDreamsScreen').then(m => ({ default: m.AddDreamsScreen })))
 export const StoryViewer            = lazy(() => import('./StoryViewer').then(m => ({ default: m.StoryViewer })))
 export const SearchScreen           = lazy(() => import('./SearchScreen').then(m => ({ default: m.SearchScreen })))

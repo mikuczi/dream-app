@@ -66,7 +66,7 @@ ${end}
 ${FOOT}
 </div>
 <div class="grain" aria-hidden="true"></div>
-<script src="/site/learn.js" defer></script>${scripts}
+<script src="/site/learn.js" defer></script><script src="/site/track.js" defer></script>${scripts}
 </body>
 </html>
 `

@@ -44,6 +44,8 @@ interface SettingsScreenProps {
   onPortrait?: () => void
   /** Admins only: show onboarding again, from the first screen */
   onReplayOnboarding?: () => void
+  /** Admins only: product analytics */
+  onAnalytics?: () => void
   onSignOut: () => void
   onBack: () => void
   onClearDreams: () => void
@@ -103,7 +105,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onReplayOnboarding, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onReplayOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -339,6 +341,7 @@ export function SettingsScreen({
         {onReplayOnboarding && (
           <Group title="Admin" delay={400} note="Only admins see this. Your portrait and settings stay until you answer again.">
             <Row label="Replay onboarding" sub="The welcome and the fortune teller, from the start" onClick={onReplayOnboarding} />
+            {onAnalytics && <Row label="Product analytics" sub="Funnel, where people leave, sources, paid, coming back" onClick={onAnalytics} />}
           </Group>
         )}
 

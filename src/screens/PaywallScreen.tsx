@@ -4,6 +4,7 @@ import { DoorMark } from '../components/DoorMark'
 import { FREE_PATTERN_DAYS, FREE_READINGS, PAYMENTS_OPEN, PRICE } from '../lib/plan'
 import { buyPlan, HAS_STORE, restorePlan, storePlans } from '../lib/store'
 import { SITE } from '../lib/site'
+import { track } from '../lib/analytics'
 
 interface PaywallScreenProps {
   onClose: () => void
@@ -53,6 +54,7 @@ export function PaywallScreen({ onClose, userId, paid = false }: PaywallScreenPr
     if (!PAYMENTS_OPEN) return onClose()
     if (!chosen) return
     setError('')
+    track('checkout_start', { plan: chosen.period })
     if (!HAS_STORE) return checkout()
     setBusy('buy')
     const r = await buyPlan(chosen.id)

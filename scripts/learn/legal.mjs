@@ -9,7 +9,7 @@ export const CONTACT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SUPPORT_EMAIL)
   ? `<a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>`
   : FILL('[contact email]')
 export const OPERATOR = FILL('[your full name or company, and postal address]')
-export const UPDATED = '29 December 2026'
+export const UPDATED = '30 December 2026'
 
 export const PRIVACY = [
   ['Who we are', `<p>Speak with Dreams is a dream journal on the web at speakwithdreams.com and as an iPhone app. It is run by ${OPERATOR}, who is responsible for your data (the “controller” under the GDPR). Write to ${CONTACT} about anything on this page.</p>`],
@@ -31,7 +31,7 @@ export const PRIVACY = [
 <div><dt>Settings</dt><dd>Reminder times, voice language and switches like automatic readings. A notification token if you allow notifications.</dd></div>
 <div><dt>WhatsApp</dt><dd>If you connect WhatsApp: your phone number and the voice notes you send, which become dreams.</dd></div>
 <div><dt>Plan and payments</dt><dd>Which plan you have. In the iPhone app Apple takes the payment and tells us which plan was bought, a purchase number, when it runs out and if it was refunded. When paying opens on the web, Stripe handles the card. We never see or keep your card number.</dd></div>
-<div><dt>Using the app</dt><dd>The days you opened it, whether on the web or the iPhone, and which version. Also how many readings, pictures and transcripts you asked for each day. We count this ourselves, on our own server: not which screens you look at, and nothing from your dreams.</dd></div>
+<div><dt>Using the app</dt><dd>The days you opened it, whether on the web or the iPhone, and which version. Also how many readings, pictures and transcripts you asked for each day. We count this ourselves, on our own server and in our own database, with no outside analytics company: which screens of the app and pages of this website you open and for how long, where your visit came from (the site that sent you or the campaign tag in the link, never the full address), and steps like signing in, saving a dream, getting a picture, seeing the plans and paying. It is tied to a random number for your browser or phone, and to your account once you sign in. Never your name, email or anything from your dreams. If your browser asks not to be tracked (Do Not Track or Global Privacy Control), we count none of this. It is deleted with your account.</dd></div>
 <div><dt>On your device</dt><dd>A copy of your journal and your settings in the browser’s or phone’s storage, so the app works offline. We use no advertising or tracking cookies.</dd></div>
 </dl>`],
   ['Your voice', `<p>In the iPhone app, Apple’s speech service turns speech into words, and the recording never reaches us. On the web, your browser’s own speech service (Apple or Google, depending on your browser) may show the words while you talk, and the recording goes to our server and to OpenAI to be written down. A WhatsApp voice note is written down the same way. We keep the words, not the recording.</p>`],

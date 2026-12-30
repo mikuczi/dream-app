@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useDreams } from './hooks/useDreams'
 import { getZodiacSign } from './utils/astro'
@@ -40,6 +40,8 @@ import {
   resolveUsername, profileLink, forgetOnboarded, type UserSettings,
 } from './lib/userSettings'
 import { isAdminAccount } from './lib/staff'
+import { startAnalytics, track, trackScreen, trackSignIn } from './lib/analytics'
+import type { AnalyticsReport } from './screens/AnalyticsScreen'
 import type { OnboardingResult } from './screens/OnboardingScreen'
 import { OracleTalk } from './components/OracleTalk'
 import { forReading, addNotes, type DreamerProfile } from './lib/dreamerProfile'
@@ -57,7 +59,7 @@ import {
   MyPlacesScreen, CollectionsScreen, DashboardScreen, DreamerDigestScreen, DraftsScreen,
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
   SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
-  AddDreamsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
+  AddDreamsScreen, AnalyticsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
   DreamCircleScreen, PatternsScreen, DreamMatchesScreen, PeopleSearchScreen,
 } from './screens/lazyScreens'
 import { BottomBar }            from './components/BottomBar'
@@ -77,6 +79,10 @@ const KEY_GUEST             = 'dj_guest'     // '1' = using the app without an a
 const IS_NATIVE             = Capacitor.isNativePlatform()
 /** The server for readings and pictures is set for this build */
 const HAS_SERVER            = Boolean(import.meta.env.VITE_BACKEND_URL)
+// Local check of the Analytics screen with invented numbers: npm run dev, then /?analytics-demo
+// (with backend/scripts/analytics-demo.js running). Never in a build.
+const ANALYTICS_DEMO        = import.meta.env.DEV && new URLSearchParams(location.search).has('analytics-demo')
+startAnalytics()
 // The iPhone app doesn't show what can't be used yet; the website says that it's coming.
 const SHOW_PLAN             = !IS_NATIVE || PAYMENTS_OPEN
 const SHOW_WHATSAPP         = !IS_NATIVE || whatsappReady
@@ -236,6 +242,7 @@ export function App() {
   const [peopleSearchOpen,  setPeopleSearchOpen]  = useState(false)
   const [wrappedOpen,       setWrappedOpen]       = useState(false)
   const [twinOpen,          setTwinOpen]          = useState(false)
+  const [analyticsOpen,     setAnalyticsOpen]     = useState(() => ANALYTICS_DEMO)
   const [giftOpen,          setGiftOpen]          = useState<Gift | null>(null)
   const [blocked,           setBlocked]           = useState<Set<string>>(new Set())
   const [foundTwin,         setTwin]              = useState<Twin | null>(null)
@@ -702,6 +709,41 @@ export function App() {
 
   // ── Something new for them: shown once, when nothing else is on screen ──
   const { gift, greeted } = useGift(accountUid, setTier)
+  // ── Product analytics (src/lib/analytics.ts): which screen is on show, and the steps people take ──
+  const shownScreen = appState !== 'app' ? appState
+    : analyticsOpen ? 'analytics'
+    : paywallOpen ? 'paywall'
+    : overlay === 'dreamdetail' ? 'dream'
+    : overlay ? overlay
+    : twinOpen ? 'twin' : wrappedOpen ? 'wrapped' : searchOpen ? 'search' : notifOpen ? 'notifications'
+    : peopleSearchOpen ? 'people_search' : profiles.length ? 'profile' : peopleTab ? 'people'
+    : portraitOpen ? 'portrait' : checkInOpen ? 'checkin' : giftOpen ? 'gift'
+    : activeView
+  useEffect(() => { trackScreen(shownScreen) }, [shownScreen])
+  useEffect(() => { if (paywallOpen) track('paywall_view') }, [paywallOpen])
+  useEffect(() => {
+    if (fbUser && !fbUser.isAnonymous) trackSignIn(fbUser.uid, fbUser.metadata.creationTime, fbUser.metadata.lastSignInTime)
+  }, [fbUser])
+  // Paid: the plan turned on while the app was open, or the return from Stripe's checkout page.
+  const wasPaid = useRef<boolean | null>(null)
+  useEffect(() => {
+    const back = new URLSearchParams(location.search).get('checkout') === 'success'
+    if ((wasPaid.current === false && paid) || (back && wasPaid.current === null)) {
+      const key = `dj_paid_${fbUser?.uid ?? 'device'}`
+      if (localStorage.getItem(key) !== '1') { localStorage.setItem(key, '1'); track('paid') }
+    }
+    if (fbUser || paid) wasPaid.current = paid
+  }, [paid, fbUser])
+  const loadAnalytics = useCallback(async (from: string, to: string): Promise<AnalyticsReport> => {
+    const base = ANALYTICS_DEMO ? 'http://localhost:3987' : import.meta.env.VITE_BACKEND_URL
+    const token = ANALYTICS_DEMO ? 'demo-admin' : await fbUser?.getIdToken()
+    if (!token) throw new Error('Sign in with an admin account')
+    const res = await fetch(`${base}/analytics/report?from=${from}&to=${to}`, { headers: { Authorization: `Bearer ${token}` } })
+    if (res.status === 403) throw new Error('Admins only')
+    if (!res.ok) throw new Error(`The server answered ${res.status}. Try again in a moment.`)
+    return res.json()
+  }, [fbUser])
+
   const quiet = appState === 'app' && !overlay && !checkInOpen && !paywallOpen && !wrappedOpen && !twinOpen
     && !searchOpen && !notifOpen && !peopleTab && !profiles.length
   useEffect(() => { if (gift && quiet) setGiftOpen(gift) }, [gift, quiet])
@@ -916,6 +958,7 @@ export function App() {
     try {
       const imageUrl = await requestDreamImage(dream, settings.imageStyle)
       updateDream(dream.id, { imageUrl })
+      track('picture_made')
       setFocusDream(f => (f?.id === dream.id ? { ...f, imageUrl } : f))
       return null
     } catch (err) {
@@ -950,6 +993,7 @@ export function App() {
       // Kept in the order they were written, on the morning they belong to
       return newDream(text, isToday ? new Date(today.getTime() - (list.length - i) * 1000) : new Date(y, m - 1, d, 7, 0, i))
     }).forEach(addDream)
+    track('dream_saved')
     if (lastNight) { markDreamLogged(); void applyReminders(settings.reminders) }
     setOverlay(null)
     setActiveView('me')
@@ -968,6 +1012,7 @@ export function App() {
     // names it and asks about it; a reading through one school is made when they ask for it there.
     // The picture is still made straight away; the door stays until it arrives.
     if (settings.autoRead && mayUseAI(false) && HAS_SERVER) void runImage(dream)
+    track('dream_saved')
     setOverlay(null)
     setActiveView('me')
     setNotifications(prev => [{
@@ -1173,6 +1218,16 @@ export function App() {
   const heard = notifications.filter(n => !n.uid || !blocked.has(n.uid))
 
   // ── Render ────────────────────────────────────────────
+  if (ANALYTICS_DEMO && analyticsOpen) {
+    return (
+      <div className="app-shell">
+        <Suspense fallback={null}>
+          <div className="overlay-screen"><AnalyticsScreen load={loadAnalytics} sample onBack={() => setAnalyticsOpen(false)} /></div>
+        </Suspense>
+      </div>
+    )
+  }
+
   if (appState === 'blocked') {
     return (
       <div className="app-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100dvh', padding: '32px', textAlign: 'center', flexDirection: 'column', gap: '16px' }}>
@@ -1448,6 +1503,7 @@ export function App() {
             onFindPeople={() => { setOverlay(null); setPeopleSearchOpen(true) }}
             onPortrait={() => setPortraitOpen(true)}
             onReplayOnboarding={isAdmin ? handleReplayOnboarding : undefined}
+            onAnalytics={isAdmin ? () => setAnalyticsOpen(true) : undefined}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}
             onDeleteAccount={async () => {
@@ -1713,6 +1769,13 @@ export function App() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── Analytics, admins only ─────────────────────── */}
+      {analyticsOpen && (isAdmin || ANALYTICS_DEMO) && (
+        <div className="overlay-screen screen-enter">
+          <AnalyticsScreen load={loadAnalytics} sample={ANALYTICS_DEMO} onBack={() => setAnalyticsOpen(false)} />
         </div>
       )}
 
