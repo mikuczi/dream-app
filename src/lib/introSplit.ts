@@ -82,7 +82,8 @@ async function askServer(about: string): Promise<IntroSplit> {
   const json = await res.json().catch(() => ({}))
   if (!res.ok || !Array.isArray(json.dreams)) throw new Error(typeof json.error === 'string' ? json.error : 'server_error')
   const dreams = (json.dreams as unknown[]).map(d => (d && typeof d === 'object' ? (d as { text?: unknown }).text : null))
-    .filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map(t => t.trim()).slice(0, 3)
+    .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+    .map(t => t.trim()).map(t => t.charAt(0).toLocaleUpperCase() + t.slice(1)).slice(0, 3)
   return { dreams, by: 'ai' }
 }
 
