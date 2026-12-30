@@ -1387,6 +1387,12 @@ export function App() {
             onPaywall={SHOW_PLAN ? () => setPaywallOpen(true) : undefined}
             badgeFlags={badgeFlags}
             onAvatarUpload={handleAvatarUpload}
+            reminderFrequency={settings.reminders.frequency}
+            onWakeTime={time => {
+              const next = { ...settings, reminders: { frequency: 'daily' as const, time } }
+              updateSettings(next)
+              void applyReminders(next.reminders)
+            }}
           />
         )}
         </div>

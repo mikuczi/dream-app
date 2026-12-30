@@ -6,6 +6,7 @@ import type { User } from '../types/dream'
 import type { UserSettings } from '../lib/userSettings'
 import { askNotificationPermission, notificationPermission, type NotifPermission } from '../lib/reminders'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
+import { calendarLink, CALENDAR_FILE, clock } from '../lib/wakeCalendar'
 import { getZodiacSign } from '../utils/astro'
 import { haptic } from '../lib/haptics'
 import { savedLanguage, saveLanguage, voiceLanguages, type VoiceLanguage } from '../lib/voice'
@@ -157,7 +158,9 @@ export function SettingsScreen({
   }
 
   const reminderNote = !NATIVE
-    ? t('Reminders arrive through the iPhone app. Your choice is saved to your account.')
+    ? (reminders.frequency === 'off'
+      ? t('Reminders arrive through the iPhone app. Your choice is saved to your account.')
+      : t('On the web your phone’s calendar asks you. Add it once, and again if you change the time.'))
     : reminders.frequency === 'off'
       ? t('No reminders. Open the app whenever you like.')
       : permission === 'granted'
@@ -258,6 +261,11 @@ export function SettingsScreen({
           {reminders.frequency !== 'off' && (
             <Row label={t('Time')}>
               <input className="st-time" type="time" value={reminders.time} onChange={e => e.target.value && setReminders({ time: e.target.value })} aria-label={t('Reminder time')} />
+            </Row>
+          )}
+          {!NATIVE && reminders.frequency !== 'off' && (
+            <Row label={t('Add it to my calendar')} sub={t('Ask me at {time}', { time: clock(reminders.time) })}>
+              <a className="st-forget st-calendar" href={calendarLink(reminders.time, reminders.frequency)} download={CALENDAR_FILE}>{t('Add')}</a>
             </Row>
           )}
           {NATIVE && reminders.frequency !== 'off' && permission === 'prompt' && (

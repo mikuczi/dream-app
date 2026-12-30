@@ -379,4 +379,7 @@ export const PL_SETTINGS: Record<string, string> = {
   "{day}: {n} people, {new} new accounts, {paid} paid": "{day}: ludzie {n}, nowe konta {new}, zapłaciło {paid}",
   "{from} to {to}. Highest day: {n} people.": "{from} do {to}. Najlepszy dzień: ludzie {n}.",
   "Too many events: only the first 20,000 batches were counted.": "Za dużo zdarzeń: policzono tylko pierwsze 20 000 paczek.",
+  "On the web your phone’s calendar asks you. Add it once, and again if you change the time.": "W przeglądarce pyta cię kalendarz w telefonie. Dodaj go raz i jeszcze raz, gdy zmienisz godzinę.",
+  "Add it to my calendar": "Dodaj do mojego kalendarza",
+  "Add": "Dodaj",
 }

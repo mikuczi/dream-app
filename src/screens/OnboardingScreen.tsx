@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { Capacitor } from '@capacitor/core'
 import './OnboardingScreen.css'
 import { Aura, type AuraTone } from '../components/Aura'
 import { DoorLogo } from '../components/DoorLogo'
@@ -7,12 +6,10 @@ import { EyeSlider } from '../components/EyeSlider'
 import { OracleTalk } from '../components/OracleTalk'
 import { Words } from '../components/Glyphs'
 import { StylePicker } from '../components/StylePicker'
-import { SunDial } from '../components/SunDial'
 import { Tick } from '../components/Tick'
 import { canChooseStyle } from '../data/pictureStyles'
 import { haptic } from '../lib/haptics'
 import { t } from '../lib/i18n'
-import { askNotificationPermission } from '../lib/reminders'
 import type { DreamerProfile } from '../lib/dreamerProfile'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
 
@@ -45,7 +42,7 @@ interface OnboardingScreenProps {
   claimUsername?: (name: string) => Promise<'ok' | 'taken' | 'invalid' | 'offline'>
 }
 
-type StepId = 'welcome' | 'name' | 'oracle' | 'recall' | 'style' | 'reminders' | 'whatsapp' | 'ready'
+type StepId = 'welcome' | 'name' | 'oracle' | 'recall' | 'style' | 'whatsapp' | 'ready'
 
 /** From an eye that sleeps to one that is wide open */
 const RECALL = [
@@ -57,17 +54,7 @@ const RECALL = [
 ]
 
 /** A week of mornings, a door for each: lit means we ask */
-const FREQUENCIES: { id: ReminderFrequency; label: string; week: number[] }[] = [
-  { id: 'daily',    label: 'Every morning', week: [1, 1, 1, 1, 1, 1, 1] },
-  { id: 'few-days', label: 'Every third day', week: [1, 0, 0, 1, 0, 0, 1] },
-  { id: 'off',      label: 'Never',         week: [0, 0, 0, 0, 0, 0, 0] },
-]
-
-const NATIVE = Capacitor.isNativePlatform()
-/** On the web the morning question goes into the phone's calendar (api/reminder.js): a browser can't wake anyone */
-const calendarLink = (time: string, frequency: ReminderFrequency) => `/api/reminder?t=${encodeURIComponent(time)}&f=${frequency === 'few-days' ? 'few-days' : 'daily'}`
 const d = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
-const clock = (t: string) => t.replace(/^0/, '')
 
 /** One answer in a list */
 function Option({ on, onClick, label, sub, multi, delay }: { on: boolean; onClick: () => void; label: string; sub?: string; multi?: boolean; delay: number }) {
@@ -85,7 +72,9 @@ function Option({ on, onClick, label, sub, multi, delay }: { on: boolean; onClic
 export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, offerWhatsApp = true, claimUsername }: OnboardingScreenProps) {
   const steps = useMemo<StepId[]>(
     () => ['welcome', ...(hasAccount ? ['name' as const] : []), 'oracle', 'recall', ...(canChooseStyle ? ['style' as const] : []),
-      'reminders', ...(offerWhatsApp ? ['whatsapp' as const] : []), 'ready'],
+      // The wake-up time is no longer asked here: on the web its calendar file opened an empty tab mid-setup.
+      // It's asked later, once the first dream is in (WakeNudge on the journal) and in Settings.
+      ...(offerWhatsApp ? ['whatsapp' as const] : []), 'ready'],
     [hasAccount, offerWhatsApp],
   )
   const [index, setIndex] = useState(0)
@@ -98,12 +87,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   const [recall, setRecall] = useState<number | null>(null)
   const [profile, setProfile] = useState<DreamerProfile | undefined>()
   const [imageStyle, setImageStyle] = useState<string | undefined>()
-  const [frequency, setFrequency] = useState<ReminderFrequency | null>(null)
-  const [time, setTime] = useState('07:30')
-  const [notifNote, setNotifNote] = useState('')
-  const [notificationsAllowed, setNotificationsAllowed] = useState<boolean | undefined>(undefined)
-  /** Web: the time went into the phone's calendar */
-  const [inCalendar, setInCalendar] = useState<string | null>(null)
   const [dob, setDob] = useState('')
   const [whatsapp, setWhatsapp] = useState<boolean | null>(null)
   const [installing, setInstalling] = useState(false)
@@ -119,7 +102,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
     if (to < 0 || to >= steps.length) return
     setLeaving({ step, key: Date.now() })
     setIndex(to)
-    setNotifNote('')
   }
 
   function finish() {
@@ -129,8 +111,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       recall: recall ?? undefined,
       imageStyle,
       profile,
-      reminders: frequency ? { frequency, time } : undefined,
-      notificationsAllowed,
       dob: dob || undefined,
       platform: whatsapp ? 'whatsapp' : undefined,
     })
@@ -148,19 +128,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
         if (r === 'invalid') { setNameError(t('2 to 20 letters, numbers or underscores.')); return }
       }
     }
-    if (step === 'reminders' && frequency && frequency !== 'off' && notificationsAllowed === undefined) {
-      if (NATIVE) {
-        const ok = await askNotificationPermission()
-        setNotificationsAllowed(ok)
-        if (!ok) { setNotifNote(t('Notifications are off, so we can’t ask you. You can turn them on later in Settings.')); return }
-      } else setNotificationsAllowed(false)
-    }
-    // Web: "Ask me at 7:30" hands the phone a calendar event with an alert at that minute. Opened straight
-    // from the tap (before anything is awaited), so Safari doesn't block it.
-    if (step === 'reminders' && !NATIVE && frequency && frequency !== 'off' && inCalendar !== `${frequency} ${time}`) {
-      window.open(calendarLink(time, frequency), '_blank')
-      setInCalendar(`${frequency} ${time}`)
-    }
     if (step === 'ready') { finish(); return }
     go(index + 1)
   }
@@ -173,29 +140,16 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       case 'recall':    return recall === null ? { label: t('Not sure'), primary: false } : { label: t('Continue'), primary: true }
       case 'oracle':    return { label: t('Continue'), primary: true }
       case 'style':     return imageStyle ? { label: t('Continue'), primary: true } : { label: t('Decide later'), primary: false }
-      case 'reminders':
-        if (!frequency) return { label: t('Decide later'), primary: false }
-        if (frequency !== 'off' && NATIVE && notificationsAllowed === undefined) return { label: t('Ask me at {time}', { time: clock(time) }), primary: true }
-        if (frequency !== 'off' && !NATIVE && inCalendar !== `${frequency} ${time}`) return { label: t('Ask me at {time}', { time: clock(time) }), primary: true }
-        return { label: t('Continue'), primary: true }
       case 'whatsapp':  return whatsapp === null ? { label: t('Not now'), primary: false } : { label: t('Continue'), primary: true }
       case 'ready':     return { label: t('Open my journal'), primary: true }
     }
   })()
-
-  function wakeAt(t: string) {
-    setTime(t)
-    setNotifNote('')
-    if (!frequency || frequency === 'off') setFrequency('daily')
-  }
 
   // The light behind the questions: night at first, brighter the more you remember, and the hour you wake up
   const light: { tone: AuraTone; strength: number } = (() => {
     switch (step) {
       case 'recall':    return { tone: recall !== null && recall > 2 ? 'dusk' : 'night', strength: recall === null ? 0.6 : 0.34 + recall * 0.13 }
       case 'style':     return { tone: 'night', strength: 0.4 }
-      case 'reminders': return frequency === 'off' ? { tone: 'night', strength: 0.5 }
-        : { tone: time < '06:30' ? 'dusk' : time < '09:00' ? 'dawn' : 'morning', strength: 0.55 }
       case 'whatsapp':  return { tone: 'water', strength: 0.5 }
       case 'ready':     return { tone: 'dawn', strength: 0.9 }
       default:          return { tone: 'night', strength: 0.75 }
@@ -256,31 +210,6 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
             <div className="ob-answer rise" style={d(460)}><StylePicker value={imageStyle} onChange={setImageStyle} /></div>
           </>
         )
-      case 'reminders':
-        return (
-          <>
-            <h1 className="ob-q"><Words text={t('When do you wake up?')} /></h1>
-            <p className="ob-help rise" style={d(320)}>{NATIVE
-              ? t('Dreams fade within minutes, so we’ll ask right then.')
-              : t('Dreams fade within minutes. We’ll put the question in your phone’s calendar, right when you wake up.')}</p>
-            <div className="ob-answer rise" style={d(420)}>
-              <p className={`ob-clock ${frequency && frequency !== 'off' ? 'is-on' : ''}`} aria-hidden="true">
-                {frequency === 'off' ? t('Sleep in') : clock(time)}{!frequency && <small>{t('Drag the sun')}</small>}
-              </p>
-              <SunDial time={time} off={frequency === 'off'} onChange={wakeAt} />
-              <div className="ob-weeks" role="radiogroup" aria-label={t('How often we ask')}>
-                {FREQUENCIES.map(f => (
-                  <button key={f.id} role="radio" aria-checked={frequency === f.id} className={frequency === f.id ? 'is-on' : ''}
-                    onClick={() => { haptic('selection'); setFrequency(f.id); setNotifNote('') }}>
-                    <span className="ob-week" aria-hidden="true">{f.week.map((lit, i) => <i key={i} className={lit ? 'is-lit' : ''} />)}</span>
-                    <span>{t(f.label)}</span>
-                  </button>
-                ))}
-              </div>
-              {notifNote && <p className="ob-note" role="status">{notifNote}</p>}
-            </div>
-          </>
-        )
       case 'whatsapp':
         return (
           <>
@@ -299,9 +228,7 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
           <div className="ob-ready">
             <h1 className="ob-q"><Words text={hasAccount && username ? t('Sleep well, {name}.', { name: username }) : t('Sleep well.')} start={300} step={110} /></h1>
             <p className="ob-help rise" style={d(800)}>
-              {frequency && frequency !== 'off' && (notificationsAllowed || inCalendar)
-                ? NATIVE ? t('We’ll ask you at {time}.', { time: clock(time) }) : t('Your calendar will ask you at {time}.', { time: clock(time) })
-                : t('When you wake up, tap the microphone and just talk.')}
+              {t('When you wake up, tap the microphone and just talk.')}
             </p>
             {installSkipped && deferredPrompt && (
               <button className="ob-install" disabled={installing}
