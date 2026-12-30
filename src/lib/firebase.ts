@@ -4,9 +4,9 @@
 // ─────────────────────────────────────────────────────────
 import { Capacitor } from '@capacitor/core'
 import { initializeApp } from 'firebase/app'
-import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut, onAuthStateChanged, type User as FBUser } from 'firebase/auth'
+import { connectAuthEmulator, getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut, onAuthStateChanged, type User as FBUser } from 'firebase/auth'
 // signInWithPopup kept for potential future use
-import { initializeFirestore, getFirestore, doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion, writeBatch } from 'firebase/firestore'
+import { connectFirestoreEmulator, initializeFirestore, getFirestore, doc, setDoc, collection, query, getDocs, deleteDoc, onSnapshot, serverTimestamp, orderBy, where, limit, getDoc, updateDoc, increment, arrayUnion, writeBatch } from 'firebase/firestore'
 
 // Google sign-in runs on our own domain: vercel.json proxies /__/auth/* to
 // dream-app-42fba.firebaseapp.com. With the default firebaseapp.com authDomain the
@@ -53,6 +53,13 @@ try {
   }
 } catch (err) {
   console.error('[firebase] Firestore failed to initialise — running localStorage-only:', err)
+}
+
+// Testing on this computer only: `vite --mode emulators` with VITE_EMULATORS=1 talks to the Firebase emulators
+// (npx firebase-tools emulators:start --only auth,firestore), never to the real database
+if (import.meta.env.DEV && import.meta.env.VITE_EMULATORS === '1') {
+  if (auth) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  if (db) connectFirestoreEmulator(db, '127.0.0.1', 8085)
 }
 
 const VAPID_KEY = import.meta.env.VITE_FB_VAPID_KEY ?? ''

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import './SocialScreen.css'
 import { VoiceInput } from '../components/VoiceInput'
 import type { CommunityDream, CommunityUser } from '../data/mockCommunity'
@@ -36,7 +36,7 @@ interface SocialScreenProps {
   onFollow?: (targetUid: string, targetName: string, targetUsername: string) => void
   onViewProfile?: (uid: string) => void
   /** Opens other people's live stories in the story viewer */
-  onOpenStoryDeck?: (deck: { stories: CommunityDream[]; users: CommunityUser[]; startIndex: number }) => void
+  onOpenStoryDeck?: (deck: { stories: CommunityDream[]; users: CommunityUser[]; startIndex: number; onLike?: (story: CommunityDream, on: boolean) => void }) => void
   /** People this person doesn't want to see */
   blocked?: Set<string>
   onBlock?: (uid: string, name: string) => void
@@ -174,7 +174,8 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     const users: CommunityUser[] = queue.map(a => ({
       id: a.uid, name: a.name, initials: a.name.slice(0, 2).toUpperCase(), zodiac: '', viewed: false, avatar: a.photo,
     }))
-    if (onOpenStoryDeck) onOpenStoryDeck({ stories, users, startIndex: 0 })
+    // A heart in a story is the same like as on the wall: same count, and tapping again takes it off
+    if (onOpenStoryDeck) onOpenStoryDeck({ stories, users, startIndex: 0, onLike: (story, on) => likeFromStory.current(story, on) })
     else if (stories[0]) setFocusDream(stories[0])
   }
 
@@ -277,6 +278,12 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   }, [shownIds, currentUserId])
 
   const likeOf = (dream: CommunityDream) => liked[dream.id] ?? dbLikes[dream.id] ?? { on: dream.liked, count: dream.likes }
+  // The story viewer stays open while the wall redraws: it likes through the wall as it is now
+  const likeFromStory = useRef((_story: CommunityDream, _on: boolean) => {})
+  likeFromStory.current = (story, on) => {
+    const now = likeOf(story)
+    if (now.on !== on) toggleLike(story, now)
+  }
   function toggleLike(dream: CommunityDream, now = likeOf(dream)): boolean {
     const { on, count } = now
     setLiked(l => ({ ...l, [dream.id]: { on: !on, count: Math.max(0, count + (on ? -1 : 1)) } }))

@@ -66,41 +66,119 @@ function detectSymbols(transcript: string): string[] {
   return found.slice(0, 6)
 }
 
-function generateTitle(transcript: string): string {
-  if (!transcript.trim()) return 'Untitled Dream'
-  const t = transcript.toLowerCase()
+// ── Titles ────────────────────────────────────────────────
+// The first guess is only there until the reader names the dream (dream chat or reading). It never
+// takes the opening words in Title Case ("Śniło Grałem Zamiast Samochodu"): it drops "I dreamt that",
+// keeps the first thing that happened, and is written in sentence case in the dream's own language.
 
-  if (t.match(/\bfly(ing)?\b|\bfloat(ing)?\b|\bsoar(ing)?\b/))       return 'Rising Above'
-  if (t.match(/\bfall(ing)?\b|\bfell\b/))                             return 'The Long Fall'
-  if (t.match(/\bocean\b|\bwave\b/) && t.match(/\bstand\b|\bwalk\b/)) return 'At the Edge of the Ocean'
-  if (t.match(/\bocean\b|\bsea\b|\bunderwater\b/))                    return 'Beneath the Surface'
-  if (t.match(/\bchase\b|\bchased\b|\brunning.*away\b/))              return 'Running Through the Dark'
-  if (t.match(/\bhouse\b|\bhome\b/) && t.match(/\bchildre?n\b|\bchildhood\b|\bold\b/)) return 'The House I Once Knew'
-  if (t.match(/\bhouse\b|\bhome\b|\bhallway\b|\bcorridor\b/))         return 'The House With No Doors'
-  if (t.match(/\bschool\b|\bexam\b|\btest\b/))                        return 'The Exam I Never Took'
-  if (t.match(/\bforest\b|\btrees?\b|\bwoods?\b/))                    return 'Into the Forest'
-  if (t.match(/\bmirror\b|\breflect/))                                 return 'The Mirror'
-  if (t.match(/\bdead\b|\bdying\b|\bdeath\b/))                        return 'At the Edge'
-  if (t.match(/\bchildre?n\b|\bchildhood\b|\byoung\b.*\bself\b/))     return 'When I Was Small'
-  if (t.match(/\btrain\b|\bstation\b/))                               return 'The Train to Nowhere'
-  if (t.match(/\bfire\b|\bflame\b/))                                  return 'Everything on Fire'
-  if (t.match(/\bstars?\b|\bsky\b|\bspace\b/))                        return 'Among the Stars'
-  if (t.match(/\bstranger\b|\bunknown\b/))                            return 'Someone I Didn\'t Know'
-  if (t.match(/\bstuck\b|\bcouldn.t move\b|\bparalyz/))               return 'Frozen in Place'
-  if (t.match(/\blost\b|\bcouldn.t find\b/))                          return 'Something Lost'
-  if (t.match(/\bdeep\b.*\bwater\b|\bsink\b|\bdrown/))               return 'Sinking Down'
+type Lang = 'pl' | 'de' | 'en'
 
-  // Fall back: take first 4–5 meaningful words
-  const words = transcript.trim().split(/\s+/).filter(w => w.length > 3)
-  if (words.length >= 2) {
-    return words.slice(0, 4).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ')
+/** Which language the dream was told in, from its words */
+export function dreamLanguage(text: string): Lang {
+  const t = ` ${text.toLowerCase()} `
+  const pl = (t.match(/[ąćęłńśźż]/g)?.length ?? 0) + (t.match(/ (się|że|był|była|było|nie|jak|mnie|mi|jest|który|która|potem|bardzo) /g)?.length ?? 0) * 2
+  const de = (t.match(/[äöüß]/g)?.length ?? 0) + (t.match(/ (ich|und|nicht|dass|war|habe|mein|meine|der|die|das) /g)?.length ?? 0) * 2
+  const en = (t.match(/ (i|the|and|was|that|my|of|to|it|in) /g)?.length ?? 0) * 2
+  if (pl > en && pl >= de && pl > 0) return 'pl'
+  if (de > en && de > 0) return 'de'
+  return 'en'
+}
+
+// Ways of starting to tell a dream that say nothing about it
+// (\b only knows a–z, so "się" and "śnie" need their own word end)
+const END = '(?![\\p{L}\\p{N}])\\s*[,.:;–—-]?\\s*'
+const then = (words: string) => `(?:(?:${words})${END})?`
+const FILLER: RegExp[] = [
+  `(no|więc|okej|ok|dobra|so|okay|um+|uh+|well|also|ähm)${END}`,
+  `(dzisiaj|dziś|wczoraj|tej nocy|w nocy|ostatnio|last night|tonight|today|heute nacht|letzte nacht)${END}`,
+  `(mi\\s+)?(śniło|śnił|śniła|śniły|przyśniło|przyśnił|przyśniła)(\\s+mi)?\\s+się${END}${then('o tym,?\\s*że|że|jak|iż|o')}`,
+  `miał(em|am)\\s+(taki\\s+|dziwny\\s+|ciekawy\\s+)?sen${END}${then('w którym|o tym,?\\s*że|że|o')}`,
+  `(w|we)\\s+(moim\\s+|tym\\s+)?śnie${END}`,
+  `i\\s+(had\\s+(a|this|the)\\s+(\\w+\\s+)?dream|dreamt|dreamed|was dreaming)(\\s+last night)?${END}${then('that|about|of|where|in which')}`,
+  `in\\s+(my|the|this)\\s+dream${END}`,
+  `ich\\s+(habe\\s+geträumt|träumte|hatte\\s+(einen|so einen)\\s+traum)${END}${then('dass|von|wie')}`,
+  `im\\s+traum${END}`,
+].map(f => new RegExp(`^${f}`, 'iu'))
+
+/** The dream without "I dreamt that" and the like in front */
+export function withoutFiller(text: string): string {
+  let rest = text.trim()
+  for (let again = true; again;) {
+    again = false
+    for (const f of FILLER) {
+      const next = rest.replace(f, '')
+      if (next !== rest) { rest = next.trim(); again = true }
+    }
   }
-  return transcript.trim().slice(0, 40)
+  return rest
+}
+
+// Where the first thing that happened ends
+const CLAUSE_END = /[.!?;:,—–(]|\s(ale|a potem|i potem|potem|kiedy|gdy|bo|ponieważ|więc|but|and then|then|when|because|so|aber|und dann|dann|als|weil)\s/iu
+// Words a title doesn't end on
+const LOOSE_END = /^(i|a|w|we|z|ze|na|do|o|od|po|za|że|się|to|ten|ta|jak|i|the|an?|of|to|in|on|at|and|or|with|my|was|were|is|und|der|die|das|ein|eine|in|im|mit|zu|von|mein|meine)$/iu
+
+/** Sentence case: the first letter up, every other word as it was said (so GTA and Warszawa stay) */
+const sentenceCase = (words: string[]) => words.map((w, i) => (i === 0 ? w[0].toLocaleUpperCase() + w.slice(1) : w)).join(' ')
+
+const UNTITLED: Record<Lang, string> = { pl: 'Sen bez tytułu', de: 'Traum ohne Titel', en: 'Untitled dream' }
+
+/** The first guess at a title, from what was said: 2 to 6 words, in the dream's language */
+export function generateTitle(transcript: string): string {
+  const lang = dreamLanguage(transcript)
+  const told = withoutFiller(transcript.replace(/\s+/g, ' ').replace(/^["“„'«]+/, ''))
+  if (!told) return UNTITLED[lang]
+  const all = told.split(' ').filter(Boolean)
+  let words = told.split(CLAUSE_END)[0].trim().split(' ').filter(Boolean)
+  if (words.length < 2) words = all.slice(0, 5)
+  words = words.slice(0, 6)
+  while (words.length > 2 && LOOSE_END.test(words[words.length - 1])) words.pop()
+  words = words.map(w => w.replace(/[.,!?;:"“”„'«»)]+$/u, '')).filter(Boolean)
+  if (!words.length) return UNTITLED[lang]
+  const title = sentenceCase(words)
+  return title.length > 48 ? title.slice(0, 48).replace(/\s+\S*$/, '') : title
+}
+
+/**
+ * A title written by the reader, tidied: no quotation marks, no "Śniło mi się" in front, and in Polish
+ * (and German) not Every Word Capitalised. Names the dreamer said with a capital letter keep theirs.
+ */
+export function tidyTitle(title: string, transcript = ''): string {
+  let tidy = title.trim().replace(/^["“„'«]+|["”'»]+$/gu, '').replace(/\s+/g, ' ').replace(/[.]+$/, '').trim()
+  const lang = dreamLanguage(`${transcript} ${tidy}`)
+  const bare = withoutFiller(tidy)
+  if (bare && bare !== tidy && bare.split(' ').length >= 2) tidy = bare[0].toLocaleUpperCase() + bare.slice(1)
+  if (lang === 'en') return tidy
+  const words = tidy.split(' ')
+  const capital = (w: string) => /^\p{Lu}/u.test(w)
+  if (words.length < 2 || !words.slice(1).every(w => capital(w) || !/\p{L}/u.test(w))) return tidy
+  // Words the dreamer said with a capital letter inside a sentence are names: they keep it
+  const names = new Set((transcript.match(/(?<![.!?]\s|^)\b\p{Lu}[\p{L}]*/gu) ?? []).map(w => w.toLocaleLowerCase()))
+  return words.map((w, i) => {
+    if (i === 0 || w.length > 1 && w === w.toLocaleUpperCase()) return w
+    const low = w.toLocaleLowerCase()
+    return names.has(low.replace(/[^\p{L}]/gu, '')) ? w : low
+  }).join(' ')
+}
+
+/** A first guess made before the new rules: every first guess is replaced by a better one, typed titles never */
+export function betterQuickTitle(dream: Pick<Dream, 'title' | 'quickTitle' | 'transcript'>): string | null {
+  if (dream.quickTitle !== true || !dream.transcript?.trim()) return null
+  const guess = generateTitle(dream.transcript)
+  return guess !== dream.title && OLD_GUESS(dream.title, dream.transcript) ? guess : null
+}
+
+// The old first guesses: a fixed English phrase, or the first long words in Title Case
+const OLD_PHRASES = new Set(['Untitled Dream', 'Rising Above', 'The Long Fall', 'At the Edge of the Ocean', 'Beneath the Surface', 'Running Through the Dark', 'The House I Once Knew', 'The House With No Doors', 'The Exam I Never Took', 'Into the Forest', 'The Mirror', 'At the Edge', 'When I Was Small', 'The Train to Nowhere', 'Everything on Fire', 'Among the Stars', 'Someone I Didn\'t Know', 'Frozen in Place', 'Something Lost', 'Sinking Down'])
+function OLD_GUESS(title: string, transcript: string): boolean {
+  if (OLD_PHRASES.has(title)) return true
+  const words = transcript.trim().split(/\s+/).filter(w => w.length > 3)
+  return words.length >= 2 && title === words.slice(0, 4).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ')
 }
 
 /** The title a reading gives a dream. Only a first guess is replaced: a title somebody chose, or an older dream's, stays. */
-export function titleFromReading(dream: Pick<Dream, 'quickTitle'>, written: string): Pick<Dream, 'title' | 'quickTitle'> | null {
-  const title = written.trim()
+export function titleFromReading(dream: Pick<Dream, 'quickTitle'> & { transcript?: string }, written: string): Pick<Dream, 'title' | 'quickTitle'> | null {
+  const title = written.trim() ? tidyTitle(written, dream.transcript) : ''
   return dream.quickTitle && title ? { title, quickTitle: false } : null
 }
 

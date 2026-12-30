@@ -15,7 +15,7 @@ import { newestFirst, toSaved, type SavedPost, type SaveablePost } from './lib/s
 import { dreamBackground, feedPicture } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
 import { forgetPatterns, noticeFrom, patternNotices, rememberPatterns, type Notice } from './lib/notices'
-import { newDream, titleFromReading } from './lib/newDream'
+import { newDream, titleFromReading, betterQuickTitle } from './lib/newDream'
 import { takeFromSite, waitingFromSite } from './lib/fromSite'
 import { dreamsForPatterns, isPaid, isTester, PAYMENTS_OPEN } from './lib/plan'
 import { twinPictures } from './lib/reading'
@@ -160,6 +160,21 @@ export function App() {
     }
   }, [fbUser, dreams])
 
+  // Dreams still named by the old first guess ("Śniło Grałem Zamiast Samochodu") get the new one, on the
+  // dream and on its post. Only first guesses: a title somebody typed, or a reader wrote, stays.
+  const retitled = useRef(new Set<string>())
+  useEffect(() => {
+    if (!fbUser) return
+    for (const d of dreams) {
+      if (retitled.current.has(d.id)) continue
+      retitled.current.add(d.id)
+      const title = betterQuickTitle(d)
+      if (!title) continue
+      updateDream(d.id, { title })
+      if (fbUser && d.visibility !== 'private' && okToShare(title)) setFeedPostTitle(d.id, title).catch(() => {})
+    }
+  }, [fbUser, dreams]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const [appState, setAppState] = useState<AppState>(() => {
     const user = loadUser()
     if (!user) return 'login'
@@ -213,7 +228,7 @@ export function App() {
   const [focusDream,        setFocusDream]        = useState<Dream | null>(null)
   const [storyIndex,        setStoryIndex]        = useState<number | null>(null)
   // Other people's live stories (from the wall's story strip)
-  const [storyDeck,         setStoryDeck]         = useState<{ stories: CommunityDream[]; users: CommunityUser[]; startIndex: number } | null>(null)
+  const [storyDeck,         setStoryDeck]         = useState<{ stories: CommunityDream[]; users: CommunityUser[]; startIndex: number; onLike?: (story: CommunityDream, on: boolean) => void } | null>(null)
   const [myStories,         setMyStories]         = useState<Dream[]>([])
   const [circle,            setCircle]            = useState<DreamCircle>({ name: 'Inner Circle', color: '#f1e3cc', memberIds: [] })
   const [badgeFlags,        setBadgeFlags]        = useState<BadgeFlags>({ viewedConstellation: false, createdCircle: false })
@@ -1720,7 +1735,8 @@ export function App() {
           onOpenDream={story => { setStoryDeck(null); setOpenPost(story); setActiveView('social') }}
           me={fbUser?.uid}
           onBlock={(uid, name) => { setStoryDeck(null); void handleBlock(uid, name) }}
-          onLike={fbUser ? (story, on) => { setLike(story.id, fbUser.uid, on).catch(() => {}) } : undefined}
+          // The wall's own like: one like per person, and the wall shows it at once (SocialScreen)
+          onLike={fbUser ? (storyDeck.onLike ?? ((story, on) => { setLike(story.id, fbUser.uid, on).catch(() => {}) })) : undefined}
           onReply={fbUser ? handleStoryReply : undefined}
         />
       )}
