@@ -16,7 +16,7 @@ import { SafetyMenu } from '../components/SafetyMenu'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { okToShare } from '../lib/safety'
 import { dreamBackground, hasPicture, wallBackground } from '../lib/feedPicture'
-import { t } from '../lib/i18n'
+import { t, locale } from '../lib/i18n'
 
 interface SocialScreenProps {
   onOpenStory: (index: number) => void
@@ -58,9 +58,9 @@ const NOBODY = new Set<string>()
 /** "Shared 3h ago", or the day it was shared */
 function sharedWhen(d: CommunityDream) {
   if (d.createdAt && Date.now() - new Date(d.createdAt).getTime() > 7 * 86400_000) {
-    return `Shared ${new Date(d.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+    return t('Shared {when}', { when: new Date(d.createdAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) })
   }
-  return /ago$|now$/i.test(d.timeAgo) ? `Shared ${d.timeAgo.toLowerCase()}` : `Shared ${d.timeAgo} ago`
+  return /ago$|now$|temu$|teraz$/i.test(d.timeAgo) ? t('Shared {when}', { when: d.timeAgo.toLowerCase() }) : t('Shared {when} ago', { when: d.timeAgo })
 }
 
 type SocialTab = 'community' | 'circle'
@@ -647,14 +647,14 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               )}
               <p className="feed-detail-text">{focusDream.fullText ?? focusDream.text}</p>
               {focusDream.tags.length > 0 && (
-                <ul className="feed-detail-tags" aria-label="Themes">
+                <ul className="feed-detail-tags" aria-label={t('Themes')}>
                   {focusDream.tags.map(t => <li key={t}>{t}</li>)}
                 </ul>
               )}
               {!isMe && fUser && onViewProfile && (
                 <button className="feed-detail-more" onClick={() => { const uid = focusDream.userId; setFocusDream(null); setShowLikers(false); onViewProfile(uid) }}>
                   <PostAvatar name={fUser.name} photo={fUser.avatar} />
-                  <span className="feed-detail-more-label">More dreams from {fUser.name.split(' ')[0]}</span>
+                  <span className="feed-detail-more-label">{t('More dreams from {name}', { name: fUser.name.split(' ')[0] })}</span>
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
                 </button>
               )}

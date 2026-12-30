@@ -275,7 +275,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
 
           {onOpenDream && (
             <button className="story-open" onClick={e => { e.stopPropagation(); openDream() }}>
-              <span>Read the whole dream</span>
+              <span>{t('Read the whole dream')}</span>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>

@@ -237,4 +237,10 @@ export const PL_SOCIAL: Record<string, string> = {
   'Someone may be in danger': 'Ktoś może być w niebezpieczeństwie',
   'Spam or fake': 'Spam lub fałszywe konto',
   'Something else': 'Coś innego',
+  // Dream previews (merged from dream-previews)
+  'Read the whole dream': 'Przeczytaj cały sen',
+  'Shared {when}': 'Udostępniono {when}',
+  'Shared {when} ago': 'Udostępniono {when} temu',
+  'Themes': 'Motywy',
+  'More dreams from {name}': 'Więcej snów od {name}',
 }

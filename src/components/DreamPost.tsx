@@ -7,7 +7,8 @@ import { t } from '../lib/i18n'
 
 /** The mood in a word, as people would say it */
 export function moodWord(mood: string) {
-  return mood.charAt(0).toUpperCase() + mood.slice(1)
+  const word = t(mood.toLowerCase())
+  return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
 /** The start of a dream is cut on the wall: past this many letters it says there is more */
@@ -77,7 +78,7 @@ export function DreamPost({ dream, name, photo, onOpen, onProfile, ...actions }:
     <div className="post-words">
       <h3 className="post-title">{dream.title}</h3>
       <p className="post-text">{dream.text}</p>
-      {whole.length > CUT_AT && <span className="post-more">Read the whole dream</span>}
+      {whole.length > CUT_AT && <span className="post-more">{t('Read the whole dream')}</span>}
       {themes.length > 0 && <p className="post-themes">{themes.join(' · ')}</p>}
     </div>
   )
