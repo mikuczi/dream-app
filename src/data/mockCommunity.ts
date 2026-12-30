@@ -1,3 +1,4 @@
+import type { FeedPost } from '../types/dream'
 export interface CommunityUser {
   id: string
   name: string
@@ -123,3 +124,21 @@ export const FEED_DREAMS: CommunityDream[] = !DEMO ? [] : [
     liked: false, saved: false,
   },
 ]
+
+// The rest of a few invented dreams, so a demo wall shows a cut preview next to the whole dream
+const DEMO_MORE: Record<string, string> = {
+  s2: ' I picked one up and the me inside it was older, standing in a kitchen I have never seen. She looked straight at me and mouthed something. Then the mirrors drained away like water and I was on a beach at night, completely dry, holding one small piece of glass that was warm in my hand.',
+  f9: ' We walked along the rows together. Every plant she touched turned towards her. At the gate she pressed a seed into my palm and closed my fingers over it. I woke with my hand still in a fist.',
+}
+
+/** The invented dreams as posts on the wall, for a demo build that has no database */
+export const DEMO_WALL: FeedPost[] = !DEMO ? [] : FEED_DREAMS.map((d, i) => {
+  const who = DEMO_USERS.find(u => u.id === d.userId)
+  return {
+    id: d.id, dreamId: d.id, authorId: d.userId, authorName: who?.name ?? 'Dreamer', authorPhoto: who?.avatar,
+    title: d.title, transcript: d.text + (DEMO_MORE[d.id] ?? ''), mood: d.mood as FeedPost['mood'], tags: d.tags,
+    imageUrl: d.visual.match(/url\(([^)]+)\)/)?.[1], visibility: 'public', inStory: false,
+    createdAt: new Date(Date.now() - (i + 1) * 3 * 3600_000).toISOString(),
+    likeCount: d.likes, commentCount: d.comments,
+  }
+})
