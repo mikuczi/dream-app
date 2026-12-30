@@ -29,6 +29,10 @@ export interface CommunityDream {
   /** For Firestore-backed posts: author display info */
   authorName?: string
   authorPhoto?: string
+  /** The whole dream, when text is only its start */
+  fullText?: string
+  /** When it was shared, ISO */
+  createdAt?: string
 }
 
 // Invented people and dreams, only for looking at the design: they show only in a build made with

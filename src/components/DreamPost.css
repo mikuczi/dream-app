@@ -39,10 +39,15 @@
 .post-title { font-size: 17px; font-weight: 500; line-height: 1.3; letter-spacing: -0.01em; color: var(--text-primary); overflow-wrap: anywhere; }
 .post-text {
   margin-top: 4px; font-size: 15px; line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
+/* Says there is more than the cut start; the whole post opens it */
+.post-more { display: inline-block; margin-top: 6px; padding: 2px 0; font-size: 15px; font-weight: 500; color: var(--text-primary); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 4px; }
+.post-themes { margin-top: 8px; font-size: 14px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A dream without a picture is a text post: the words take the picture's place */
 .post.is-words .post-words { padding-top: 4px; }
 .post.is-words .post-title { font-size: 26px; font-weight: 300; line-height: 1.12; letter-spacing: -0.025em; }
 .post.is-words .post-text { margin-top: 10px; font-size: 17px; line-height: 1.5; -webkit-line-clamp: 6; }
+
+.post.is-words .post-more { margin-top: 10px; }

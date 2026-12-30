@@ -4,6 +4,14 @@ import { LazyPicture } from './LazyPicture'
 import { MoodMark } from './MoodMark'
 import './DreamPost.css'
 
+/** The mood in a word, as people would say it */
+export function moodWord(mood: string) {
+  return mood.charAt(0).toUpperCase() + mood.slice(1)
+}
+
+/** The start of a dream is cut on the wall: past this many letters it says there is more */
+const CUT_AT = 120
+
 /** The round photo of a person, or their initials */
 export function PostAvatar({ name, photo }: { name: string; photo?: string }) {
   return (
@@ -62,10 +70,14 @@ interface DreamPostProps extends Pick<PostActionsProps, 'liked' | 'likes' | 'sav
 /** One shared dream on the wall: the person, the picture from edge to edge, then the words. No box around it. */
 export function DreamPost({ dream, name, photo, onOpen, onProfile, ...actions }: DreamPostProps) {
   const picture = pictureIn(dream.visual)
+  const whole = dream.fullText ?? dream.text
+  const themes = [dream.mood && moodWord(dream.mood), ...dream.tags].filter(Boolean).slice(0, 4)
   const words = (
     <div className="post-words">
       <h3 className="post-title">{dream.title}</h3>
       <p className="post-text">{dream.text}</p>
+      {whole.length > CUT_AT && <span className="post-more">Read the whole dream</span>}
+      {themes.length > 0 && <p className="post-themes">{themes.join(' · ')}</p>}
     </div>
   )
   return (

@@ -19,6 +19,8 @@ interface StoryViewerProps {
   onReply?: (story: CommunityDream, text: string) => Promise<boolean>
   /** Opens the profile of the person whose story is playing */
   onOpenProfile?: (uid: string) => void
+  /** Opens the whole dream behind the story, with its comments */
+  onOpenDream?: (story: CommunityDream) => void
 }
 
 const STORY_DURATION = 6000 // ms per story
@@ -37,7 +39,7 @@ function isControlTouch(target: EventTarget | null) {
   return target instanceof Element && !!target.closest('.story-bottom, .story-header')
 }
 
-export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me, onBlock, onLike, onReply, onOpenProfile }: StoryViewerProps) {
+export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me, onBlock, onLike, onReply, onOpenProfile, onOpenDream }: StoryViewerProps) {
   const [current, setCurrent] = useState(startIndex)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -135,6 +137,8 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
     // A tap turns the page through the click on the tap zones below. Doing it here as well skipped a
     // story, and turned the page under somebody who tapped the heart.
     if (Math.abs(dy) > 80 && dy > 0) { onClose(); return }
+    // Swiping up opens the whole dream, like "see more" on a story
+    if (dy < -80 && Math.abs(dx) < 60 && onOpenDream) { suppressClick.current = true; openDream(); return }
     if (Math.abs(dx) > 50) { suppressClick.current = true; dx < 0 ? goNext() : goPrev(); setPaused(false); return }
     if (held > 400) suppressClick.current = true // they held the story to read it, that isn't a tap
     // resume timer from where we paused
@@ -157,6 +161,12 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
       setReplySent(sent ? 'Reply sent' : 'That reply didn’t go through')
       setTimeout(() => setReplySent(''), 2500)
     })
+  }
+
+  function openDream() {
+    if (!onOpenDream || !dream) return
+    onViewed(dream.id)
+    onOpenDream(dream)
   }
 
   function toggleLike() {
@@ -242,18 +252,32 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
       <div className="story-bottom">
       <div className="story-card-area">
         <div className="story-content-card">
-          {/* Tags */}
-          <div className="story-tags">
-            {dream.tags.map(t => (
-              <span key={t} className="story-tag">{t}</span>
-            ))}
+          {/* Tags, title and the start of the dream: a tap opens the whole dream */}
+          <div
+            className={`story-caption ${onOpenDream ? 'is-link' : ''}`}
+            role={onOpenDream ? 'button' : undefined}
+            tabIndex={onOpenDream ? 0 : undefined}
+            aria-label={onOpenDream ? `Open the dream ${dream.title}` : undefined}
+            onClick={onOpenDream ? e => { e.stopPropagation(); openDream() } : undefined}
+            onKeyDown={onOpenDream ? e => { if (e.key === 'Enter') openDream() } : undefined}
+          >
+            <div className="story-tags">
+              {dream.tags.map(t => (
+                <span key={t} className="story-tag">{t}</span>
+              ))}
+            </div>
+            <h2 className="story-title">{dream.title}</h2>
+            <p className="story-text">{dream.text}</p>
           </div>
 
-          {/* Title */}
-          <h2 className="story-title">{dream.title}</h2>
-
-          {/* Text */}
-          <p className="story-text">{dream.text}</p>
+          {onOpenDream && (
+            <button className="story-open" onClick={e => { e.stopPropagation(); openDream() }}>
+              <span>Read the whole dream</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+          )}
 
           {/* Stats */}
           {onLike && <div className="story-stats">
