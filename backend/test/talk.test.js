@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { cleanDreamer, dreamerBlock } from '../dreamer.js'
 import { buildUserMessage } from '../interpret.js'
 import { instructions, ORIGINAL } from '../readingGuide.js'
-import { cleanChat, chatMessages, validateOracle, validateTurn, oracleHandler, dreamChatHandler, askOracle, talkToDream, chatPerDay } from '../talk.js'
+import { cleanFacts, cleanChat, chatMessages, validateOracle, validateTurn, oracleHandler, dreamChatHandler, askOracle, talkToDream, chatPerDay } from '../talk.js'
 import { interpretDream, outputSchema } from '../interpret.js'
 import { cleanSaid } from '../analyzeRoute.js'
 
@@ -152,4 +152,12 @@ test('a reading through one school asks for that lens only, and uses what they s
   assert.doesNotMatch(seen.system, /^freudian:/m)
   assert.match(seen.messages[0].content, /<talked>\nHe is my brother\.\n<\/talked>$/)
   assert.deepEqual(cleanSaid(['  a <b> ', 3, '', 'c']), ['a b', 'c'])
+})
+
+test('the oracle also hands back the later answers already given, checked', () => {
+  const said = validateOracle({ remark: 'You carry the family.', question: 'Who sleeps near you?', facts: { birthDate: '1994-10-03', birthTime: '04:00', bornWhen: 'night', birthOrder: 'eldest', birthPlace: 'Gdynia', onMind: '', recurring: '', themes: ['falling', 'nope'] } })
+  assert.deepEqual(said.facts, { birthDate: '1994-10-03', birthTime: '04:00', bornWhen: 'night', birthOrder: 'eldest', birthPlace: 'Gdynia', themes: ['falling'] })
+  assert.equal(cleanFacts({ birthDate: '1994-02-30', birthTime: '25:00', bornWhen: 'x', birthOrder: '', birthPlace: '', onMind: '', recurring: '', themes: [] }), null)
+  assert.equal(cleanFacts({ birthDate: '2999-01-01' }), null)
+  assert.deepEqual(validateOracle({ remark: 'Hi there', question: 'Why?', facts: { birthDate: '', birthTime: '', bornWhen: '', birthOrder: '', birthPlace: '', onMind: '', recurring: '', themes: [] } }), { remark: 'Hi there', question: 'Why?' })
 })

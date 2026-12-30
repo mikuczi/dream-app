@@ -25,6 +25,10 @@ export interface DreamerProfile {
   /** The oracle's own follow-up question and the answer to it */
   more?: { q: string; a: string }
   bornWhen?: BornWhen
+  /** The clock time of birth when they said one, "23:40" */
+  bornAt?: string
+  /** Where they were born, as they said it ("Gdańsk", in Polish "Gdańsku") */
+  bornPlace?: string
   birthOrder?: BirthOrder
   onMind?: string
   recurring?: string
@@ -331,41 +335,159 @@ export function parseThemes(said: string): DreamTheme[] {
 /** The sentences of an answer, so a fact is only read from the sentence that states it */
 const sentences = (said: string) => said.toLowerCase().split(/(?<=[.!?;])\s+|\n+|,\s+(?=and |but |i |i'm |i’m )/)
 
-/** "I'm the eldest", "only child", "jestem najmłodsza": a birth order stated about themselves, never a sibling's */
+/** Lower case, no accents, straight apostrophes: "Jestem NAJSTARSZĄ" → "jestem najstarsza" */
+const plain = (s: string) => s.toLowerCase().replace(/[’`]/g, "'").replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+const COUNT: [RegExp, number][] = [
+  [/^(two|2|dwojga|dwoch|dwojki|dwie)$/, 2], [/^(three|3|trojga|trzech|trojki)$/, 3], [/^(four|4|czworga|czterech|czworki)$/, 4],
+  [/^(five|5|pieciorga|pieciu|piatki)$/, 5], [/^(six|6|szesciorga|szesciu|szostki)$/, 6],
+]
+const PLACE: [RegExp, number][] = [
+  [/^(first|1st|pierwsz\w*)$/, 1], [/^(second|2nd|drug\w*)$/, 2], [/^(third|3rd|trzec\w*)$/, 3], [/^(fourth|4th|czwart\w*)$/, 4], [/^(fifth|5th|piat\w*)$/, 5],
+]
+const numOf = (table: [RegExp, number][], w: string) => table.find(([re]) => re.test(w))?.[1]
+
+/** "the second of three": first, last or in between */
+function placeAmong(t: string): BirthOrder | null {
+  const m = /\b(?:i'?m|i am|i was|jestem|bylem|bylam|urodzil\w* sie jako)\s+(?:the\s+|an?\s+)?(\w+)\s+(?:child\s+|kid\s+|one\s+|dzieckiem\s+)?(?:of|out of|among|z|ze|sposrod)\s+(?:the\s+|my\s+|our\s+|naszej\s+)?(\w+)/.exec(t)
+  if (!m) return null
+  const at = numOf(PLACE, m[1]), of = numOf(COUNT, m[2])
+  if (!at || !of || at > of) return null
+  return at === 1 ? 'eldest' : at === of ? 'youngest' : 'middle'
+}
+
+/** "I have two younger brothers", "mam starszą siostrę": guessed from the brothers and sisters they say they have */
+function fromSiblings(t: string): BirthOrder | null {
+  const has = /\b(i have|i've got|i got|i've|mam|posiadam)\b/.test(t)
+  if (!has) return null
+  const younger = /\b(younger|little|baby) (brother|sister|sibling)s?\b|\bmlodsz\w* (brat|brata|braci|bracia|siostr\w*|rodzenstw\w*)|\b(brat|brata|braci|siostr\w*) mlodsz/.test(t)
+  const older = /\b(older|big|elder) (brother|sister|sibling)s?\b|\bstarsz\w* (brat|brata|braci|bracia|siostr\w*|rodzenstw\w*)|\b(brat|brata|braci|siostr\w*) starsz/.test(t)
+  if (younger && older) return 'middle'
+  if (younger) return 'eldest'
+  if (older) return 'youngest'
+  return null
+}
+
+/** "I'm the eldest", "the oldest of my siblings", "only child", "jestem najmłodsza", "z rodzeństwa jestem najstarszy",
+ * "I have two younger brothers": a birth order about themselves, never a sibling's */
 export function statedBirthOrder(said: string): BirthOrder | null {
+  const me = "(?:i'?m|i am|i was|i've always been|i have always been|being|as|me|myself)"
   for (const s of sentences(said)) {
-    const t = s.replace(/[’`]/g, "'")
-    if (/\b(an? |the )?only (child|kid)\b|\bno (brothers|sisters|siblings)\b|\bjedyna(k|czk)\w*/.test(t)) return 'only'
-    if (/\b(i'?m|i am|as|being)( the| a)? middle (child|one|kid|sibling)\b|\bśrodkow\w* (dzieck|z rodzeństwa)/.test(t)) return 'middle'
-    if (/\b(i'?m|i am|as|being) the (youngest|baby of the family)\b|\bjestem najmłodsz\w*/.test(t)) return 'youngest'
-    if (/\b(i'?m|i am|as|being) the (eldest|oldest|firstborn|first-born|first child)\b|\bjestem najstarsz\w*/.test(t)) return 'eldest'
+    const t = plain(s)
+    // Someone else is the oldest: "my sister is the oldest", "moja siostra jest najstarsza"
+    const other = /\b(my|our|his|her|moj\w*|nasz\w*)\s+(\w+\s+)?(brother|sister|sibling|brat\w*|siostr\w*)\s+(is|was|jest|byl\w*)\s+(the\s+)?(oldest|eldest|youngest|najstarsz|najmlodsz)/.test(t)
+    if (/\b(an? |the )?only (child|kid|son|daughter)\b|\bno (brothers|sisters|siblings)\b|\b(don't|do not|never) have (any )?(brothers|sisters|siblings)|\bjedyna(k|czk)\w*|\bnie mam (zadnego )?rodzenstwa|\bjedynym dzieckiem/.test(t)) return 'only'
+    const among = placeAmong(t)
+    if (among) return among
+    if (new RegExp(`\\b${me}\\s+(the\\s+|a\\s+)?(middle|in-between|in between) (child|one|kid|sibling|son|daughter)\\b`).test(t) || /\bjestem\s+(\w+\s+)?srodkow\w*|\bsrodkow\w* (dzieck\w*|z rodzenstwa)/.test(t)) return 'middle'
+    if (!other) {
+      if (new RegExp(`\\b${me}\\s+(also\\s+|actually\\s+)?(the\\s+)?(youngest|baby of the family|last born|last-born|younger one)\\b`).test(t)
+        || /\b(youngest|najmlodsz\w*) (of|out of|among|in|z|ze|w) (my |the |our |all |naszej |mojej )?(siblings|brothers|sisters|kids|children|family|two|three|four|five|\d|rodzenstwa|rodzinie|rodziny|dzieci|trojki|dwojki|czworki|trojga|dwojga|czworga)/.test(t)
+        || /\bjestem\s+(\w+\s+)?najmlodsz|\bnajmlodsz\w* (dzieckiem|corka|synem)|\bz rodzenstwa\s+(to\s+)?(ja\s+)?(jestem\s+)?najmlodsz/.test(t)) return 'youngest'
+      if (new RegExp(`\\b${me}\\s+(also\\s+|actually\\s+)?(the\\s+)?(eldest|oldest|older one|firstborn|first-born|first born|first child|first kid|first one|big (brother|sister))\\b`).test(t)
+        || /\b(eldest|oldest) (of|out of|among|in|from) (my |the |our |all )?(siblings|brothers|sisters|kids|children|family|two|three|four|five|\d)/.test(t)
+        || /\b(eldest|oldest) (sibling|child|kid|son|daughter)\b/.test(t) && /\b(i'?m|i am|i was)\b/.test(t)
+        || /\bjestem\s+(\w+\s+)?(najstarsz|pierworodn)|\b(najstarsz\w* z (rodzenstwa|naszej|mojej|dzieci|trojki|dwojki|czworki|trojga|dwojga|czworga))|\bnajstarsz\w* (dzieckiem|corka|synem)|\bz rodzenstwa\s+(to\s+)?(ja\s+)?(jestem\s+)?najstarsz|\burodzil\w* sie (jako )?pierwsz|\bpierworodn/.test(t)) return 'eldest'
+    }
+    const guessed = fromSiblings(t)
+    if (guessed) return guessed
   }
   return null
 }
 
-/** What else an open answer already tells: a birthday, the time of birth, birth order, dreams that come back */
-export interface WordsFacts { dob?: string; bornWhen?: BornWhen; birthOrder?: BirthOrder; themes?: DreamTheme[] }
+/** What else an open answer already tells: a birthday, the time and place of birth, birth order, dreams that come back */
+export interface WordsFacts { dob?: string; bornWhen?: BornWhen; bornAt?: string; bornPlace?: string; birthOrder?: BirthOrder; themes?: DreamTheme[]; recurring?: string; onMind?: string }
+
+/** "at 23:40", "at 4:15 am", "o 23", "o godzinie 4:30": the clock time of a birth, as HH:MM. Null without one. */
+export function clockOfBirth(s: string): string | null {
+  const t = plain(s)
+  const ampm = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)/.exec(t)
+  const plainClock = /\bborn\s+(?:at|around|about)\s+(\d{1,2})(?:[:.](\d{2}))?\b(?!\s*(?:years?|months?|weeks?))/.exec(t)
+    ?? /\b(?:at|around|about)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(?:o'?clock|in the (?:morning|evening|afternoon)|at night)/.exec(t)
+    ?? /\b(?:o|okolo|kolo)\s+(?:godzinie\s+)?(\d{1,2})(?:[:.](\d{2}))?\b(?!\s*(?:lat|rok|roku|\d))/.exec(t)
+  const hhmm = /\b(\d{1,2}):(\d{2})\b/.exec(t)
+  const m = ampm ?? hhmm ?? plainClock
+  if (!m) return null
+  let h = Number(m[1]); const min = Number(m[2] ?? 0)
+  if (ampm) { const pm = ampm[3].startsWith('p'); if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0 }
+  else if (h < 12 && /evening|night|afternoon|wiecz|w nocy|noca|po poludniu/.test(t)) h += 12 * Number(!/w nocy|night|noca/.test(t) || h >= 7)
+  if (h > 23 || min > 59) return null
+  return `${pad(h)}:${pad(min)}`
+}
+
+/** Where they were born, as they said it: "born in Gdańsk", "urodziłam się w Krakowie" (a capitalised place, not a year) */
+export function placeOfBirth(s: string): string | null {
+  const born = /\bborn\b|\b[Uu]rodzi\p{L}*/u.exec(s)
+  if (!born) return null
+  const after = s.slice(born.index + born[0].length, born.index + born[0].length + 80)
+  const places = after.matchAll(/\b(?:in|w|we)\s+([A-ZÀ-ÝĄĆĘŁŃÓŚŹŻ][\p{L}'-]+(?:[ -][A-ZÀ-ÝĄĆĘŁŃÓŚŹŻ][\p{L}'-]+)?)/gu)
+  for (const [, place] of places) {
+    // Months and days are not places
+    if (/^(January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Styczniu|Lutym|Marcu|Kwietniu|Maju|Czerwcu|Lipcu|Sierpniu|Wrześniu|Październiku|Listopadzie|Grudniu|Poniedziałek|Wtorek|Środę|Czwartek|Piątek|Sobotę|Niedzielę|Nocy)\b/i.test(place)) continue
+    return place
+  }
+  return null
+}
+
+/** The words around a phrase, cut to its own clause: "…and I keep dreaming that I'm falling" → "I keep dreaming that I'm falling" */
+function dreamClause(said: string, phrase: string): string | undefined {
+  const lower = said.toLowerCase()
+  const at = lower.indexOf(phrase)
+  if (at < 0) return undefined
+  const before = lower.slice(0, at)
+  const cut = Math.max(before.lastIndexOf('. '), before.lastIndexOf('! '), before.lastIndexOf('? '), before.lastIndexOf(', '), before.lastIndexOf(' and '), said.slice(0, at).lastIndexOf(' i '), said.slice(0, at).lastIndexOf(' a '))
+  const from = cut < 0 ? 0 : cut + (said.slice(cut).match(/^(\s\S+\s|\S\s)/)?.[0].length ?? 1)
+  const rest = said.slice(from)
+  const end = rest.search(/[.!?](\s|$)/)
+  const clause = (end < 0 ? rest : rest.slice(0, end + 1)).trim()
+  return clause ? clip(clause.charAt(0).toUpperCase() + clause.slice(1), 200) : undefined
+}
 
 export function factsFromWords(said: string, today = new Date()): WordsFacts {
   const out: WordsFacts = {}
   if (!said.trim()) return out
+  const original = said.split(/(?<=[.!?;])\s+|\n+/)
   for (const s of sentences(said)) {
     if (/\bborn\b|birthday|urodzi|urodzin/.test(s)) {
       const dob = parseBirthday(s, today)
       if (dob && !out.dob) out.dob = dob
-      // "born at night", "born at 4 in the morning": a time of day said with "born", not a year
-      // A clock time only counts with am/pm or minutes, so the day of a date ("21 May") is never read as 9 pm
+      // "born at night", "born at 4 in the morning", "urodziłem się o 23:40": a time of day said with "born", not a year
+      const at = /\bborn\b|urodzi/.test(s) ? clockOfBirth(s.replace(/\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/g, ' ')) : null
+      if (at && !out.bornAt) out.bornAt = at
       const clock = /\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b/.exec(s)
-      const when = /\bborn\b|urodzi/.test(s) ? parseBornWhen(clock ? clock[0] : s.replace(/\d+/g, ' ')) : null
-      if (when && when !== 'unknown' && !out.bornWhen && /(morning|afternoon|evening|night|dawn|dusk|noon|midnight|rano|wiecz|w nocy|nocą|po południu|\d\s*(am|pm|a\.m|p\.m)|\d:\d\d)/.test(s)) out.bornWhen = when
+      // "4:30 in the morning" is the morning to the person saying it, even if the books call it night
+      const saidPart = /\bborn\b|urodzi/.test(s) ? parseBornWhen(s.replace(/\d+/g, ' ')) : null
+      const byClock = at ? parseBornWhen(at) : null
+      const when = byClock && saidPart && saidPart !== 'unknown' && (saidPart === 'morning' ? Number(at!.slice(0, 2)) < 12 : true) && (saidPart !== 'morning' || byClock === 'night') ? (saidPart === 'morning' ? 'morning' : byClock)
+        : byClock ?? (/\bborn\b|urodzi/.test(s) ? parseBornWhen(clock ? clock[0] : s.replace(/\d+/g, ' ')) : null)
+      if (when && when !== 'unknown' && !out.bornWhen && (at || /(morning|afternoon|evening|night|dawn|dusk|noon|midnight|rano|wiecz|w nocy|nocą|po południu|północ)/.test(s))) out.bornWhen = when
     }
-    if (/dream|nightmare|śni|sen\b|sny\b|koszmar/.test(s)) {
+    if (/dream|nightmare|śni|sen\b|sny\b|snu\b|koszmar/.test(s)) {
       const t = parseThemes(s)
       if (t.length) out.themes = [...new Set([...(out.themes ?? []), ...t])]
+      // "I keep dreaming that…", "ciągle śni mi się…": the dream that comes back
+      const again = /keep (on )?(dreaming|having)|recurring|same dream|again and again|over and over|kept dreaming|ciągle (mi )?(się )?śni|wciąż (mi )?(się )?śni|często (mi )?(się )?śni|powtarza|ten sam sen|wraca(jący)? sen|sen,? który wraca/.exec(s)
+      if (!out.recurring && again) out.recurring = dreamClause(said, again[0])
     }
+  }
+  for (const s of original) {
+    if (/\bborn\b|urodzi/i.test(s)) { const place = placeOfBirth(s); if (place) { out.bornPlace = place; break } }
   }
   const order = statedBirthOrder(said)
   if (order) out.birthOrder = order
+  return out
+}
+
+/** Fills the questions still open with what was said, never over an answer already given */
+export function fillFacts(p: DreamerProfile, f: WordsFacts): DreamerProfile {
+  const out = { ...p }
+  if (!out.bornWhen && f.bornWhen) out.bornWhen = f.bornWhen
+  if (!out.bornAt && f.bornAt && (!p.bornWhen || p.bornWhen === f.bornWhen)) out.bornAt = f.bornAt
+  if (!out.bornPlace && f.bornPlace) out.bornPlace = f.bornPlace
+  if (!out.birthOrder && f.birthOrder) out.birthOrder = f.birthOrder
+  if (!out.themes?.length && f.themes?.length) out.themes = f.themes
+  if (!out.recurring && f.recurring) out.recurring = f.recurring
+  if (!out.onMind && f.onMind) out.onMind = f.onMind
   return out
 }
 
@@ -465,8 +587,10 @@ export const signName = (sign: ZodiacSign) => tr(sign[0].toUpperCase() + sign.sl
  */
 export function confirmLine(step: OracleStepId, p: DreamerProfile, dob?: string): string | null {
   switch (step) {
-    case 'birthday':   return dob && signOf(dob) ? tr('You were born on {date}, right?', { date: sayDate(dob) }) : null
+    case 'birthday':   return !(dob && signOf(dob)) ? null : p.bornPlace ? tr('You were born on {date} in {place}, right?', { date: sayDate(dob), place: p.bornPlace })
+      : tr('You were born on {date}, right?', { date: sayDate(dob) })
     case 'bornWhen':   return !p.bornWhen ? null : p.bornWhen === 'unknown' ? tr('Nobody knows what time you were born, right?')
+      : p.bornAt ? tr(({ morning: 'You were born at {time}, in the morning, right?', afternoon: 'You were born at {time}, in the afternoon, right?', evening: 'You were born at {time}, in the evening, right?', night: 'You were born at {time}, at night, right?' } as const)[p.bornWhen], { time: p.bornAt.replace(/^0(\d)/, '$1') })
       : tr(({ morning: 'You were born in the morning, right?', afternoon: 'You were born in the afternoon, right?', evening: 'You were born in the evening, right?', night: 'You were born at night, right?' } as const)[p.bornWhen])
     case 'birthOrder': return p.birthOrder ? tr(({ only: 'You’re an only child, right?', eldest: 'You’re the firstborn, right?', middle: 'You’re a middle child, right?', youngest: 'You’re the youngest, right?' } as const)[p.birthOrder]) : null
     case 'onMind':     return p.onMind ? tr('On your mind this month: “{said}” Still true?', { said: clip(p.onMind, 80) }) : null
@@ -576,6 +700,8 @@ export function cleanProfile(raw: unknown): DreamerProfile {
   const m = r.more as { q?: unknown; a?: unknown } | undefined
   if (m && typeof m.q === 'string' && typeof m.a === 'string' && m.a.trim()) p.more = { q: clip(m.q, 200), a: clip(m.a, 800) }
   if (BORN.includes(r.bornWhen as BornWhen)) p.bornWhen = r.bornWhen as BornWhen
+  if (typeof r.bornAt === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.bornAt)) p.bornAt = r.bornAt
+  const bornPlace = text(r.bornPlace, 60); if (bornPlace) p.bornPlace = bornPlace
   if (ORDERS.includes(r.birthOrder as BirthOrder)) p.birthOrder = r.birthOrder as BirthOrder
   const onMind = text(r.onMind, 600); if (onMind) p.onMind = onMind
   const recurring = text(r.recurring, 800); if (recurring) p.recurring = recurring

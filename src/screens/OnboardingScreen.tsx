@@ -10,6 +10,7 @@ import { Tick } from '../components/Tick'
 import { canChooseStyle } from '../data/pictureStyles'
 import { haptic } from '../lib/haptics'
 import { t } from '../lib/i18n'
+import { splitIntro } from '../lib/introSplit'
 import type { DreamerProfile } from '../lib/dreamerProfile'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
 
@@ -244,6 +245,8 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   /** Skipping halfway keeps what was already said */
   function keepPortrait(p: DreamerProfile, born?: string) {
     setProfile(Object.values(p).some(Boolean) ? p : undefined)
+    // A dream told in the intro is split out now, so it is ready in the journal when onboarding ends
+    if (p.about) void splitIntro(p.about)
     setDob(born ?? '')
     go(index + 1)
   }

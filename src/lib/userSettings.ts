@@ -37,6 +37,8 @@ export interface UserSettings {
   /** Others can find me in people search and in "people who dream like you". Missing = yes, like Instagram. */
   findable?: boolean
   updatedAt?: number
+  /** Dreams told in the onboarding intro that are already in the journal (lib/introSplit introDreamKey) */
+  introDreams?: string[]
   /** Set once onboarding is finished, so a second device skips it */
   onboardedAt?: number
 }

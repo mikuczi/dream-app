@@ -16,6 +16,7 @@ import { dreamBackground, feedPicture } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
 import { forgetPatterns, noticeFrom, patternNotices, rememberPatterns, type Notice } from './lib/notices'
 import { newDream, titleFromReading, betterQuickTitle } from './lib/newDream'
+import { splitIntro, introDreamKey } from './lib/introSplit'
 import { takeFromSite, waitingFromSite } from './lib/fromSite'
 import { dreamsForPatterns, isPaid, isTester, PAYMENTS_OPEN } from './lib/plan'
 import { twinPictures } from './lib/reading'
@@ -241,6 +242,11 @@ export function App() {
   const [newBadge,          setNewBadge]          = useState<{ name: string } | null>(null)
   const seenBadgeIds = useRef<Set<string>>(new Set(JSON.parse(localStorage.getItem(KEY_SEEN_BADGES) ?? '[]')))
   const [settings,          setSettings]          = useState<UserSettings>(loadLocalSettings)
+  // Read after a wait (the intro dream is saved once its split comes back)
+  const settingsNow = useRef(settings)
+  settingsNow.current = settings
+  const overlayNow = useRef(overlay)
+  overlayNow.current = overlay
   const [inviteFrom,        setInviteFrom]        = useState<string | null>(readInviteFrom)
   const [searchOpen,        setSearchOpen]        = useState(false)
   const [notifOpen,         setNotifOpen]         = useState(false)
@@ -661,6 +667,35 @@ export function App() {
     setActiveView('me') // the button said "Open my journal"
     // Chose WhatsApp in onboarding: go straight to connecting it (one-time code).
     if (data.platform === 'whatsapp') setOverlay('whatsapp')
+    // A dream told in "Tell me about yourself" is waiting in the journal
+    void saveIntroDreams(data.profile?.about)
+  }
+
+  /**
+   * The dreams told in the onboarding intro become dreams in the journal, like a recorded one (title, picture,
+   * then the reader names and reads it when it opens). Only the dream goes in, not what they said about themselves,
+   * and nothing when no dream was told. Each one is saved once: a reload or onboarding again doesn't add it twice.
+   */
+  async function saveIntroDreams(about?: string) {
+    if (!about?.trim()) return
+    const { dreams: told } = await splitIntro(about)
+    const done = new Set(settingsNow.current.introDreams ?? [])
+    const fresh = told.filter((text, i) => {
+      const key = introDreamKey(text)
+      return !done.has(key) && told.findIndex(x => introDreamKey(x) === key) === i
+        && !dreamsNow.current.some(d => d.transcript && introDreamKey(d.transcript) === key)
+    })
+    if (!fresh.length) return
+    updateSettings({ ...settingsNow.current, introDreams: [...done, ...fresh.map(introDreamKey)].slice(-20) })
+    const start = Date.now() - fresh.length * 1000
+    const saved = fresh.map((text, i) => newDream(text, new Date(start + i * 1000)))
+    saved.forEach(dream => saveNewDream(dream, { stay: true }))
+    // Nothing else open (WhatsApp, a new recording): the dream opens, where its picture and reading arrive
+    if (overlayNow.current === null) {
+      handleOpenDream(saved[saved.length - 1])
+      setSaveToast(saved.length === 1 ? t('The dream you told me is in your journal') : t('The dreams you told me are in your journal'))
+      setTimeout(() => setSaveToast(''), 4000)
+    }
   }
 
   /** Share a link that brings friends in (to your profile when you have one) */
@@ -1020,7 +1055,7 @@ export function App() {
     thankInviter()
   }
 
-  function saveNewDream(dream: Dream) {
+  function saveNewDream(dream: Dream, { stay = false }: { stay?: boolean } = {}) {
     addDream(dream)
     thankInviter()
     // No reminder on a day a dream was recorded; reschedule the next ones from today
@@ -1031,8 +1066,10 @@ export function App() {
     // The picture is still made straight away; the door stays until it arrives.
     if (settings.autoRead && mayUseAI(false) && HAS_SERVER) void runImage(dream)
     track('dream_saved')
-    setOverlay(null)
-    setActiveView('me')
+    if (!stay) {
+      setOverlay(null)
+      setActiveView('me')
+    }
     setNotifications(prev => [{
       id: Date.now().toString(),
       kind: 'saved',
