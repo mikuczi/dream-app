@@ -361,3 +361,19 @@
   from { opacity: 0; transform: translateX(-50%) translateY(8px); }
   to   { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
+
+/* The caption opens the whole dream */
+.story-caption { display: flex; flex-direction: column; gap: 10px; }
+.story-caption.is-link { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.story-caption.is-link:active { opacity: 0.8; }
+.story-caption.is-link .story-text { -webkit-line-clamp: 3; }
+
+/* A lamp pill under the words: the one clear way in */
+.story-open {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 14px 0 18px; border-radius: 999px;
+  background: var(--lamp); color: var(--on-lamp);
+  font-size: 15px; font-weight: 500;
+  -webkit-tap-highlight-color: transparent; transition: transform 0.15s ease;
+}
+.story-open:active { transform: scale(0.96); }

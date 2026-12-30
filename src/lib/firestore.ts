@@ -20,6 +20,7 @@ import { canFollow, repairPlan } from './followGraph'
 import { fold, findableKeys, rankPeople, searchKey, type FoundPerson } from './people'
 import type { QueryConstraint, Unsubscribe } from 'firebase/firestore'
 import { newestFirst, type SavedPost } from './savedPosts'
+import { DEMO_WALL } from '../data/mockCommunity'
 
 // ── User profile ──────────────────────────────────────────
 
@@ -159,7 +160,7 @@ export function subscribePublicFeed(
   count = 30,
   onUpdate: (posts: FeedPost[]) => void,
 ): Unsubscribe {
-  if (!db) { onUpdate([]); return () => {} }
+  if (!db) { onUpdate(DEMO_WALL.slice(0, count)); return () => {} }
   let loaded = false
   const q = query(
     collection(db, 'feed'),
@@ -395,7 +396,7 @@ export function subscribeSavedPosts(uid: string, onUpdate: (posts: SavedPost[]) 
 
 /** One shared dream by id, when I may still see it (null when it was removed or made private) */
 export async function fetchFeedPost(postId: string): Promise<FeedPost | null> {
-  if (!db) return null
+  if (!db) return DEMO_WALL.find(p => p.id === postId) ?? null
   const snap = await getDoc(doc(db, 'feed', postId)).catch(() => null)
   const p = snap?.exists() ? (snap.data() as FeedPost) : null
   return p && (p.visibility as string) !== 'hidden' ? p : null

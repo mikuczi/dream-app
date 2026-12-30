@@ -237,6 +237,8 @@ export function App() {
   // Dreams saved from the wall (users/{uid}/saved), and one to open on the wall from Bookmarks
   const [savedPosts,        setSavedPosts]        = useState<SavedPost[]>([])
   const [openSaved,         setOpenSaved]         = useState<SavedPost | null>(null)
+  // Someone else's dream to open on the wall, from a story
+  const [openPost,          setOpenPost]          = useState<CommunityDream | null>(null)
   const [peopleTab,         setPeopleTab]         = useState<PeopleTab | null>(null)
   // Opened profiles, the last one on top: from a profile you can go on to the people in its lists, and back
   const [profiles,          setProfiles]          = useState<string[]>([])
@@ -1340,6 +1342,8 @@ export function App() {
           onToggleSave={handleToggleSave}
           openSaved={openSaved}
           onOpenedSaved={() => setOpenSaved(null)}
+          openPost={openPost}
+          onOpenedPost={() => setOpenPost(null)}
         />}
         {activeView === 'circle'      && <DreamCircleScreen circle={circle} dreams={dreams} myName={user?.name} currentUid={fbUser?.uid} currentName={user?.name} onFollowUser={(uid, name) => handleFollow(uid, name, '')} onOpenProfile={openProfile} onUpdate={c => { setCircle(c); if (fbUser) saveDefaultCircle(fbUser.uid, c).catch(() => {}); if (c.memberIds.length > 0) setBadgeFlags(f => ({ ...f, createdCircle: true })) }} onBack={() => setActiveView('social')} />}
         {activeView === 'me'          && (
@@ -1694,6 +1698,13 @@ export function App() {
             startIndex={storyIndex}
             onClose={() => setStoryIndex(null)}
             onViewed={() => {}}
+            onOpenDream={story => {
+              setStoryIndex(null)
+              // My own story opens in my journal, someone else's on the wall
+              const mine = story.userId === myUserId ? dreams.find(d => d.id === story.id) : undefined
+              if (mine) { handleOpenDream(mine); return }
+              setOpenPost(story); setActiveView('social')
+            }}
           />
         )
       })()}
@@ -1706,6 +1717,7 @@ export function App() {
           onOpenProfile={openProfile}
           onClose={() => setStoryDeck(null)}
           onViewed={() => {}}
+          onOpenDream={story => { setStoryDeck(null); setOpenPost(story); setActiveView('social') }}
           me={fbUser?.uid}
           onBlock={(uid, name) => { setStoryDeck(null); void handleBlock(uid, name) }}
           onLike={fbUser ? (story, on) => { setLike(story.id, fbUser.uid, on).catch(() => {}) } : undefined}

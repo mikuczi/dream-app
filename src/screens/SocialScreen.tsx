@@ -9,8 +9,9 @@ import type { DreamCircle } from './DreamCircleScreen'
 import { setLike, fetchLikeStates, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed, fetchFeedPost } from '../lib/firestore'
 import type { SavedPost, SaveablePost } from '../lib/savedPosts'
 import { buildStoryStrip } from '../lib/storyStrip'
-import { DreamPost, PostActions, PostAvatar } from '../components/DreamPost'
+import { DreamPost, PostActions, PostAvatar, moodWord } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
+import { MoodMark } from '../components/MoodMark'
 import { SafetyMenu } from '../components/SafetyMenu'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { okToShare } from '../lib/safety'
@@ -47,9 +48,20 @@ interface SocialScreenProps {
   /** A saved dream to open, from Bookmarks */
   openSaved?: SavedPost | null
   onOpenedSaved?: () => void
+  /** Someone's dream to open, from a story */
+  openPost?: CommunityDream | null
+  onOpenedPost?: () => void
 }
 
 const NOBODY = new Set<string>()
+
+/** "Shared 3h ago", or the day it was shared */
+function sharedWhen(d: CommunityDream) {
+  if (d.createdAt && Date.now() - new Date(d.createdAt).getTime() > 7 * 86400_000) {
+    return `Shared ${new Date(d.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+  }
+  return /ago$|now$/i.test(d.timeAgo) ? `Shared ${d.timeAgo.toLowerCase()}` : `Shared ${d.timeAgo} ago`
+}
 
 type SocialTab = 'community' | 'circle'
 
@@ -69,10 +81,12 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
     liked: false, saved: false,
     authorName: p.authorName,
     authorPhoto: p.authorPhoto,
+    fullText: p.transcript,
+    createdAt: p.createdAt,
   }
 }
 
-export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, followers = [], onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock, onFindPeople, savedIds, onToggleSave, openSaved, onOpenedSaved }: SocialScreenProps) {
+export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, myAvatar, myStories = [], dreams = [], circle, onManageCircle, currentUserId, currentUserName, followingSet, followers = [], onFollow, onViewProfile, onOpenStoryDeck, blocked = NOBODY, onBlock, onFindPeople, savedIds, onToggleSave, openSaved, onOpenedSaved, openPost, onOpenedPost }: SocialScreenProps) {
   const [viewedSet,       setViewedSet]       = useState<Set<string>>(new Set())
   const [socialTab,       setSocialTab]       = useState<SocialTab>('community')
   // My taps on hearts, with the number they left. The saved number goes up a moment later, so adding to it would count twice.
@@ -304,6 +318,19 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     })
     return () => { cancelled = true }
   }, [openSaved]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opened from a story: show it at once, then the post as it is now (the whole dream, the counts)
+  useEffect(() => {
+    if (!openPost) return
+    let cancelled = false
+    const onWall = [...allFeed, ...allCircleFeed].find(d => d.id === openPost.id)
+    setFocusDream(onWall ?? openPost)
+    onOpenedPost?.()
+    if (!onWall) fetchFeedPost(openPost.id).catch(() => null).then(post => {
+      if (!cancelled && post) setFocusDream(now => now?.id === post.id ? feedPostToCommunityDream(post) : now)
+    })
+    return () => { cancelled = true }
+  }, [openPost]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const renderPost = (dream: CommunityDream) => {
     const isMe = dream.userId === 'me' || dream.userId === currentUserId
@@ -611,8 +638,26 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               {picture && actions}
               {picture && likedBy}
               <h2 className="feed-detail-title">{focusDream.title}</h2>
-              <p className="feed-detail-text">{focusDream.text}</p>
-              {focusDream.tags.length > 0 && <p className="feed-detail-tags">{focusDream.tags.join(', ')}</p>}
+              {(focusDream.mood || focusDream.timeAgo) && (
+                <p className="feed-detail-meta">
+                  {focusDream.mood && <><MoodMark mood={focusDream.mood} size={18} /><span>{moodWord(focusDream.mood)}</span></>}
+                  {focusDream.mood && focusDream.timeAgo && <span aria-hidden="true">·</span>}
+                  {focusDream.timeAgo && <span>{sharedWhen(focusDream)}</span>}
+                </p>
+              )}
+              <p className="feed-detail-text">{focusDream.fullText ?? focusDream.text}</p>
+              {focusDream.tags.length > 0 && (
+                <ul className="feed-detail-tags" aria-label="Themes">
+                  {focusDream.tags.map(t => <li key={t}>{t}</li>)}
+                </ul>
+              )}
+              {!isMe && fUser && onViewProfile && (
+                <button className="feed-detail-more" onClick={() => { const uid = focusDream.userId; setFocusDream(null); setShowLikers(false); onViewProfile(uid) }}>
+                  <PostAvatar name={fUser.name} photo={fUser.avatar} />
+                  <span className="feed-detail-more-label">More dreams from {fUser.name.split(' ')[0]}</span>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                </button>
+              )}
               {!picture && actions}
               {!picture && likedBy}
 
