@@ -435,7 +435,7 @@ export const PL_LIB: Record<string, string> = {
   'A full week of dreams logged.': 'Cały tydzień zapisanych snów.',
   'One week of dreams — your subconscious is speaking': 'Tydzień snów. Twoja podświadomość mówi',
   'Last night': 'Ostatniej nocy',
-  'On {day}': 'W: {day}',
+  'On {day}': '{day}',
   'On {date}': '{date}',
   'It felt {how}.': 'Było {how}.',
   'It felt {how} every time.': 'Za każdym razem było {how}.',
