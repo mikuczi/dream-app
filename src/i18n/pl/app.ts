@@ -16,6 +16,8 @@ export const PL_APP: Record<string, string> = {
   "Your dream has been read": "Twój sen został odczytany",
   "You and {friend} each got {n} readings and {n} pictures": "Ty i {friend} dostajecie po {n} odczytań i {n} obrazów",
   "Dream saved. Only you can see it": "Sen zapisany. Widzisz go tylko ty",
+  "The dream you told me is in your journal": "Sen, który mi opowiedziałeś, jest już w twoim dzienniku",
+  "The dreams you told me are in your journal": "Sny, które mi opowiedziałeś, są już w twoim dzienniku",
   "{n} dreams saved. Only you can see them": "{n} sen zapisany. Widzisz go tylko ty|{n} sny zapisane. Widzisz je tylko ty|{n} snów zapisanych. Widzisz je tylko ty",
   "Saved and shared": "Zapisane i udostępnione",
   "Saved": "Zapisane",

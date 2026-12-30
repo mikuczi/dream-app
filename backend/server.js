@@ -21,6 +21,7 @@ import { interpretDream }  from './interpret.js'
 import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
 import { astroHandler, readAgainstSky } from './astroReading.js'
 import { oracleHandler, dreamChatHandler, askOracle, talkToDream } from './talk.js'
+import { introSplitHandler, splitIntro } from './introSplit.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
 import { forgetImageHandler, imageHandler } from './imageRoute.js'
 import { anyMakerReady, makeDreamImage } from './pictureMakers.js'
@@ -335,6 +336,12 @@ app.post('/oracle', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)
   verifyToken: token => adminAuth.verifyIdToken(token),
   ...talkUsage('oracle'),
   ask: input => askOracle(input, undefined, { onSpent: spent => costs.talk(spent) }),
+}))
+// "Tell me about yourself" split up: a dream told in it goes into the journal when onboarding ends
+app.post('/intro-split', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), introSplitHandler({
+  verifyToken: token => adminAuth.verifyIdToken(token),
+  ...talkUsage('intro'),
+  split: input => splitIntro(input, undefined, { onSpent: spent => costs.talk(spent) }),
 }))
 app.post('/dream-chat', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), dreamChatHandler({
   verifyToken: token => adminAuth.verifyIdToken(token),
