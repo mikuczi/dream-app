@@ -4,6 +4,7 @@ import { createHmac, generateKeyPairSync, createSign } from 'node:crypto'
 import { verifyStripe } from '../api/_lib/stripe.js'
 import { receiptEmail, sendEmail, welcomeEmail, supportEmail } from '../api/_lib/emails.js'
 import { verifyIdToken } from '../api/_lib/idToken.js'
+import { OPTIONS as welcomeOptions, POST as welcomePost } from '../api/email/welcome.js'
 
 test('stripe signature: right secret passes, wrong or old fails', () => {
   const body = '{"x":1}', secret = 'whsec_t', t = 1_800_000_000
@@ -58,4 +59,17 @@ test('sign-in token: a token signed by a Google key for our project passes, othe
   await assert.rejects(verifyIdToken(make({ ...good, aud: 'other' }), { fetchImpl, now, project: 'proj' }))
   await assert.rejects(verifyIdToken(make({ ...good, exp: now / 1000 - 1 }), { fetchImpl, now, project: 'proj' }))
   await assert.rejects(verifyIdToken(make(good, 'nope'), { fetchImpl, now, project: 'proj' }))
+})
+
+test('welcome email: the iPhone app may ask for it, other addresses may not', async () => {
+  const from = origin => new Request('https://speakwithdreams.com/api/email/welcome', { method: 'OPTIONS', headers: { origin } })
+  const ok = welcomeOptions(from('capacitor://localhost'))
+  assert.equal(ok.status, 204)
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'capacitor://localhost')
+  assert.match(ok.headers.get('access-control-allow-headers'), /authorization/i)
+  assert.equal(welcomeOptions(from('https://example.com')).headers.get('access-control-allow-origin'), null)
+  // Without a sign-in nothing is sent, and the app can read the answer
+  const no = await welcomePost(new Request('https://speakwithdreams.com/api/email/welcome', { method: 'POST', headers: { origin: 'capacitor://localhost' } }))
+  assert.equal(no.status, 401)
+  assert.equal(no.headers.get('access-control-allow-origin'), 'capacitor://localhost')
 })

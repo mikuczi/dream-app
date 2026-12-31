@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './RecordingScreen.css'
 import { SpokenWords } from '../components/SpokenWords'
+import { TypeSwitch } from '../components/SayOrType'
 import { VoiceRings } from '../components/VoiceRings'
 import { PROBLEM_TEXT, VoiceProblem } from '../components/VoiceProblem'
 import { useVoice } from '../hooks/useVoice'
@@ -41,13 +42,16 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
   const [safe, setSafe] = useState(Boolean(stored))
   const [serverCan, setServerCan] = useState(false)
   const [sheet, setSheet] = useState<Sheet>(null)
+  /** The dream typed instead of told; null while talking */
+  const [typed, setTyped] = useState<string | null>(null)
   const words = useRef<HTMLDivElement>(null)
   const { start, stop, cancel, ended } = voice
 
   useEffect(() => { void serverWritesDown().then(setServerCan) }, [phase])
 
   const begin = useCallback((language?: string) => {
-    if (canTranscribe) (keeper.current ??= new Keeper(owner)).next()
+    // On the iPhone there is no sound to keep, but the words are kept the same way
+    ;(keeper.current ??= new Keeper(owner)).next()
     void start(language)
   }, [start, owner])
   useEffect(() => { if (!stored) begin() }, [begin, stored])
@@ -151,7 +155,18 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
     again(id)
   }
 
+  function type() {
+    haptic('selection')
+    setTyped(said ? `${said} ` : '') // the first words said stay
+    cancel()
+  }
+
   function close() {
+    if (typed !== null) {
+      if (typed.trim()) setSheet({ kind: 'discard' })
+      else { forget(); onCancel() }
+      return
+    }
     if (phase === 'empty' && canRetry && safe) { cancel(); onCancel(); return } // it waits in the journal
     if (said || (parts.current.length > 0 && soundHeard)) setSheet({ kind: 'discard' })
     else { cancel(); forget(); onCancel() }
@@ -159,6 +174,10 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
 
   // Heard, but the words didn't come through (no connection, for example): the recording is still here
   const canRetry = phase === 'empty' && soundHeard && parts.current.some(p => p.audio)
+
+  // Offered at the start and when nothing was heard, not in the middle of a long dream
+  const canType = !writing && !stored && (phase === 'empty' ? !canRetry
+    : recording && !parts.current.length && said.length < 60 && (voice.seconds < 15 || !soundHeard))
 
   const heading = writing ? t('Writing it down…')
     : phase === 'empty' && stored ? t('This dream is waiting for its words.')
@@ -171,14 +190,14 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
     : t('Take your time. Pauses are fine.')
 
   return (
-    <div className="recording-screen">
+    <div className={`recording-screen ${typed !== null ? 'is-typing' : ''}`}>
       <VoiceRings level={voice.level} active={recording && voice.state === 'listening'} centerY={0.36} className="recording-rings" />
 
       <header className="recording-top">
         <button className="glass glass-circle" onClick={close} aria-label={t('Close')}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13" /></svg>
         </button>
-        {voice.languages.length > 1 && !voice.problem && (recording || phase === 'paused') && (
+        {typed === null && voice.languages.length > 1 && !voice.problem && (recording || phase === 'paused') && (
           <div className="recording-languages" role="radiogroup" aria-label={t('Language you speak')}>
             {voice.languages.map(l => (
               <button key={l.id} role="radio" aria-checked={l.id === voice.language} className={l.id === voice.language ? 'is-on' : ''}
@@ -188,7 +207,16 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
         )}
       </header>
 
-      {voice.problem && !kept ? (
+      {typed !== null ? (
+        <div className="recording-type">
+          <textarea className="recording-type-field" value={typed} onChange={e => setTyped(e.target.value)} autoFocus
+            placeholder={t('Write it the way you’d tell it.')} aria-label={t('Write your dream')} />
+          <div className="recording-type-actions">
+            {!typed.trim() && <TypeSwitch typing onClick={() => { setTyped(null); again() }} />}
+            <button className="btn-primary" disabled={!typed.trim()} onClick={() => { haptic('medium'); forget(); onDone(typed.trim()) }}>{t('Save dream')}</button>
+          </div>
+        </div>
+      ) : voice.problem && !kept ? (
         <VoiceProblem problem={voice.problem} onRetry={() => again()} onWrite={text => { cancel(); forget(); onDone(text) }} />
       ) : (
         <>
@@ -208,6 +236,7 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
             {recording && !writing && voice.stuck && <p className="recording-note" role="status">{t('The words are late, but I’m recording. Keep talking.')}</p>}
             {phase === 'empty' && stored && !writing && <p className="recording-note">{new Date(stored.at).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}, {clock(stored.seconds)}</p>}
             {recording && !writing && serverCan && !voice.stuck && !said && !voice.waiting && <p className="recording-note">{t('OpenAI writes it down. We don’t keep the recording.')}</p>}
+            {canType && <TypeSwitch typing={false} onClick={type} />}
             {recording && !writing && <p className="recording-time">{clock(voice.seconds)}</p>}
             {writing && said && <p className="recording-note" role="status">{t('Writing it down…')}</p>}
             {phase === 'empty' ? (
@@ -234,8 +263,8 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
           <div className="sheet" role="dialog" aria-modal="true">
             {sheet.kind === 'discard' && <>
               <p className="sheet-title">{t('Throw this dream away?')}</p>
-              <p className="sheet-sub">{t('Nothing you said will be kept.')}</p>
-              <button className="btn-primary" onClick={() => setSheet(null)}>{phase === 'empty' ? t('Keep it') : t('Keep recording')}</button>
+              <p className="sheet-sub">{typed !== null ? t('Nothing you wrote will be kept.') : t('Nothing you said will be kept.')}</p>
+              <button className="btn-primary" onClick={() => setSheet(null)}>{typed !== null ? t('Keep writing') : phase === 'empty' ? t('Keep it') : t('Keep recording')}</button>
               <button className="btn-quiet is-danger" onClick={() => { cancel(); forget(); onCancel() }}>{t('Throw away')}</button>
             </>}
             {sheet.kind === 'language' && <>

@@ -18,6 +18,7 @@ import { HAS_STORE, managePlan, restorePlan } from '../lib/store'
 import { fetchPublicProfile } from '../lib/firestore'
 import type { DeleteResult } from '../lib/deleteAccount'
 import { SITE } from '../lib/site'
+import { ASKS_ABOUT_AI } from '../lib/aiPermission'
 import { BIRTH_PLACES } from '../data/birthPlaces'
 import { t } from '../lib/i18n'
 
@@ -57,6 +58,7 @@ interface SettingsScreenProps {
 
 const NATIVE = Capacitor.isNativePlatform()
 // The iPhone app only talks about readings once there is a server to write them
+const PLANS = !NATIVE || PAYMENTS_OPEN
 const READINGS = !NATIVE || Boolean(import.meta.env.VITE_BACKEND_URL)
 
 const openPage = (path: string) => window.open(`${SITE}${path}`, '_blank', 'noopener')
@@ -233,8 +235,9 @@ export function SettingsScreen({
           )
         })()}
 
-        <Group title={t('Your plan')} delay={150}>
-          <Row label={tester ? t('Tester') : paid ? 'Premium' : t('Free')} sub={tester ? t('No limits') : t('As many dreams as you like')} />
+        {/* The first iPhone version has nothing to buy, so it doesn't speak of plans */}
+        <Group title={PLANS || paid ? t('Your plan') : t('What’s included')} delay={150}>
+          <Row label={!PLANS && !paid ? t('Dreams') : tester ? t('Tester') : paid ? 'Premium' : t('Free')} sub={tester ? t('No limits') : t('As many dreams as you like')} />
           {READINGS && <Row label={t('AI readings')} sub={paid ? t('For every dream') : t('{n}, then 1 a month', { n: FREE_READINGS })} />}
           <Row label={t('Patterns')} sub={paid ? t('From all your dreams') : t('From the last {n} days', { n: FREE_PATTERN_DAYS })} />
           {storePlan && <Row label={t('Change or cancel')} sub={t('Opens your Apple account')} onClick={() => void managePlan()} />}
@@ -286,10 +289,17 @@ export function SettingsScreen({
         )}
 
         {READINGS && <Group title={t('Readings')} delay={240}
-          note={t("As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.")}>
-          <Row label={t('Talk about each dream')} sub={autoRead ? t('The reader starts the chat and the picture is made after every recording') : t('Only when I ask')}>
+          note={ASKS_ABOUT_AI
+            ? t("Claude, an AI by Anthropic, gets the dream's words, date and mood, whether it was lucid, what you say in the chat, and your birthday and portrait if you gave them. Higgsfield makes the pictures from the title and words, or OpenAI if Higgsfield can't. Your name and email aren't sent.")
+            : t("As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.")}>
+          {ASKS_ABOUT_AI && (
+            <Row label={t('Let an AI read my dreams')} sub={settings.aiSharing === 'yes' ? t('You said yes') : settings.aiSharing === 'no' ? t('You said no. Nothing is sent') : t('We’ll ask before the first one')}>
+              <Toggle label={t('Let an AI read my dreams')} on={settings.aiSharing === 'yes'} onChange={v => onChangeSettings({ ...settings, aiSharing: v ? 'yes' : 'no' })} />
+            </Row>
+          )}
+          {!(ASKS_ABOUT_AI && settings.aiSharing === 'no') && <Row label={t('Talk about each dream')} sub={autoRead ? t('The reader starts the chat and the picture is made after every recording') : t('Only when I ask')}>
             <Toggle label={t('Talk about each dream')} on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
-          </Row>
+          </Row>}
         </Group>}
 
         {canChooseStyle && (

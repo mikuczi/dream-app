@@ -1,5 +1,6 @@
 import { canSignIn } from '../lib/canSignIn'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import './MeScreen.css'
 import type { Dream, User } from '../types/dream'
 import { getZodiacElement, ZODIAC_DREAM_DESCRIPTIONS } from '../utils/astro'
@@ -68,11 +69,19 @@ function exportDreams(dreams: Dream[], userName?: string) {
       notes: d.notes ?? '',
     })),
   }
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const name = `my-dreams-${new Date().toISOString().slice(0, 10)}.json`
+  const text = JSON.stringify(data, null, 2)
+  // The iPhone app can't download a file, so it opens the share sheet: Save to Files, Mail, AirDrop
+  if (Capacitor.isNativePlatform()) {
+    navigator.share({ files: [new File([text], name, { type: 'application/json' })] })
+      .catch(err => { if ((err as Error).name !== 'AbortError') console.error('[export] could not share the file:', err) })
+    return
+  }
+  const blob = new Blob([text], { type: 'application/json' })
   const url  = URL.createObjectURL(blob)
   const a    = document.createElement('a')
   a.href     = url
-  a.download = `my-dreams-${new Date().toISOString().slice(0, 10)}.json`
+  a.download = name
   a.click()
   URL.revokeObjectURL(url)
 }

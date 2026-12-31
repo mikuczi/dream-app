@@ -21,6 +21,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { InterpretError } from './interpret.js'
 import { cleanDreamer, dreamerBlock, SIGNS } from './dreamer.js'
 import { FRAMEWORKS } from './lenses.js'
+import { spoken } from './polish.js'
 
 const MODEL = process.env.CHAT_MODEL || process.env.ANALYSIS_MODEL || 'claude-opus-5-5'
 const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-fable-5-2', 'claude-fable-5-1'])
@@ -148,6 +149,18 @@ export const OPEN_RULE = `They have just told you this dream and have not said a
 - tags: 3 to 7 key symbols from the dream, lowercase single words or short phrases in the dream's language.
 - support_note: an empty string, unless the dream mentions self-harm, suicide, abuse or a crisis in waking life; then one gentle sentence suggesting they talk to someone they trust or a local support line.`
 
+/** From this many words on a dream counts as long, and the reader asks who the people in it are before reading it */
+export const LONG_DREAM_WORDS = 120
+
+export const isLongDream = transcript => transcript.split(/\s+/).filter(Boolean).length >= LONG_DREAM_WORDS
+
+/** Added for long dreams only. Miki, 31 December 2026: many names in a long dream, ask who is who first. */
+export const PEOPLE_RULE = `This is a long dream. Before you read anything into it, look at the people in it who are called by a name or a nickname. Count only those you can't place: not the ones the dream, the portrait or an earlier chat already explains ("my sister Ola", "my boss Marek"), not the dreamer, not famous people, saints or characters from books and films, not pets, towns or brands. If one name appears in several forms ("Kasia", "Kasią"), it is one person. Speech recognition may have misheard a name: write it the way it appears most often.
+- If three or more are left, and you have not asked about them yet, your reply does only one thing: one short warm sentence that the dream is full of people, then ask who they are to them, naming each one (at most six: the ones who matter most in the dream). For example: "That's a full house. Who are Ola, Marek and Bartek to you?" Here the question may be longer than 16 words. Say nothing about what the dream means yet.
+- If fewer are left, carry on as usual.
+- When they have answered, use it: from then on read the dream through who these people are to them. If they explained only some, or don't want to say, carry on with what you have and don't ask again.
+- When they tell you who people are, learned gets one fact for each person, with the name ("Marek is their former boss"), up to 6.`
+
 const TURN_PROPS = {
   reply: { type: 'string' },
   reading: { type: 'string', enum: ['none', ...SCHOOLS] },
@@ -229,7 +242,7 @@ export function validateTurn(raw, start = false) {
   const turn = {
     reply,
     reading: SCHOOLS.includes(raw?.reading) ? raw.reading : null,
-    learned: (Array.isArray(raw?.learned) ? raw.learned : []).map(l => text(l, 160)).filter(l => l.length > 3).slice(0, 3),
+    learned: (Array.isArray(raw?.learned) ? raw.learned : []).map(l => text(l, 160)).filter(l => l.length > 3).slice(0, 6),
   }
   if (!start) return turn
   const title = text(raw?.title, 80).replace(/^["“'«]+|["”'»]+$/g, '')
@@ -268,7 +281,7 @@ export async function askOracle({ about, sign }, client = new Anthropic(), { onS
   const once = schema => ask(client, {
     model: MODEL, max_tokens: 1500,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
-    system: ORACLE_SYSTEM,
+    system: spoken(ORACLE_SYSTEM, about),
     messages: [{ role: 'user', content: oracleMessage({ about, sign }) }],
   }, onSpent)
   let raw
@@ -288,7 +301,8 @@ export async function talkToDream(clean, client = new Anthropic(), { onSpent } =
   const raw = await ask(client, {
     model: MODEL, max_tokens: 1500,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: clean.start ? OPEN_SCHEMA : TURN_SCHEMA } },
-    system: clean.start ? `${CHAT_SYSTEM}\n\n${OPEN_RULE}` : CHAT_SYSTEM,
+    system: spoken([CHAT_SYSTEM, clean.start && OPEN_RULE, isLongDream(clean.dream.transcript) && PEOPLE_RULE].filter(Boolean).join('\n\n'),
+      clean.dream.transcript, clean.messages.filter(m => m.role !== 'dream').map(m => m.text).join(' ')),
     messages,
   }, onSpent)
   let parsed

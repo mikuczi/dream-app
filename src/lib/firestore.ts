@@ -416,6 +416,15 @@ export function subscribePostComments(postId: string, onUpdate: (comments: Comme
   }, err => console.warn('[comments] could not load:', err.code))
 }
 
+/** What I wrote under a shared dream, oldest first. Empty where the comments are only for the author's circle. */
+export async function fetchMyComments(postId: string, uid: string): Promise<Comment[]> {
+  if (!db) return []
+  const snap = await getDocs(query(collection(db, 'feed', postId, 'comments'), where('userId', '==', uid), limit(50))).catch(() => null)
+  return (snap?.docs ?? [])
+    .map(d => { const c = d.data(); return { id: d.id, userId: uid, userName: c.userName || 'You', text: c.text ?? '', createdAt: c.createdAt ?? '' } })
+    .sort((x, y) => x.createdAt.localeCompare(y.createdAt))
+}
+
 /** Who liked a shared dream, newest first, live */
 export function subscribePostLikes(postId: string, onUpdate: (likes: PostLike[]) => void): Unsubscribe {
   if (!db) return () => {}

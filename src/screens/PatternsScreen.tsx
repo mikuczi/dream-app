@@ -166,7 +166,7 @@ function Older({ n, onPlan }: { n: number; onPlan?: () => void }) {
   if (n <= 0) return null
   return (
     <p className="pt-older">
-      {t('Free patterns look at your last {days} days.', { days: FREE_PATTERN_DAYS })} {plural(n, 'One older dream is still in your journal.', '{n} older dreams are still in your journal.')}
+      {onPlan ? t('Free patterns look at your last {days} days.', { days: FREE_PATTERN_DAYS }) : t('Patterns look at your last {days} days.', { days: FREE_PATTERN_DAYS })} {plural(n, 'One older dream is still in your journal.', '{n} older dreams are still in your journal.')}
       {onPlan && <button onClick={onPlan}>{t('See Premium')}</button>}
     </p>
   )

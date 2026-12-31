@@ -1,4 +1,9 @@
 .add-dreams { height: 100%; overflow-y: auto; background: var(--bg); padding: calc(var(--top) + 56px) 20px 0; scroll-padding: calc(var(--top) + 56px) 0 calc(env(safe-area-inset-bottom, 0px) + 112px); }
+/* What scrolls up fades out before it reaches the clock */
+.add-dreams::before {
+  content: ''; display: block; position: sticky; top: calc(-1 * (var(--top) + 56px)); z-index: 2; pointer-events: none;
+  height: calc(var(--top) + 56px); margin: calc(-1 * (var(--top) + 56px)) -20px 0; background: linear-gradient(var(--bg) 72%, transparent);
+}
 .add-dreams-back { position: absolute; top: var(--top); left: 16px; z-index: 3; }
 .add-dreams h1 { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.035em; }
 .add-dreams-sub { margin-top: 14px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }

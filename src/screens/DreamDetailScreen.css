@@ -386,7 +386,7 @@
 .dd-bottom { height: 1px; }
 
 .dc-bar { flex: none; padding: 10px 16px calc(10px + var(--safe-area-bottom)); border-top: 1px solid var(--border); background: var(--bg); }
-.dc-bar .sot-switch { min-height: 28px; }
+.dc-bar .sot-switch { min-height: 34px; font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   .dc-msg, .dd-school { animation: none; }

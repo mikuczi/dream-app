@@ -39,7 +39,7 @@ export const LENSES = {
   freudian: {
     prompt: `freudian: the unmasking. Voice: sharp, direct, a detective reading a disguise. Short sentences.
   - gist: one sentence that names what the dream might be disguising.
-  - wish: the hidden wish, stated plainly, starting with "A wish to". Under 20 words.
+  - wish: the hidden wish, stated plainly, starting the way "A wish to" would start in their language. Under 20 words.
   - disguises: 2 to 4 pairs of something dreamt and what it may stand for, each with the dream-work that made the disguise: condensation (several things pressed into one), displacement (feeling moved onto something minor), symbolisation (an idea shown as a picture) or reversal (turned into its opposite). dreamt and stands_for under 8 words each.
   - day_residue: 1 sentence on what from the day before might have set the dream off. If the dream gives no clue, name the kind of moment it could have been.
   - censored: 1 sentence on what the dream was careful never to show.`,
@@ -57,7 +57,7 @@ export const LENSES = {
   symbolic: {
     prompt: `symbolic: the dictionary. Voice: learned and concrete, like a well-kept dream book.
   - gist: one sentence on what the symbols say together.
-  - symbols: the 2 to 4 strongest images. For each: symbol (1 to 3 words), lore (1 or 2 entries: source is a real, broad tradition such as Artemidorus, the Talmud, Ibn Sirin, the Duke of Zhou dream book, European folk dream books, Hindu tradition or folklore; meaning is what it meant there in under 15 words; never invent quotes, books or page numbers), for_you: what it may mean in this dream, under 20 words.
+  - symbols: the 2 to 4 strongest images. For each: symbol (1 to 3 words), lore (1 or 2 entries. If the image is in <lore>: source is the name from there, short and in their language, and meaning is what it says there in under 15 words. If it isn't: source is "A common link" in their language and meaning is what most people connect with such a thing while awake; never call that a belief, a tradition or a dream book, and never make up a saying), for_you: what it may mean in this dream, under 20 words.
   - thread: 1 or 2 sentences tying the symbols together.`,
     schema: obj({ gist: str, symbols: list(obj({ symbol: str, lore: list(obj({ source: str, meaning: str })), for_you: str })), thread: str }),
     clean: p => ({
@@ -70,7 +70,7 @@ export const LENSES = {
   },
 
   neuroscience: {
-    prompt: `neuroscience: the lab notes. Voice: plain and factual, short sentences, no metaphors, no poetry. Say "research suggests"; never claim a single cause.
+    prompt: `neuroscience: the lab notes. Voice: plain and factual, short sentences, no metaphors, no poetry. Say "research suggests" (in their language); never claim a single cause.
   - gist: one sentence on what the brain was most likely sorting.
   - processes: 2 or 3 processes that may have been at work, each with kind (memory: consolidating recent memories; emotion: processing feelings in REM sleep; threat: rehearsing a danger; association: linking new and old memories; problem: working on an unsolved problem), from_dream (the detail it shows in, under 8 words) and text (1 to 2 sentences).
   - stage: the sleep stage the dream most likely came from (rem, nrem or unclear) and why, in 1 sentence.

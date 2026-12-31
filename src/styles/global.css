@@ -324,7 +324,7 @@ input, textarea {
 /* ── Badge unlock toast ─────────────────────────────────── */
 .app-badge-toast {
   position: absolute;
-  top: 60px;
+  top: max(60px, calc(var(--safe-area-top) + 8px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;

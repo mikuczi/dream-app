@@ -72,6 +72,9 @@ export function localSplit(about: string): IntroSplit {
 async function askServer(about: string): Promise<IntroSplit> {
   const base = backend()
   if (!base) throw new Error('not_connected')
+  // On the iPhone nothing goes to an AI before they said yes; the app's own rules split it then
+  const { mayUseAI } = await import('./aiPermission')
+  if (!(await mayUseAI(false))) throw new Error('no_permission')
   const { idToken } = await import('./analyze')
   const token = await idToken()
   const res = await fetch(`${base}/intro-split`, {

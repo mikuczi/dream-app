@@ -406,4 +406,5 @@ export const PL_ONBOARDING: Record<string, string> = {
   'Recent dreams': 'Ostatnie sny',
   'Dream tip': 'Rada na sen',
   'Record your first dream to see your weekly digest.': 'Nagraj pierwszy sen, żeby zobaczyć tygodniowy przegląd.',
+  "Say it out loud or write it down, before it fades. Every dream stays private until you share it.": "Powiedz to na głos albo zapisz, zanim zblednie. Każdy sen zostaje prywatny, dopóki go nie udostępnisz.",
 }

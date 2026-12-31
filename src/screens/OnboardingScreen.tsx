@@ -163,7 +163,7 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
         return (
           <>
             <h1 className="ob-q"><Words text={t('So, where were you?')} start={120} /></h1>
-            <p className="ob-help rise" style={d(480)}>{t('Say it out loud before it fades. Every dream stays private until you share it.')}</p>
+            <p className="ob-help rise" style={d(480)}>{t('Say it out loud or write it down, before it fades. Every dream stays private until you share it.')}</p>
             <div className="ob-door rise" style={d(300)}><DoorLogo size={360} /></div>
           </>
         )

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './SayOrType.css'
 import { VoiceInput } from './VoiceInput'
 import { t } from '../lib/i18n'
@@ -20,13 +20,36 @@ interface Props {
   onLive?: (words: string) => void
 }
 
+/** Between talking and typing: a button people can see, not a line of small text */
+export function TypeSwitch({ typing, onClick }: { typing: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="sot-switch" onClick={onClick}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+        {typing
+          ? <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>
+          : <><rect x="2.5" y="6" width="19" height="12.5" rx="2.5" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8" /></>}
+      </svg>
+      {typing ? t('Speak instead') : t('Type instead')}
+    </button>
+  )
+}
+
 /** Answer by voice first, with typing one tap away for when talking isn't possible */
 export function SayOrType({ value, onChange, onSaid, label, placeholder, line = false, sendLabel, autoStart = false, onLive }: Props) {
   const [typing, setTyping] = useState(false)
   const [said, setSaid] = useState('')
+  const box = useRef<HTMLDivElement>(null)
   // A one-line answer keeps what was heard here, so it shows after speaking
   const shown = line ? said : value
   const set = (v: string) => { if (line) setSaid(v); else onChange(v) }
+
+  // The keyboard takes half the screen: the box moves back into what is left of it
+  useEffect(() => {
+    if (!typing) return
+    const show = () => box.current?.scrollIntoView({ block: 'nearest' })
+    window.addEventListener('resize', show)
+    return () => window.removeEventListener('resize', show)
+  }, [typing])
 
   function send() {
     const words = shown.trim()
@@ -36,7 +59,7 @@ export function SayOrType({ value, onChange, onSaid, label, placeholder, line = 
   }
 
   return (
-    <div className={`sot ${typing ? 'is-typing' : ''}`}>
+    <div className={`sot ${typing ? 'is-typing' : ''}`} ref={box}>
       {typing ? (
         <div className="sot-type">
           {line ? (
@@ -54,7 +77,7 @@ export function SayOrType({ value, onChange, onSaid, label, placeholder, line = 
           onChange={v => { if (!sendLabel) set(v) }}
           onSaid={words => { if (line) setSaid(words); onSaid?.(words) }} />
       )}
-      <button className="sot-switch" onClick={() => setTyping(t => !t)}>{typing ? t('Speak instead') : t('Type instead')}</button>
+      <TypeSwitch typing={typing} onClick={() => setTyping(on => !on)} />
     </div>
   )
 }

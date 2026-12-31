@@ -1,4 +1,4 @@
-.me-screen { height: 100%; background: var(--bg); overflow: hidden; }
+.me-screen { position: relative; height: 100%; background: var(--bg); overflow: hidden; }
 .me-scroll { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: var(--nav-clearance); }
 .me-scroll::-webkit-scrollbar { display: none; }
 
@@ -17,7 +17,7 @@
 .me-find svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 
 /* Stays at the top while the journal scrolls under it */
-.me-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 24px; padding: calc(var(--top) - 34px) 20px 0; margin-top: -8px; background: var(--bg); }
+.me-tabs { position: sticky; top: var(--safe-area-top); z-index: 5; display: flex; gap: 24px; padding: 14px 20px 0; margin-top: -8px; background: var(--bg); }
 .me-tabs button { position: relative; height: 48px; font-size: 17px; font-weight: 500; color: var(--text-tertiary); }
 .me-tabs button[aria-selected=true] { color: var(--text-primary); }
 

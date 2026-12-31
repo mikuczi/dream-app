@@ -6,6 +6,9 @@ import { VoiceInput } from '../components/VoiceInput'
 import { SafetyMenu } from '../components/SafetyMenu'
 import type { CommunityDream, CommunityUser } from '../data/mockCommunity'
 import { t } from '../lib/i18n'
+import type { Comment } from '../types/dream'
+import { fetchMyComments } from '../lib/firestore'
+import { timeAgo } from '../lib/postResponses'
 
 interface StoryViewerProps {
   stories: CommunityDream[]
@@ -17,7 +20,8 @@ interface StoryViewerProps {
   me?: string
   onBlock?: (uid: string, name: string) => void
   onLike?: (story: CommunityDream, liked: boolean) => void
-  onReply?: (story: CommunityDream, text: string) => Promise<boolean>
+  /** Sends a reply. Gives back the comment it became, or null when it couldn't be sent. */
+  onReply?: (story: CommunityDream, text: string) => Promise<Comment | null>
   /** Opens the profile of the person whose story is playing */
   onOpenProfile?: (uid: string) => void
   /** Opens the whole dream behind the story, with its comments */
@@ -33,6 +37,12 @@ function loadFlags(key: string): Record<string, boolean> {
 function storeFlags(key: string, flags: Record<string, boolean>) {
   try { localStorage.setItem(key, JSON.stringify(flags)) } catch { /* private mode */ }
 }
+
+/**
+ * My replies to each story, kept while the app is open. A follower can't read the comments under a circle
+ * dream, not even their own, so this is what shows them that the reply is there.
+ */
+const myReplies = new Map<string, Comment[]>()
 
 // Touches that start on the card, the reply bar or the header are for those
 // controls, not for the story's tap-to-advance / hold-to-pause gestures.
@@ -50,8 +60,11 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
   const [taps, setTaps] = useState<Record<string, boolean>>({})
   const likedAtStart = (d: CommunityDream) => onLike ? Boolean(d.liked) : Boolean(likedBefore[d.id])
   const [replyText, setReplyText] = useState('')
-  const [replySent, setReplySent] = useState('')
+  const [replies, setReplies] = useState<Comment[]>([])
+  const [problem, setProblem] = useState('')
   const [inputFocused, setInputFocused] = useState(false)
+  // The story waits while somebody writes to it, also with the keyboard away and the reply not sent yet
+  const writing = inputFocused || replyText.trim() !== ''
   const rafRef     = useRef<number>(0)
   const startRef   = useRef(performance.now())
   const pausedAt   = useRef(0)
@@ -63,6 +76,9 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
   useEffect(() => { if (!onLike) storeFlags(LIKES_KEY, { ...likedBefore, ...taps }) }, [taps]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const dream = stories[current]
+  /** The story on the screen when an answer comes back */
+  const here = useRef(dream?.id)
+  here.current = dream?.id
   const user  = users.find(u => u.id === dream?.userId)
 
   const goNext = useCallback(() => {
@@ -86,13 +102,32 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
 
   useEffect(() => setPaused(false), [current])
 
+  // What I already wrote to this story. A reply that wasn't sent belongs to the story it was written to.
+  const storyId = dream?.id
+  const canReply = Boolean(onReply)
+  useEffect(() => {
+    setReplyText('')
+    setProblem('')
+    setReplies(myReplies.get(storyId) ?? [])
+    if (!me || !canReply || !storyId) return
+    let live = true
+    void fetchMyComments(storyId, me).then(saved => {
+      const sent = myReplies.get(storyId) ?? []
+      const all = [...saved, ...sent.filter(c => !saved.some(s => s.id === c.id))]
+      if (!all.length) return
+      myReplies.set(storyId, all)
+      if (live) setReplies(all)
+    })
+    return () => { live = false }
+  }, [storyId, me, canReply])
+
   // Animate progress bar
   useEffect(() => {
     setProgress(0)
     startRef.current = performance.now()
 
     function tick() {
-      if (paused || inputFocused) { rafRef.current = requestAnimationFrame(tick); return }
+      if (paused || writing) { rafRef.current = requestAnimationFrame(tick); return }
       const elapsed = performance.now() - startRef.current
       const p = Math.min(elapsed / STORY_DURATION, 1)
       setProgress(p)
@@ -105,7 +140,7 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
 
     rafRef.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafRef.current)
-  }, [current, paused, goNext])
+  }, [current, paused, writing, goNext])
 
   // Keyboard
   useEffect(() => {
@@ -122,6 +157,13 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
 
   function handleTouchStart(e: React.TouchEvent) {
     suppressClick.current = false
+    if (inputFocused && !isControlTouch(e.target)) {
+      // A tap beside the reply puts the keyboard away, it doesn't turn the page
+      suppressClick.current = true
+      touchActive.current = false
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      return
+    }
     touchActive.current = !isControlTouch(e.target)
     if (!touchActive.current) return
     touchStartX.current = e.touches[0].clientX
@@ -159,10 +201,13 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
   function handleSendReply() {
     const text = replyText.trim()
     if (!text || !onReply) return
+    const to = dream.id
     void onReply(dream, text).then(sent => {
-      if (sent) setReplyText('')
-      setReplySent(sent ? t('Reply sent') : t('That reply didn’t go through'))
-      setTimeout(() => setReplySent(''), 2500)
+      if (sent) myReplies.set(to, [...(myReplies.get(to) ?? []), sent])
+      if (to !== here.current) return
+      if (sent) { setReplyText(''); setReplies(myReplies.get(to) ?? []); return }
+      setProblem(t('That reply didn’t go through'))
+      setTimeout(() => setProblem(''), 2500)
     })
   }
 
@@ -298,15 +343,24 @@ export function StoryViewer({ stories, users, startIndex, onClose, onViewed, me,
                 <path d="M13 8A5 5 0 113 8a5 5 0 0110 0zM8 13v2.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
                 <circle cx="8" cy="8" r="1" fill="currentColor"/>
               </svg>
-              <span>{dream.comments}</span>
+              <span>{Math.max(dream.comments, replies.length)}</span>
             </button>
           </div>}
         </div>
       </div>
 
-      {/* Reply sent toast */}
-      {replySent && (
-        <div className="story-toast" role="status">{replySent}</div>
+      {problem && <div className="story-toast" role="status">{problem}</div>}
+
+      {/* What I wrote, right above the box it was written in */}
+      {onReply && replies.length > 0 && (
+        <ul className="story-replies" aria-label={t('Your replies')} aria-live="polite">
+          {replies.slice(-2).map(c => (
+            <li key={c.id}>
+              <span className="story-replies-by">{t('You')} · {timeAgo(c.createdAt)}</span>
+              <span className="story-replies-text">{c.text}</span>
+            </li>
+          ))}
+        </ul>
       )}
 
       {/* Bottom reply bar: a reply is a comment on the dream, so only where one can be sent */}

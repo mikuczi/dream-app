@@ -190,17 +190,24 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
       haptic('selection')
       if (turn.reading) startSchool(turn.reading)
     } catch (err) {
+      // A no before the conversation started needs no message: "Talk it through" is there
+      if (err instanceof ReadingError && err.code === 'no_permission' && !before.length) return
       setError(err instanceof ReadingError ? err.message : readingMessage('server_error'))
     } finally {
       setWaiting(false)
     }
   }
 
-  // The reader opens the conversation by itself once the dream is written down
-  useEffect(() => {
-    if (!canTalk || !autoStart || !told || chatNow.current.length || opening.has(dream.id)) return
+  /** The reader's first line. Only once at a time: saying yes to the AI question also switches autoStart on. */
+  function start() {
+    if (chatNow.current.length || opening.has(dream.id)) return
     opening.add(dream.id)
     void ask([]).finally(() => opening.delete(dream.id))
+  }
+
+  // The reader opens the conversation by itself once the dream is written down
+  useEffect(() => {
+    if (canTalk && autoStart && told) start()
   }, [told, canTalk, autoStart])
 
   function say(words: string) {
@@ -432,7 +439,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           )}
 
           {canTalk && told && !chat.length && !waiting && !error && !autoStart && (
-            <button className="dd-start" onClick={() => void ask([])}>{t('Talk it through')}</button>
+            <button className="dd-start" onClick={start}>{t('Talk it through')}</button>
           )}
         </div>
 

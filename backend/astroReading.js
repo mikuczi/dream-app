@@ -12,6 +12,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk'
 import { InterpretError } from './interpret.js'
+import { spoken } from './polish.js'
 
 export const SIGNS = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces']
 const PLANETS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn']
@@ -149,7 +150,7 @@ export async function readAgainstSky(dream, clean, client = new Anthropic()) {
     model: MODEL,
     max_tokens: 4000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
-    system: SYSTEM,
+    system: spoken(SYSTEM, dream.transcript),
     messages: [{ role: 'user', content: buildAstroMessage(dream, clean) }],
   }
   if (FALLBACK_MODELS.has(MODEL)) {

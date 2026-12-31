@@ -10,7 +10,7 @@
 }
 
 /* Home starts right under the clock, so the first dream comes sooner */
-.app-shell:has(.social-screen) { --home-top: max(calc(var(--safe-area-top) - 6px), 8px); }
+.app-shell:has(.social-screen) { --home-top: max(var(--safe-area-top), 8px); }
 
 /* ── Main tabs: Everyone / Circle. Words only: the bright one is where you are ── */
 .social-main-tabs {

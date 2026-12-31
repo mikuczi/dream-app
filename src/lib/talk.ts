@@ -1,6 +1,6 @@
 // The oracle in onboarding and the reader in the dream chat (backend/talk.js).
 import { t } from './i18n.ts'
-import { idToken, ReadingError, readingMessage } from './analyze'
+import { askFirst, idToken, ReadingError, readingMessage } from './analyze'
 import type { DreamerForReading } from './dreamerProfile'
 import type { Dream, DreamChatMessage, DreamInterpretation, DreamMood, ZodiacSign } from '../types/dream'
 
@@ -15,6 +15,7 @@ const message = (code: string) => MESSAGES[code] ? t(MESSAGES[code]) : readingMe
 async function post<T>(path: string, body: unknown): Promise<T> {
   const base = backend()
   if (!base) throw new ReadingError('not_connected', message('not_connected'))
+  await askFirst()
   const token = await idToken()
   let res: Response
   try {
@@ -105,7 +106,7 @@ export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | 
   const turn: ReaderTurn = {
     reply: r.reply.trim(),
     reading: SCHOOLS.includes(r.reading as School) ? r.reading as School : null,
-    learned: Array.isArray(r.learned) ? r.learned.filter((l): l is string => typeof l === 'string' && l.trim().length > 3).slice(0, 3) : [],
+    learned: Array.isArray(r.learned) ? r.learned.filter((l): l is string => typeof l === 'string' && l.trim().length > 3).slice(0, 6) : [],
   }
   if (typeof r.title === 'string' && r.title.trim()) turn.title = r.title.trim()
   if (MOODS.includes(r.mood as DreamMood)) turn.mood = r.mood as DreamMood

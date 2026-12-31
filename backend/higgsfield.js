@@ -7,6 +7,7 @@
  * The key stays on this server; the app never sees it.
  */
 import crypto from 'crypto'
+import { imaginedPrompt } from './imagine.js'
 import { lookFor } from './pictureStyles.js'
 
 const API = 'https://api.higgsfield.ai'
@@ -27,8 +28,9 @@ export const imageConfigured = () => Boolean(process.env.HF_API_KEY_ID && proces
 
 const auth = () => ({ Authorization: `Key ${process.env.HF_API_KEY_ID}:${process.env.HF_API_KEY_SECRET}` })
 
-/** The picture prompt: the dream's own words, with the look the dreamer chose (pictureStyles.js). */
-export function dreamImagePrompt({ transcript, title, style }) {
+/** The picture prompt: what Claude imagined for the dream (imagine.js) or, without that, the dream's own words, with the look the dreamer chose (pictureStyles.js). */
+export function dreamImagePrompt({ transcript, title, style, picture }) {
+  if (picture) return imaginedPrompt(picture, style)
   const words = transcript.replace(/\s+/g, ' ').trim().slice(0, 1200)
   return [
     `One abstract picture made from somebody's dream${title ? `, "${title}"` : ''}.`,
@@ -47,7 +49,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
  * Makes the picture and waits for it. Returns a URL that Higgsfield keeps for about 7 days,
  * so the caller copies it somewhere lasting.
  */
-export async function generateDreamImage({ transcript, title, dreamId, style }, { fetchImpl = fetch, timeoutMs = 60_000, pollMs = 1000, model = MODEL } = {}) {
+export async function generateDreamImage({ transcript, title, dreamId, style, picture }, { fetchImpl = fetch, timeoutMs = 60_000, pollMs = 1000, model = MODEL } = {}) {
   if (!imageConfigured()) throw new ImageError('config', 'Higgsfield keys are not set (HF_API_KEY_ID, HF_API_KEY_SECRET)')
 
   let submit
@@ -59,9 +61,9 @@ export async function generateDreamImage({ transcript, title, dreamId, style }, 
         ...auth(),
         'Content-Type': 'application/json',
         // Same dream in the same look, same request: a retry never pays twice. When we rewrite a look, a retry gets the new one.
-        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}:${lookFor(style)}${model === MODEL ? '' : `:${model}`}`).digest('hex').slice(0, 40) }),
+        ...(dreamId && { 'Idempotency-Key': crypto.createHash('sha256').update(`dream-image:${dreamId}:${picture ?? lookFor(style)}${picture ? style : ''}${model === MODEL ? '' : `:${model}`}`).digest('hex').slice(0, 40) }),
       },
-      body: JSON.stringify({ prompt: dreamImagePrompt({ transcript, title, style }), ...(SHAPE[model] ?? { aspect_ratio: '3:4' }) }),
+      body: JSON.stringify({ prompt: dreamImagePrompt({ transcript, title, style, picture }), ...(SHAPE[model] ?? { aspect_ratio: '3:4' }) }),
     })
   } catch (err) {
     throw new ImageError('upstream', `Higgsfield unreachable: ${err.message}`)

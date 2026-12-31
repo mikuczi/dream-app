@@ -32,15 +32,16 @@ function realBrowserLink(): string | null {
   return null
 }
 
-function subFor(problem: Problem): string {
+function subFor(problem: Problem, canWrite: boolean): string {
+  const orWrite = canWrite ? ` ${t('Or write your dream below.')}` : ''
   const app = inAppBrowser()
   switch (problem) {
     case 'denied':
-      return canOpenSettings ? t('Switch it on in Settings, then come back.')
+      return (canOpenSettings ? t('Switch it on in Settings, then come back.')
         : isIOS() ? t('Tap aA in the address bar, then Website Settings, and allow the microphone.')
-        : t('Tap the icon next to the address bar, allow the microphone, then try again.')
-    case 'busy': return t('Close the call or the other recording, then try again.')
-    case 'no_microphone': return t('Plug one in or check your sound settings, then try again.')
+        : t('Tap the icon next to the address bar, allow the microphone, then try again.')) + orWrite
+    case 'busy': return t('Close the call or the other recording, then try again.') + orWrite
+    case 'no_microphone': return t('Plug one in or check your sound settings, then try again.') + orWrite
     case 'unsupported':
       return isFirefox() ? t('Firefox can\'t turn speech into words yet. Open this page in Chrome or Safari, or write your dream below.')
         : t('Open this page in Chrome or Safari, or write your dream below.')
@@ -59,6 +60,9 @@ function subFor(problem: Problem): string {
 export function VoiceProblem({ problem, onRetry, onWrite }: { problem: Problem; onRetry: () => void; onWrite?: (text: string) => void }) {
   const [copied, setCopied] = useState(false)
   const [text, setText] = useState('')
+  /** Somebody is writing: with the keyboard open there is only room for the box and Save */
+  const [focused, setFocused] = useState(false)
+  const writing = focused || text.trim() !== ''
   const stuck = STUCK.includes(problem)
   const open = problem === 'in_app' ? realBrowserLink() : null
 
@@ -69,17 +73,20 @@ export function VoiceProblem({ problem, onRetry, onWrite }: { problem: Problem; 
   return (
     <div className="voice-problem" role="alert">
       <p className="voice-problem-title">{PROBLEM_TEXT[problem]}</p>
-      <p className="voice-problem-sub">{subFor(problem)}</p>
-      {stuck && onWrite && (
-        <textarea className="voice-problem-write" rows={5} value={text} onChange={e => setText(e.target.value)}
+      <p className="voice-problem-sub">{subFor(problem, Boolean(onWrite))}</p>
+      {onWrite && (
+        <textarea className="voice-problem-write" rows={4} value={text} onChange={e => setText(e.target.value)}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           placeholder={t('Write your dream here…')} aria-label={t('Write your dream')} />
       )}
       <div className="voice-problem-actions">
-        {stuck && onWrite && <button className="btn-primary" disabled={!text.trim()} onClick={() => onWrite(text.trim())}>{t('Save dream')}</button>}
+        {onWrite && (stuck || writing) && <button className="btn-primary" disabled={!text.trim()} onClick={() => onWrite(text.trim())}>{t('Save dream')}</button>}
+        {!writing && <>
         {open && <a className="btn-quiet" href={open}>{t('Open in {browser}', { browser: isAndroid() ? 'Chrome' : 'Safari' })}</a>}
         {problem === 'in_app' && <button className="btn-quiet" onClick={copy}>{copied ? t('Link copied') : t('Copy link')}</button>}
         {problem === 'denied' && canOpenSettings && <button className="btn-primary" onClick={openPhoneSettings}>{t('Open Settings')}</button>}
         {(!stuck || problem === 'speech_off' || problem === 'no_words') && <button className="btn-quiet" onClick={onRetry}>{t('Try again')}</button>}
+        </>}
       </div>
     </div>
   )

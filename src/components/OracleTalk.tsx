@@ -6,6 +6,7 @@ import { Tick } from './Tick'
 import { SayOrType } from './SayOrType'
 import { haptic } from '../lib/haptics'
 import { askOracle } from '../lib/talk'
+import { mayUseAI } from '../lib/aiPermission'
 import { t } from '../lib/i18n'
 import {
   ORACLE_STEPS, BORN_READS, ORDER_READS, THEME_LABELS, LENS_LABELS, LENSES, THEMES,
@@ -123,7 +124,8 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
       // The reader thinks for a moment and asks about what you said
       const n = ++asked.current
       let said: { remark: string; question: string; facts?: OracleFacts } = { remark: remarkAfter('about', now, dob), question: localFollowUp(now.about ?? '') }
-      if (now.about && canAsk) {
+      // On the iPhone this is the first thing that would go to an AI, so the question comes here
+      if (now.about && canAsk && await mayUseAI(false)) {
         setThinking(true)
         try {
           said = await Promise.race([
@@ -205,7 +207,7 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
         <ol className="or-lights" aria-label={t('Your portrait')}>
           {lights.map(l => (
             <li key={l.id} className={`or-light ${l.lit ? 'is-lit' : ''}`} title={l.lit ? `${l.label}: ${l.value}` : l.label}>
-              <span aria-hidden="true">{l.glyph}{'︎'}</span>
+              <span aria-hidden="true">{`${l.glyph}︎`}</span>
               <span className="sr-only">{l.label}{l.lit ? `: ${l.value}` : t(', not yet')}</span>
             </li>
           ))}
@@ -220,7 +222,7 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
           <ul className="or-portrait">
             {lights.filter(l => l.lit).map((l, i) => (
               <li key={l.id} className="rise" style={d(500 + i * 90)}>
-                <span className="or-portrait-glyph" aria-hidden="true">{l.glyph}{'︎'}</span>
+                <span className="or-portrait-glyph" aria-hidden="true">{`${l.glyph}︎`}</span>
                 <span className="or-portrait-label">{l.label}</span>
                 <span className="or-portrait-value">{l.value}</span>
               </li>
@@ -253,7 +255,7 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
               <>
                 {sign && (
                   <div className="or-sign" key={sign}>
-                    <span className="or-sign-glyph" aria-hidden="true">{SIGN_GLYPH[sign]}{'︎'}</span>
+                    <span className="or-sign-glyph" aria-hidden="true">{`${SIGN_GLYPH[sign]}︎`}</span>
                     <span className="or-sign-name">{signName(sign)}</span>
                   </div>
                 )}

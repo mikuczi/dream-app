@@ -24,6 +24,7 @@ import { oracleHandler, dreamChatHandler, askOracle, talkToDream } from './talk.
 import { introSplitHandler, splitIntro } from './introSplit.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
 import { forgetImageHandler, imageHandler } from './imageRoute.js'
+import { imagineDream } from './imagine.js'
 import { anyMakerReady, makeDreamImage } from './pictureMakers.js'
 import { forgetDreamImages, keepDreamImage } from './keepImage.js'
 import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js'
@@ -372,7 +373,7 @@ app.post('/dream-image', imageHandler({
   returnExtra: uid => invites.returnPicture(uid),
   getUsage: async (uid, day) => (await imageDoc(uid, day).get()).data()?.count ?? 0,
   addUsage: (uid, day) => imageDoc(uid, day).set({ uid, day, count: FieldValue.increment(1) }, { merge: true }),
-  generate: (dream, opts) => makeDreamImage(dream, opts),
+  generate: (dream, opts) => makeDreamImage(dream, { ...opts, imagine: d => imagineDream(d, undefined, { onSpent: spent => costs.talk(spent) }) }),
   keep: keepDreamImage,
 }))
 app.delete('/dream-image/:dreamId', forgetImageHandler({

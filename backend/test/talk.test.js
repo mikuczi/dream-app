@@ -161,3 +161,18 @@ test('the oracle also hands back the later answers already given, checked', () =
   assert.equal(cleanFacts({ birthDate: '2999-01-01' }), null)
   assert.deepEqual(validateOracle({ remark: 'Hi there', question: 'Why?', facts: { birthDate: '', birthTime: '', bornWhen: '', birthOrder: '', birthPlace: '', onMind: '', recurring: '', themes: [] } }), { remark: 'Hi there', question: 'Why?' })
 })
+
+test('a long dream: the reader is told to ask who the people are, a short one is not', async () => {
+  const seen = []
+  const client = { beta: { messages: { create: async r => { seen.push(r.system); return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ reply: 'A full house. Who are Ola, Marek and Bartek to you?', reading: 'none', learned: [], title: 'Full House', mood: 'strange', tags: ['house'], support_note: '' }) }], usage: {} } } } } }
+  const long = 'Ola was in the kitchen with Marek and Bartek came in from the snow. '.repeat(10)
+  await talkToDream(cleanChat({ dream: { transcript: long }, start: true }), client)
+  await talkToDream(cleanChat({ dream: { transcript: long }, messages: [{ role: 'dream', text: 'Who are they?' }, { role: 'user', text: 'Ola is my sister' }] }), client)
+  await talkToDream(cleanChat({ dream: { transcript: 'Ola, Marek and Bartek were in the kitchen.' }, start: true }), client)
+  assert.match(seen[0], /Open the conversation/)
+  assert.match(seen[0], /This is a long dream/)
+  assert.match(seen[1], /This is a long dream/)
+  assert.doesNotMatch(seen[2], /This is a long dream/)
+  const many = ['Ola is their sister', 'Marek is their former boss', 'Bartek is a friend from school', 'Ania is their cousin', 'Tomek is a neighbour']
+  assert.deepEqual(validateTurn({ reply: 'So your sister let the boss in.', reading: 'none', learned: many }).learned, many)
+})

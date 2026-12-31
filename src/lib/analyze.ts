@@ -1,4 +1,5 @@
 // Asks the backend (Claude) for a reading of a dream.
+import { mayUseAI } from './aiPermission'
 import { t } from './i18n.ts'
 import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
@@ -36,11 +37,17 @@ const MESSAGES: Record<string, string> = {
   image_refusal: 'This dream couldn’t be pictured.',
   image_timeout: 'The picture took too long. Try again.',
   image_busy: 'Lots of pictures being made right now. Try again in a minute.',
+  no_permission: 'Nothing was sent. Your dream stays in your journal.',
   astro_daily_limit: 'That’s today’s sky readings. More tomorrow.',
   no_chart: 'Add your birthday first.',
 }
 export const readingMessage = (code: string) =>
   t(MESSAGES[code] ?? (code.startsWith('image_') ? 'The picture didn’t come through. Try again.' : 'Something went wrong reading this dream.'))
+
+/** Before anything goes to an AI: on the iPhone they have to have said yes. Throws when they say no. */
+export async function askFirst(): Promise<void> {
+  if (!(await mayUseAI(true))) throw new ReadingError('no_permission', readingMessage('no_permission'))
+}
 
 // Signed-in users use their account. People using the app without one get an
 // anonymous Firebase account, which only identifies the device for daily limits.
@@ -60,6 +67,7 @@ export async function idToken(): Promise<string> {
 export async function requestReading(dream: Dream, dob?: string, dreamer?: DreamerForReading, lens?: DreamInterpretation['framework'], said?: string[]): Promise<DreamReading> {
   const backend = import.meta.env.VITE_BACKEND_URL
   if (!backend) throw new ReadingError('not_connected', readingMessage('not_connected'))
+  await askFirst()
   const token = await idToken()
 
   let res: Response
@@ -104,6 +112,7 @@ export async function requestReading(dream: Dream, dob?: string, dreamer?: Dream
 export async function requestDreamImage(dream: Dream, style?: string): Promise<string> {
   const backend = import.meta.env.VITE_BACKEND_URL
   if (!backend) throw new ReadingError('image_not_connected', readingMessage('image_not_connected'))
+  await askFirst()
   const token = await idToken()
   let res: Response
   try {

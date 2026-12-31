@@ -48,6 +48,8 @@ import { startAnalytics, track, trackScreen, trackSignIn } from './lib/analytics
 import type { AnalyticsReport } from './screens/AnalyticsScreen'
 import type { OnboardingResult } from './screens/OnboardingScreen'
 import { OracleTalk } from './components/OracleTalk'
+import { AskAI } from './components/AskAI'
+import { ASKS_ABOUT_AI, onAskAboutAI } from './lib/aiPermission'
 import { forReading, addNotes, type DreamerProfile } from './lib/dreamerProfile'
 import type { ReaderTurn } from './lib/talk'
 
@@ -73,7 +75,7 @@ import { whatsappReady } from './lib/whatsappLink'
 import { firstDreamDone, sayInvitedBy, REWARD } from './lib/invites'
 import type { PeopleTab } from './screens/PeopleScreen'
 import type { ActiveView }      from './components/BottomBar'
-import type { Dream, User, DreamVisibility, FeedPost } from './types/dream'
+import type { Dream, User, DreamVisibility, FeedPost, Comment } from './types/dream'
 import { getEarnedBadgeIds, BADGES, type BadgeFlags } from './data/badges'
 import { STORY_DREAMS, COMMUNITY_USERS } from './data/mockCommunity'
 import type { CommunityDream, CommunityUser } from './data/mockCommunity'
@@ -946,9 +948,22 @@ export function App() {
   /**
    * AI is part of the terms, so nobody is asked before a dream is read or pictured (Miki, 29 Dec 2026).
    * Somebody who said no back when the app still asked is left alone until they ask for one themselves
-   * or switch automatic readings on in Settings.
+   * or switch automatic readings on in Settings. The iPhone app does ask, once (lib/aiPermission): what they
+   * tap asks again after a no, what happens by itself doesn't.
    */
-  const mayUseAI = (theyAskedForIt: boolean) => !HAS_SERVER || theyAskedForIt || settings.aiReading !== 'off'
+  const aiByItself = !HAS_SERVER || (settings.autoRead && settings.aiReading !== 'off' && !(ASKS_ABOUT_AI && settings.aiSharing === 'no'))
+  const [askingAI, setAskingAI] = useState<((yes: boolean) => void) | null>(null)
+  useEffect(() => onAskAboutAI(answer => {
+    (document.activeElement as HTMLElement | null)?.blur() // the keyboard would cover the answers
+    setAskingAI(() => answer)
+  }), [])
+  const askAI = askingAI && (
+    <AskAI onAnswer={yes => {
+      updateSettings({ ...settings, aiSharing: yes ? 'yes' : 'no' })
+      askingAI(yes)
+      setAskingAI(null)
+    }} />
+  )
 
   /** Gets a reading for a dream and saves it onto the dream. Returns an error message, or null. */
   async function runReading(dream: Dream, opts: { toast?: boolean; lens?: NonNullable<Dream['interpretations']>[number]['framework']; said?: string[] } = {}): Promise<string | null> {
@@ -1027,6 +1042,8 @@ export function App() {
       if (more) void runMoreImages(dream, later)
       return null
     } catch (err) {
+      // They said no to the question: the door stays, with "Picture this dream"
+      if (err instanceof ReadingError && err.code === 'no_permission') return null
       const message = err instanceof ReadingError ? err.message : readingMessage('image_error')
       if (!(err instanceof ReadingError)) console.error('[dream-image] failed:', err)
       setImageErrors(e => ({ ...e, [dream.id]: message }))
@@ -1044,7 +1061,7 @@ export function App() {
       try {
         made[i] = await ask(part, i).catch(err => {
           // The day's pictures are used up, or the words can't be pictured: asking again won't help
-          if (err instanceof ReadingError && /limit|refusal|not_connected|sign_in/.test(err.code)) throw err
+          if (err instanceof ReadingError && /limit|refusal|not_connected|sign_in|no_permission/.test(err.code)) throw err
           return ask(part, i)
         })
         const moreImages = made.filter((u): u is string => u !== null)
@@ -1096,7 +1113,7 @@ export function App() {
     // No reading up front any more (Miki, 29 Dec 2026): the dream opens as a conversation with the reader, who
     // names it and asks about it; a reading through one school is made when they ask for it there.
     // The picture is still made straight away; the door stays until it arrives.
-    if (settings.autoRead && mayUseAI(false) && HAS_SERVER) void runImage(dream)
+    if (aiByItself && HAS_SERVER) void runImage(dream)
     track('dream_saved')
     if (!stay) {
       setOverlay(null)
@@ -1211,22 +1228,23 @@ export function App() {
     }
   }
 
-  /** A reply to somebody's story is a comment on that dream. False when it couldn't be sent. */
-  async function handleStoryReply(story: CommunityDream, text: string): Promise<boolean> {
-    if (!fbUser || !user || !okToShare(text)) return false
+  /** A reply to somebody's story is a comment on that dream. Null when it couldn't be sent. */
+  async function handleStoryReply(story: CommunityDream, text: string): Promise<Comment | null> {
+    if (!fbUser || !user || !okToShare(text)) return null
     const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     const createdAt = new Date().toISOString()
+    const comment: Comment = { id, userId: fbUser.uid, userName: user.name, text, createdAt }
     try {
-      await addComment(story.id, { id, userId: fbUser.uid, userName: user.name, text, createdAt })
+      await addComment(story.id, comment)
     } catch (err) {
       console.warn('[story] reply not sent:', (err as { code?: string })?.code ?? err)
-      return false
+      return null
     }
     createNotification(story.userId, {
       id: `comment_${id}`, type: 'comment', fromUserId: fbUser.uid, fromUserName: user.name,
       dreamId: story.id, dreamTitle: story.title, read: false, createdAt,
     }).catch(() => {})
-    return true
+    return comment
   }
 
   function handleShareToCircle(dream: Dream) {
@@ -1373,6 +1391,7 @@ export function App() {
           deferredPrompt={installSkipped ? deferredInstall : null}
           installSkipped={installSkipped}
         />
+        {askAI}
       </div>
     )
   }
@@ -1532,14 +1551,14 @@ export function App() {
             dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
             dreamer={dreamer}
             canTalk={HAS_SERVER}
-            autoStart={mayUseAI(false)}
+            autoStart={aiByItself}
             onTalked={handleTalked}
             reading={readingIds.has(focusDream.id)}
             readingError={readingErrors[focusDream.id] ?? null}
-            onRequestLens={async (d, lens, said) => mayUseAI(true) ? runReading(d, { lens, said }) : null}
+            onRequestLens={(d, lens, said) => runReading(d, { lens, said })}
             imaging={imageIds.has(focusDream.id)}
             imageError={imageErrors[focusDream.id] ?? null}
-            onRequestImage={HAS_SERVER ? (async (d: Dream) => mayUseAI(true) ? runImage(d) : null) : undefined}
+            onRequestImage={HAS_SERVER ? runImage : undefined}
             onAnother={focusDream.id === justTold ? openRecording : undefined}
             birth={birth}
             skyReading={skyIds.has(focusDream.id)}
@@ -1889,6 +1908,8 @@ export function App() {
       {paywallOpen && (
         <PaywallScreen onClose={() => setPaywallOpen(false)} userId={fbUser?.uid} paid={paid} />
       )}
+
+      {askAI}
       </Suspense>
     </div>
   )

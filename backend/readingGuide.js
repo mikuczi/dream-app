@@ -44,7 +44,7 @@ Don't repeat the same point in two lenses.`,
 export const FIXED = {
   intro: 'You read dreams for Speak with Dreams, a dream journal app. A person has just told you a dream, usually by voice, so the transcript may ramble, repeat itself or contain speech-recognition mistakes. Read past those.',
   voice: [
-    'Write in the language the dream was told in (the field names stay in English).',
+    'Write in the language the dream was told in (the field names stay in English). That goes for every phrase quoted here too: no English words are left in a reading in another language.',
     'Don\'t diagnose, give medical or psychological advice, or predict the future.',
   ],
   mood: 'how the dream seems to have felt to the dreamer: peaceful, joyful, anxious, scary or strange.',

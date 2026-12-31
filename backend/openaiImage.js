@@ -9,7 +9,7 @@ import { ImageError, dreamImagePrompt } from './higgsfield.js'
 export const OPENAI_IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1'
 export const openaiImageConfigured = () => Boolean(process.env.OPENAI_API_KEY)
 
-export async function generateWithOpenAI({ transcript, title, style }, { fetchImpl = fetch, timeoutMs = 60_000, model = OPENAI_IMAGE_MODEL } = {}) {
+export async function generateWithOpenAI({ transcript, title, style, picture }, { fetchImpl = fetch, timeoutMs = 60_000, model = OPENAI_IMAGE_MODEL } = {}) {
   if (!openaiImageConfigured()) throw new ImageError('config', 'OPENAI_API_KEY is not set')
   let res
   try {
@@ -18,7 +18,7 @@ export async function generateWithOpenAI({ transcript, title, style }, { fetchIm
       signal: AbortSignal.timeout(timeoutMs),
       headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
       // 1024x1536 is OpenAI's tall size, the closest to the app's 4:5
-      body: JSON.stringify({ model, prompt: dreamImagePrompt({ transcript, title, style }), size: '1024x1536', quality: 'medium', n: 1 }),
+      body: JSON.stringify({ model, prompt: dreamImagePrompt({ transcript, title, style, picture }), size: '1024x1536', quality: 'medium', n: 1 }),
     })
   } catch (err) {
     if (err?.name === 'TimeoutError' || err?.name === 'AbortError') throw new ImageError('timeout', `OpenAI ${model} took longer than ${Math.round(timeoutMs / 1000)} s`)

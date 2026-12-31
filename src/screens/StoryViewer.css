@@ -15,7 +15,8 @@
 /* Background gradient */
 .story-bg {
   position: absolute;
-  inset: 0;
+  /* The story starts under the iPhone's island and clock, like the rest of the app */
+  inset: var(--safe-area-top) 0 0;
   z-index: 0;
   transition: background 0.4s ease;
   display: grid; place-items: center; color: var(--text-tertiary);
@@ -24,7 +25,7 @@
 /* Top + bottom atmospheric overlays */
 .story-overlay-top {
   position: absolute;
-  top: 0;
+  top: var(--safe-area-top);
   left: 0;
   right: 0;
   height: 200px;
@@ -47,7 +48,7 @@
 /* ─── Progress bars ──────────────────────────────────────────────────── */
 .story-progress-row {
   position: absolute;
-  top: 14px;
+  top: calc(var(--safe-area-top) + 10px);
   left: 10px;
   right: 10px;
   z-index: 10;
@@ -73,14 +74,14 @@
 /* ─── Header ─────────────────────────────────────────────────────────── */
 .story-header {
   position: absolute;
-  top: 26px;
+  top: calc(var(--safe-area-top) + 16px);
   left: 0;
   right: 0;
   z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px 0;
+  padding: 10px 6px 0 14px;
 }
 
 .story-user-row {
@@ -149,8 +150,8 @@
 }
 
 .story-icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: none;
   background: transparent;
   color: rgba(255,255,255,0.8);
@@ -169,7 +170,7 @@
 /* ─── Tap zones ──────────────────────────────────────────────────────── */
 .story-tap-zone {
   position: absolute;
-  top: 80px;
+  top: calc(var(--safe-area-top) + 76px);
   bottom: 0;
   z-index: 5;
   cursor: pointer;
@@ -337,6 +338,15 @@
 .story-reply-send:disabled {
   opacity: 0.3;
 }
+
+/* What I wrote to this story, above the box */
+.story-replies { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 0 14px; padding: 0; list-style: none; }
+.story-replies li {
+  display: grid; gap: 2px; max-width: 84%; padding: 9px 14px; border-radius: var(--radius-lg);
+  background: var(--bg-card); animation: fade-in 0.3s ease both;
+}
+.story-replies-by { font-size: 13px; color: var(--text-secondary); }
+.story-replies-text { font-size: 15px; line-height: 1.4; color: var(--text-primary); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
 /* Toast notification */
 .story-toast {

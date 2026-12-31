@@ -1,7 +1,7 @@
 // The second reading of a dream: the dream against the dreamer's own sky (Co-Star style).
 // The chart and that night's sky are worked out here (lib/sky.ts). Only signs, planets and aspects
 // go to our server with the dream, never the birthday, birth time or birth place.
-import { idToken, ReadingError, readingMessage } from './analyze'
+import { askFirst, idToken, ReadingError, readingMessage } from './analyze'
 import { birthChart, chartWords, nightSky, transitWords, type Birth, type Chart, type NightSky } from './sky'
 import type { AstroDreamReading, Dream } from '../types/dream'
 
@@ -34,6 +34,7 @@ export async function requestAstroReading(dream: Dream, birth: Birth): Promise<A
   if (!backend) throw new ReadingError('not_connected', readingMessage('not_connected'))
   const made = skyFor(birth, dream)
   if (!made) throw new ReadingError('no_chart', readingMessage('no_chart'))
+  await askFirst()
   const token = await idToken()
   let res: Response
   try {

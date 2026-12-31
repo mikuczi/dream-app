@@ -36,14 +36,18 @@ export function lastLoggedAt(): number | null {
   return v > 0 ? v : null
 }
 
+/**
+ * The plugin comes in a box on purpose. It answers to any method name, so handing it out of an async function
+ * makes JavaScript call its .then(), which the iPhone doesn't have, and nothing after that ever runs.
+ */
 async function plugin() {
-  return (await import('@capacitor/local-notifications')).LocalNotifications
+  return { ln: (await import('@capacitor/local-notifications')).LocalNotifications }
 }
 
 export async function notificationPermission(): Promise<NotifPermission> {
   if (!NATIVE) return 'unsupported'
   try {
-    const { display } = await (await plugin()).checkPermissions()
+    const { display } = await (await plugin()).ln.checkPermissions()
     return display === 'granted' ? 'granted' : display === 'denied' ? 'denied' : 'prompt'
   } catch { return 'unsupported' }
 }
@@ -52,7 +56,7 @@ export async function notificationPermission(): Promise<NotifPermission> {
 export async function askNotificationPermission(): Promise<boolean> {
   if (!NATIVE) return false
   try {
-    const { display } = await (await plugin()).requestPermissions()
+    const { display } = await (await plugin()).ln.requestPermissions()
     return display === 'granted'
   } catch { return false }
 }
@@ -64,7 +68,7 @@ export async function askNotificationPermission(): Promise<boolean> {
 export async function applyReminders(prefs: ReminderPrefs = loadReminderPrefs()): Promise<'scheduled' | 'off' | 'no-permission' | 'unsupported'> {
   if (!NATIVE) return 'unsupported'
   try {
-    const ln = await plugin()
+    const { ln } = await plugin()
     const pending = await ln.getPending()
     const ours = pending.notifications.filter(n => n.id >= BASE_ID && n.id < BASE_ID + 100)
     if (ours.length) await ln.cancel({ notifications: ours.map(n => ({ id: n.id })) })
@@ -92,7 +96,7 @@ export function onReminderOpened(cb: () => void): () => void {
   if (!NATIVE) return () => {}
   let remove: (() => void) | null = null
   let cancelled = false
-  plugin().then(ln => ln.addListener('localNotificationActionPerformed', e => {
+  plugin().then(({ ln }) => ln.addListener('localNotificationActionPerformed', e => {
     if (e.notification?.extra?.kind === 'dream-reminder') cb()
   })).then(handle => {
     if (cancelled) handle.remove()

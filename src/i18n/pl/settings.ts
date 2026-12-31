@@ -408,4 +408,10 @@ export const PL_SETTINGS: Record<string, string> = {
   "You remembered {n} of the last 14 nights.": "Pamiętasz {n} z ostatnich 14 nocy.",
   "One night remembered in the last two weeks.": "Jedna zapamiętana noc w ostatnich dwóch tygodniach.",
   "It has been quiet for {n} nights.": "Cicho od {n} nocy.|Cicho od {n} nocy.|Cicho od {n} nocy.",
+  "What’s included": "Co masz w aplikacji",
+  "Claude, an AI by Anthropic, gets the dream's words, date and mood, whether it was lucid, what you say in the chat, and your birthday and portrait if you gave them. Higgsfield makes the pictures from the title and words, or OpenAI if Higgsfield can't. Your name and email aren't sent.": "Claude, AI od Anthropic, dostaje słowa snu, datę i nastrój, informację, czy był świadomy, to, co mówisz w rozmowie, oraz datę urodzin i portret, jeśli je podasz. Obrazy robi Higgsfield z tytułu i słów, a jeśli nie może, to OpenAI. Twoje imię i e-mail nie są wysyłane.",
+  "Let an AI read my dreams": "Pozwól AI czytać moje sny",
+  "You said yes": "Zgoda jest włączona",
+  "You said no. Nothing is sent": "Bez zgody. Nic nie jest wysyłane",
+  "We’ll ask before the first one": "Zapytamy przed pierwszym",
 }

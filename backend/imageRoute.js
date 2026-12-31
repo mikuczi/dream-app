@@ -21,7 +21,7 @@ const STATUS = { config: 503, busy: 503, upstream: 502, bad_output: 502, timeout
  * @param {(uid: string, day: string) => Promise<void>} deps.addUsage
  * @param {(uid: string) => Promise<boolean>} [deps.takeExtra]  uses one picture from inviting friends, false when there is none
  * @param {(uid: string) => Promise<void>} [deps.returnExtra]  gives it back when the picture didn't come out
- * @param {(dream: {transcript: string, title?: string, dreamId: string}, opts?: {skip?: string}) => Promise<string|{url: string, provider: string}>} deps.generate  the new picture
+ * @param {(dream: {transcript: string, title?: string, dreamId: string}, opts?: {skip?: string, tester?: boolean}) => Promise<string|{url: string, provider: string}>} deps.generate  the new picture
  * @param {(url: string, uid: string, dreamId: string) => Promise<string>} deps.keep  copies it to lasting storage, returns that URL
  * @param {() => boolean} deps.configured
  */
@@ -50,7 +50,7 @@ export function imageHandler({ verifyToken, getTier = async () => null, getUsage
 
     try {
       const skip = tester && typeof req.body.skip === 'string' ? req.body.skip : undefined
-      const result = await generate({ transcript: transcript.trim(), title: typeof title === 'string' ? title.slice(0, 120) : undefined, dreamId: `${uid}:${id}`, ...(isStyle(style) && { style }) }, skip ? { skip } : undefined)
+      const result = await generate({ transcript: transcript.trim(), title: typeof title === 'string' ? title.slice(0, 120) : undefined, dreamId: `${uid}:${id}`, ...(isStyle(style) && { style }) }, tester ? { tester, ...(skip && { skip }) } : undefined)
       const { url: made, provider } = typeof result === 'string' ? { url: result, provider: 'higgsfield' } : result
       console.log(`[dream-image] ${uid}: made by ${provider}`)
       // Higgsfield deletes its copy after about a week; keep our own. If that fails, the week-long link still works today.

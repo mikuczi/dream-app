@@ -11,6 +11,8 @@ export interface UserSettings {
   reminders: ReminderPrefs
   /** The answer from when the app still asked before the first reading. 'off' = nothing is read by itself. */
   aiReading?: 'on' | 'off'
+  /** iPhone app: the answer to "May an AI read your dreams?" (lib/aiPermission). Missing = not asked yet. */
+  aiSharing?: 'yes' | 'no'
   /** Get a reading automatically after recording. Off = dreams are only read when asked. */
   autoRead: boolean
   /** Show my star sign on my public profile */

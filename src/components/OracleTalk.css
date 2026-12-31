@@ -68,6 +68,14 @@
   .or-chip { min-height: 40px; font-size: 15px; }
   .or-light { width: 26px; height: 26px; font-size: 13px; }
 }
+/* A small phone with the keyboard open: the question and the box somebody is writing in, nothing else */
+@media (max-height: 560px) {
+  .or-stage { padding: 8px 24px 10px; }
+  .or-remark { font-size: 15px; margin-bottom: 8px; }
+  .or-q { font-size: 24px; }
+  .or-stage > .or-why { display: none; }
+  .or-answer { padding-top: 10px; }
+}
 @media (max-width: 360px) {
   .or-lights { gap: 4px; }
   .or-light { width: 26px; height: 26px; font-size: 13px; }

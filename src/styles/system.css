@@ -378,6 +378,12 @@
   color: var(--text-primary);
 }
 
+/* Long lists end under the clock and the iPhone's island: what scrolls away goes behind this band, not under them */
+:is(.me-screen, .settings-screen, .insights-screen, .tab-view:has(.pt-scroll))::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 4;
+  height: var(--safe-area-top); background: var(--bg);
+}
+
 /* ── Buttons, sheets and the microphone notice: one of each for the whole app ── */
 .btn-primary, .btn-quiet {
   width: 100%;
@@ -439,4 +445,12 @@
   resize: none;
 }
 .voice-problem-write::placeholder { color: var(--text-tertiary); }
+/* A small phone with the keyboard open */
+@media (max-height: 560px) {
+  .voice-problem { padding-bottom: 12px; }
+  .voice-problem-title { font-size: 22px; }
+  .voice-problem-sub { padding-top: 4px; font-size: 14px; }
+  .voice-problem-write { margin-top: 12px; }
+  .voice-problem-actions { margin-top: 12px; }
+}
 .voice-problem-actions a { display: flex; align-items: center; justify-content: center; text-decoration: none; }

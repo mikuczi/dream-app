@@ -7,6 +7,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { instructions, LENSES, ORIGINAL } from './readingGuide.js'
 import { LENS_SCHEMA, LENSES as LENS_SHAPES, cleanLens } from './lenses.js'
 import { dreamerBlock } from './dreamer.js'
+import { spoken } from './polish.js'
+import { loreBlock } from './schools/lore.js'
 
 export const FRAMEWORKS = LENSES
 const MOODS = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
@@ -36,7 +38,7 @@ export class InterpretError extends Error {
   constructor(code, message) { super(message); this.code = code }
 }
 
-export function buildUserMessage({ transcript, dreamDate, mood, lucid, dob, dreamer, said }) {
+export function buildUserMessage({ transcript, dreamDate, mood, lucid, dob, dreamer, said, lens }) {
   const context = [
     dreamDate && `Dreamt on: ${dreamDate}`,
     mood && `How it felt to the dreamer: ${mood}`,
@@ -45,7 +47,9 @@ export function buildUserMessage({ transcript, dreamDate, mood, lucid, dob, drea
   ].filter(Boolean).join('\n')
   const about = dreamerBlock(dreamer)
   const talked = said?.length ? `\n\n<talked>\n${said.join('\n')}\n</talked>` : ''
-  return `${context ? context + '\n\n' : ''}${about ? about + '\n\n' : ''}<dream>\n${transcript}\n</dream>${talked}`
+  // The dream books only get to quote entries we checked against the books themselves (schools/lore.js)
+  const lore = !lens || lens === 'symbolic' ? loreBlock(transcript) : ''
+  return `${context ? context + '\n\n' : ''}${about ? about + '\n\n' : ''}${lore ? lore + '\n\n' : ''}<dream>\n${transcript}\n</dream>${talked}`
 }
 
 /** Checks the model's JSON and returns a clean copy, or throws. With `only`, one lens is expected. */
@@ -87,7 +91,7 @@ export async function interpretDream(dream, client = new Anthropic(), { guide = 
     model: guide.model,
     max_tokens: 16000,
     output_config: { effort: guide.effort, format: { type: 'json_schema', schema: outputSchema(only) } },
-    system: instructions(guide, only),
+    system: spoken(instructions(guide, only), dream.transcript),
     messages: [{ role: 'user', content: buildUserMessage(dream) }],
   }
   if (FALLBACK_MODELS.has(guide.model)) {
