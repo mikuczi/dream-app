@@ -19,11 +19,11 @@ import { ReadingError, readingMessage } from '../lib/analyze'
 import type { DreamerForReading } from '../lib/dreamerProfile'
 import type { Birth } from '../lib/sky'
 import { quickAnswers } from '../lib/quickAnswers'
-import { matchLine, type DreamMatch } from '../lib/matches'
-import './DreamMatchesScreen.css'
+import type { DreamMatch } from '../lib/matches'
+import { DreamPatterns } from '../components/DreamPatterns'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { DEMO } from '../data/mockCommunity'
-import { locale, plural, t } from '../lib/i18n'
+import { locale, t } from '../lib/i18n'
 
 type Lens = DreamInterpretation['framework']
 
@@ -76,6 +76,9 @@ interface DreamDetailScreenProps {
   /** People who shared a dream close to this one. Null while looking or when matches are off. */
   matches?: DreamMatch[] | null
   onOpenMatches?: () => void
+  /** Your own dreams, for what comes back (the Patterns tab), and opening one of them */
+  dreams?: Dream[]
+  onOpenDream?: (dream: Dream) => void
   /** The school picked in the portrait: offered first */
   preferredLens?: Lens
 }
@@ -143,7 +146,9 @@ const opening = new Set<string>()
  * fortune teller gets to know you; whatever you answer goes into your portrait. A reading through one school
  * is only made when you ask for it: tap a school, or just ask.
  */
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, naming = false, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, preferredLens, me, myName, onOpenProfile }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, naming = false, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, dreams = [], onOpenDream, preferredLens, me, myName, onOpenProfile }: DreamDetailScreenProps) {
+  // The conversation is the analysis; what comes back, and who dreamt something close, has its own tab (Miki, 31 Dec 2026)
+  const [tab, setTab] = useState<'conversation' | 'patterns'>('conversation')
   const [chat, setChatState] = useState<DreamChatMessage[]>(dream.chat ?? [])
   const chatNow = useRef(chat)
   const [waiting, setWaiting] = useState(false)
@@ -400,11 +405,20 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           {onAnother && <button className="dd-another" onClick={onAnother}>{t('Tell another dream')}</button>}
         </div>
 
-        {/* ── The conversation ────────────────────────── */}
-        <div className="dd-convo-head">
-          <h2 className="dd-section-title">{t('Conversation')}</h2>
-          {canTalk && told && <p>{t('Talk with your dream. It asks, you answer by writing or out loud.')}</p>}
+        <div className="dd-tabs" role="tablist">
+          {(['conversation', 'patterns'] as const).map(id => (
+            <button key={id} role="tab" aria-selected={tab === id} className={`dd-tab ${tab === id ? 'active' : ''}`} onClick={() => { if (tab !== id) { haptic('selection'); setFresh(null); setTab(id) } }}>
+              {id === 'conversation' ? t('Conversation') : t('Patterns')}
+              {id === 'patterns' && tab !== id && matches && matches.length > 0 && <span className="dd-tab-dot"><span className="sr-only">, {t('Somebody dreamt something close')}</span></span>}
+            </button>
+          ))}
         </div>
+        <div className="dd-tab-line" />
+
+        {tab === 'patterns' && <DreamPatterns dream={dream} dreams={dreams} matches={matches} onOpenMatches={onOpenMatches} onOpenDream={onOpenDream} />}
+
+        {tab === 'conversation' && <>
+        {/* ── The conversation ────────────────────────── */}
         <div className="dd-talk-flow" aria-live="polite">
           {/* The dream, as they told it */}
           <div className="dc-msg is-user is-the-dream">
@@ -489,27 +503,11 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         )}
         {showLikers && <LikersSheet likers={responses.likers} me={me} onClose={() => setShowLikers(false)} onPerson={onOpenProfile} />}
 
-        {/* Somebody dreamt something close to this */}
-        {matches && matches.length > 0 && onOpenMatches && (
-          <div className="dd-matches">
-            <button className="dm-teaser" onClick={onOpenMatches}>
-              <span className="dm-faces" aria-hidden="true">
-                {matches.slice(0, 3).map(m => (
-                  <span key={m.post.id} className="dm-avatar">{m.post.authorPhoto ? <img src={m.post.authorPhoto} alt="" /> : (m.post.authorName || 'D').charAt(0)}</span>
-                ))}
-              </span>
-              <span className="dm-teaser-text">
-                <span className="dm-teaser-title">{matches.length === 1 ? t('Somebody dreamt something close') : plural(matches.length, '{n} person dreamt something close', '{n} people dreamt something close')}</span>
-                <span className="dm-teaser-line">{matchLine(matches[0])}</span>
-              </span>
-              <span className="dm-chev" aria-hidden="true">›</span>
-            </button>
-          </div>
-        )}
+        </>}
         <div ref={bottom} className="dd-bottom" />
       </div>{/* dd-scroll */}
 
-      {canTalk && told && (
+      {canTalk && told && tab === 'conversation' && (
         <footer className="dc-bar">
           {/* Typing first; the mic beside the box sends what was said once you stop */}
           <VoiceInput typeable careful value={draft} onChange={setDraft} onSaid={say} onEnter={() => say(draft)} maxLength={1500}

@@ -45,8 +45,8 @@ KEEP THEM
 
 LOOK CLOSER
 • See what comes back: people, places, water, stairs, that one school.
-• Ask for a reading. An AI (Claude, made by Anthropic) tells you what a dream might mean, seen through different schools of dream reading. You are asked before anything is sent.
-• See it. An AI service, Higgsfield, draws a picture of each dream in the look you choose, if you said yes.
+• Ask for a reading. An AI (Claude, made by Anthropic) tells you what a dream might mean, seen through different schools of dream reading. How it works is in the terms and the privacy policy.
+• See it. An AI service, Higgsfield, draws a picture of each dream in the look you choose.
 • Readings are ideas to think with. They are not medical or psychological advice.
 
 YOURS FIRST
@@ -121,7 +121,7 @@ Speak with Dreams is a free dream journal. There is nothing to buy in it. You do
 To try everything:
 1. Tap the microphone in the middle of the bar, allow the microphone, say a few sentences and stop. The dream is saved.
 2. You > the + button adds several dreams at once.
-3. The dream opens as a conversation. The app first asks for permission to send dreams to Anthropic's Claude, and for pictures to Higgsfield, or OpenAI as a backup. After a yes the reader asks about the dream, you answer by voice or text, and "Read it through one school" gives a reading. After a no, telling and keeping dreams works the same. The answer can be changed in Settings > Readings.
+3. The dream opens as a conversation. The reader asks one question about the dream, you answer by voice or text, and the analysis follows. "Other possible interpretations" reads it through one school. Readings are written by Anthropic's Claude and pictures are made by Higgsfield, or OpenAI as a backup. People agree to this in the terms and the privacy policy, linked on the first screen. Settings > Readings names the services and switches automatic readings off.
 4. You > Profile > Settings has the terms, the privacy policy and Delete my account.
 
 Shared dreams and comments: every one has a menu to report it or block the person. Posts are filtered before they appear, and we act on reports within 24 hours.

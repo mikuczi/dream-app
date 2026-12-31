@@ -1,9 +1,12 @@
-// The iPhone app asks once before anything goes to an AI service, because Apple wants a clear yes first
-// (App Review Guidelines 5.1.2). On the web it's part of the terms and nobody is asked (Miki, 29 Dec 2026).
+// Nobody is asked whether an AI may read their dreams: it's part of the terms, on the web and on the iPhone
+// (Miki, 31 Dec 2026). The iPhone app used to ask once, because Apple wants a clear yes before personal data goes to
+// an AI (App Review Guidelines 5.1.2(i)). If a review comes back with that, `ASKS_ABOUT_AI = ON_IPHONE` brings the
+// question back everywhere, and the terms, the privacy policy and the reviewer notes have to say so again.
 import { Capacitor } from '@capacitor/core'
 import { loadLocalSettings } from './userSettings'
 
-export const ASKS_ABOUT_AI = Capacitor.isNativePlatform()
+export const ON_IPHONE = Capacitor.isNativePlatform()
+export const ASKS_ABOUT_AI: boolean = false
 
 type Answer = (yes: boolean) => void
 

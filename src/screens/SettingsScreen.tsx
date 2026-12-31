@@ -18,7 +18,7 @@ import { HAS_STORE, managePlan, restorePlan } from '../lib/store'
 import { fetchPublicProfile } from '../lib/firestore'
 import type { DeleteResult } from '../lib/deleteAccount'
 import { SITE } from '../lib/site'
-import { ASKS_ABOUT_AI } from '../lib/aiPermission'
+import { ASKS_ABOUT_AI, ON_IPHONE } from '../lib/aiPermission'
 import { BIRTH_PLACES } from '../data/birthPlaces'
 import { t, uiLang } from '../lib/i18n'
 
@@ -119,6 +119,8 @@ export function SettingsScreen({
   const [languages, setLanguages] = useState<VoiceLanguage[]>([])
   // Somebody who once said no to the AI has it off until they switch it on here
   const autoRead = settings.autoRead && settings.aiReading !== 'off'
+  // Somebody who said no to the AI back when the app asked: nothing starts by itself until they switch it on here
+  const talks = autoRead && settings.aiSharing !== 'no'
   const [language, setLanguage] = useState(savedLanguage() ?? '')
 
   useEffect(() => { void notificationPermission().then(setPermission) }, [])
@@ -301,7 +303,7 @@ export function SettingsScreen({
         )}
 
         {READINGS && <Group title={t('Readings')} delay={240}
-          note={ASKS_ABOUT_AI
+          note={ON_IPHONE
             ? t("Claude, an AI by Anthropic, gets the dream's words, date and mood, whether it was lucid, what you say in the chat, and your birthday and portrait if you gave them. Higgsfield makes the pictures from the title and words, or OpenAI if Higgsfield can't. Your name and email aren't sent.")
             : t("As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.")}>
           {ASKS_ABOUT_AI && (
@@ -309,8 +311,8 @@ export function SettingsScreen({
               <Toggle label={t('Let an AI read my dreams')} on={settings.aiSharing === 'yes'} onChange={v => onChangeSettings({ ...settings, aiSharing: v ? 'yes' : 'no' })} />
             </Row>
           )}
-          {!(ASKS_ABOUT_AI && settings.aiSharing === 'no') && <Row label={t('Talk about each dream')} sub={autoRead ? t('The reader starts the chat and the picture is made after every recording') : t('Only when I ask')}>
-            <Toggle label={t('Talk about each dream')} on={autoRead} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading })} />
+          {!(ASKS_ABOUT_AI && settings.aiSharing === 'no') && <Row label={t('Talk about each dream')} sub={talks ? t('The reader starts the chat and the picture is made after every recording') : t('Only when I ask')}>
+            <Toggle label={t('Talk about each dream')} on={talks} onChange={v => onChangeSettings({ ...settings, autoRead: v, aiReading: v ? 'on' : settings.aiReading, ...(v && { aiSharing: 'yes' as const }) })} />
           </Row>}
         </Group>}
 

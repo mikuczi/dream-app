@@ -1,0 +1,33 @@
+/* The Patterns tab on a dream's page */
+.dp { display: grid; gap: 28px; padding: 0 20px; animation: fade-in 0.2s ease both; }
+.dp-title { margin-bottom: 4px; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; color: var(--text-primary); }
+.dp-list, .dp-dreams { margin: 0; list-style: none; }
+.dp-list { padding: 0; }
+.dp-list > li + li { border-top: 1px solid var(--border); }
+
+.dp-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; font-size: 17px; color: var(--text-primary); }
+.dp-row:active { opacity: 0.7; }
+.dp-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dp-count { flex: none; font-size: 15px; color: var(--text-secondary); }
+.dp-chev { flex: none; font-size: 20px; color: var(--text-secondary); transition: transform 0.2s; }
+.dp-chev.is-open { transform: rotate(90deg); }
+
+/* Somebody dreamt something close: one slim line, first on the page */
+.dp-others { gap: 10px; min-height: 44px; margin: -8px 0 -4px; font-size: 15px; }
+.dp-faces { display: flex; flex: none; }
+.dp-faces > span { display: grid; place-items: center; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; background: var(--bg-card); outline: 2px solid var(--bg); font-size: 12px; font-weight: 600; }
+.dp-faces > span + span { margin-left: -8px; }
+.dp-faces img { width: 100%; height: 100%; object-fit: cover; }
+
+.dp-dreams { padding: 0 0 10px; }
+.dp-dreams button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; text-align: left; font-size: 16px; color: var(--text-primary); }
+.dp-dreams button:active { opacity: 0.7; }
+.dp-dreams button span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-dreams button span:last-child { flex: none; font-size: 14px; color: var(--text-secondary); }
+
+.dp-first { font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dp { animation: none; }
+  .dp-chev { transition: none; }
+}

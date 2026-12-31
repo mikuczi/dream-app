@@ -959,12 +959,11 @@ export function App() {
   }
 
   /**
-   * AI is part of the terms, so nobody is asked before a dream is read or pictured (Miki, 29 Dec 2026).
+   * AI is part of the terms, so nobody is asked before a dream is read or pictured (Miki, 29 and 31 Dec 2026).
    * Somebody who said no back when the app still asked is left alone until they ask for one themselves
-   * or switch automatic readings on in Settings. The iPhone app does ask, once (lib/aiPermission): what they
-   * tap asks again after a no, what happens by itself doesn't.
+   * or switch automatic readings on in Settings.
    */
-  const aiByItself = !HAS_SERVER || (settings.autoRead && settings.aiReading !== 'off' && !(ASKS_ABOUT_AI && settings.aiSharing === 'no'))
+  const aiByItself = !HAS_SERVER || (settings.autoRead && settings.aiReading !== 'off' && settings.aiSharing !== 'no')
   const [askingAI, setAskingAI] = useState<((yes: boolean) => void) | null>(null)
   useEffect(() => onAskAboutAI(answer => {
     (document.activeElement as HTMLElement | null)?.blur() // the keyboard would cover the answers
@@ -1587,7 +1586,10 @@ export function App() {
       {overlay === 'dreamdetail' && focusDream && (
         <div className="overlay-screen screen-enter">
           <DreamDetailScreen
+            key={focusDream.id}
             dream={dreams.find(d => d.id === focusDream.id) ?? focusDream}
+            dreams={patternDreams}
+            onOpenDream={handleOpenDream}
             dreamer={dreamer}
             canTalk={HAS_SERVER}
             autoStart={aiByItself}

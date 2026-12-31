@@ -2,10 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 
-// Apple wants a yes before anything goes to an AI. Every function that calls one of these addresses has to ask first.
+// Nobody is asked now (Miki, 31 Dec 2026), but the question can be switched back on in src/lib/aiPermission.ts if Apple
+// wants it. That only works while every function that calls one of these addresses goes through it.
 const AI_PATHS = ['}/analyze`', '}/dream-image`', '}/astro-reading`', '}/intro-split`', "'/oracle'", "'/dream-chat'", "'/dream-title'"]
 
-test('every call to an AI asks first', () => {
+test('nobody is asked whether an AI may read their dreams', () => {
+  assert.match(readFileSync('src/lib/aiPermission.ts', 'utf8'), /export const ASKS_ABOUT_AI: boolean = false\n/)
+})
+
+test('every call to an AI goes through the switch', () => {
   const files = readdirSync('src/lib').filter(f => f.endsWith('.ts')).map(f => ({ f, text: readFileSync(`src/lib/${f}`, 'utf8') }))
   const callers = files.filter(({ text }) => AI_PATHS.some(p => text.includes(p)))
   assert.deepEqual(callers.map(c => c.f).sort(), ['analyze.ts', 'astroReading.ts', 'introSplit.ts', 'talk.ts'])
@@ -19,7 +24,7 @@ test('every call to an AI asks first', () => {
   }
 })
 
-// A new address on the server that uses an AI has to be added above, or the iPhone would call it without asking
+// A new address on the server that uses an AI has to be added above, or the switch would miss it
 test('the list above has every AI address the server has', () => {
   const server = readFileSync('backend/server.js', 'utf8')
   const ai = [...server.matchAll(/app\.post\('(\/[\w-]+)'[^\n]*(?:ANTHROPIC_API_KEY|imageHandler)/g)].map(m => m[1])

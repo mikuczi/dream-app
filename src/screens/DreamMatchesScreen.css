@@ -34,14 +34,3 @@
 .dm-follow.is-on { background: transparent; border: 1px solid var(--border-strong); color: var(--text-secondary); }
 
 .dm-settings { display: block; margin-top: 28px; text-align: left; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
-
-/* The short version on a dream's page */
-.dm-teaser { display: flex; align-items: center; gap: 12px; width: 100%; margin: -16px 0 36px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); text-align: left; }
-.dm-faces { display: flex; flex: 0 0 auto; }
-.dm-faces .dm-avatar { width: 30px; height: 30px; border: 2px solid var(--bg-elevated); }
-.dm-faces .dm-avatar + .dm-avatar { margin-left: -10px; }
-.dm-teaser-text { flex: 1; min-width: 0; }
-.dm-teaser-title { display: block; font-size: 15px; font-weight: 500; color: var(--text-primary); }
-.dm-teaser-line { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
-.dm-teaser .st-chevron, .dm-chev { color: var(--text-secondary); font-size: 20px; }
-.dm-faces .dm-avatar { outline: 1px solid var(--border-strong); outline-offset: -1px; }

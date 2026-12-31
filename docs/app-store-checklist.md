@@ -25,7 +25,7 @@ Not needed for a free app: the Paid Apps agreement, bank account, tax forms, sub
    cd backend && node scripts/hide-emails.js --write
    ```
 
-5. Before `OPENAI_API_KEY` goes on the server: it also switches on OpenAI as the backup for pictures. People who said yes before this version were only told about Higgsfield, so publish the new question and privacy page first.
+5. Before `OPENAI_API_KEY` goes on the server: it also switches on OpenAI as the backup for pictures. The privacy page has to name OpenAI for pictures first.
 
 ## 3. The iPhone build
 
@@ -73,7 +73,7 @@ The iPhone project (`ios/`) isn't in git, because the repository is public. The 
 | 3.2.2, 5.6.3 Referrals | Reward for a friend's first saved dream, never for downloads, ratings or purchases |
 | 4.8 Sign-in | Sign in with Apple next to Google |
 | 5.1.1 Privacy | Policy in the app, account deletion in the app, usable without an account |
-| 5.1.2 AI | Names Anthropic (readings), Higgsfield and OpenAI (pictures) and asks once, before anything is sent, in the setup or at the first dream (`src/lib/aiPermission.ts`). On the web it's part of the terms and nobody is asked |
+| 5.1.2 AI | **Risk.** Apple wants "explicit permission" before personal data goes to a third-party AI. The app names Anthropic, Higgsfield and OpenAI in the terms, the privacy policy and Settings, but doesn't ask (Miki, 31 December 2026: using the app is the yes). If Apple rejects it for this, set `ASKS_ABOUT_AI = ON_IPHONE` in `src/lib/aiPermission.ts` and the question is back |
 
 ## Tests to run again after changes
 
