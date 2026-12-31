@@ -53,6 +53,8 @@ test('the kept dream becomes a journal dream with its picture, name and conversa
   assert.equal(dream.imageUrl, 'https://example.com/p.big.webp')
   assert.deepEqual(dream.chat, chat)
   assert.equal(dream.visibility, 'private')
+  assert.equal(toJournalDream({ ...first, voiceNote: true }, newDream(TOLD, new Date(at))).voiceNote, true, 'its recording can be played in the journal')
+  assert.equal('voiceNote' in dream, false)
   const plain = toJournalDream({ id: '43', createdAt: at, transcript: TOLD, chat: [] }, newDream(TOLD, new Date(at)))
   assert.equal(plain.quickTitle, true, 'without a name from the dream, the first guess stays')
   assert.equal(plain.imageUrl, undefined)
