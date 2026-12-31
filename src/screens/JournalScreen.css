@@ -7,6 +7,11 @@
 .jn-icon { width: 44px; height: 44px; margin-right: -4px; display: grid; place-items: center; color: var(--text-primary); }
 .jn-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 
+/* A recording on this device that nobody has written down yet */
+.jn-waiting { display: flex; flex-direction: column; gap: 5px; width: calc(100% - 40px); margin: 14px 20px 0; padding: 16px 18px; border-radius: var(--radius-lg); background: var(--bg-elevated); text-align: left; }
+.jn-waiting:active { opacity: 0.7; }
+.jn-empty .jn-waiting { width: 100%; margin: 0 0 24px; }
+
 .jn-list { padding: 0 20px; }
 .jn-dream { display: flex; gap: 16px; width: 100%; padding: 14px 0; text-align: left; }
 .jn-dream:active { opacity: 0.7; }

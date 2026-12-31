@@ -31,13 +31,12 @@ export function VoiceRings({ level, active, centerY = 0.5, rings = 20, className
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const history = new Float32Array(400)
     let head = 0, smooth = 0, presence = 0, travel = 0, t = 0, frame = 0, last = performance.now()
-    let w = 0, h = 0
+    let w = 0, h = 0, dpr = 1
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
       w = canvas.clientWidth; h = canvas.clientHeight
       canvas.width = w * dpr; canvas.height = h * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
     const watch = new ResizeObserver(resize)
     watch.observe(canvas)
@@ -56,6 +55,9 @@ export function VoiceRings({ level, active, centerY = 0.5, rings = 20, className
       history[head] = smooth
       if (!still) travel = (travel + 0.007 * dt) % 1
 
+      // On every frame: Android wipes a canvas and its scale while the app is in the background. Without this only
+      // a quarter was cleared afterwards, and old rings piled up into a bright half disc (31 Dec 2026).
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
       const cx = w / 2, cy = h * centerY
       const core = Math.min(w, h) * 0.035

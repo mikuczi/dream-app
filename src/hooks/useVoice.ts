@@ -6,16 +6,21 @@ import {
 
 export type VoiceState = 'idle' | 'starting' | 'listening' | 'finishing'
 
+/** Endings that say why no words came */
+const ENDS: VoiceProblem[] = ['speech_off', 'no_words', 'no_microphone', 'denied']
+
 /** Whoever is listening now. Starting somewhere else on the screen stops them first. */
 let listener: (() => void) | null = null
 
 /** One voice recording at a time, with the words so far and the loudness for the visual. */
-export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
+export function useVoice({ keepAudio = false, onSound }: { keepAudio?: boolean; onSound?: (sound: Blob) => void } = {}) {
   const [state, setState] = useState<VoiceState>('idle')
   const [text, setText] = useState('')
   const [partial, setPartial] = useState('')
   /** Something was said and its words are still being written down */
   const [waiting, setWaiting] = useState(false)
+  /** A voice is there but no new words come */
+  const [stuck, setStuck] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [problem, setProblem] = useState<VoiceProblem | null>(null)
   /** Why it stopped on its own ("interrupted", "too_long", …) */
@@ -30,6 +35,8 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
   const session = useRef<Promise<VoiceSession> | null>(null)
   const keep = useRef(keepAudio)
   keep.current = keepAudio
+  const sound = useRef(onSound)
+  sound.current = onSound
   const run = useRef(0)
   /** The words on the screen. If the finished text comes back empty, these are kept. */
   const live = useRef('')
@@ -46,7 +53,7 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
     void session.current?.then(s => s.cancel(), () => {})
     session.current = null
     level.current = 0
-    setState('idle'); setText(''); setPartial(''); setWaiting(false)
+    setState('idle'); setText(''); setPartial(''); setWaiting(false); setStuck(false)
   }, [])
 
   const start = useCallback(async (inLanguage?: string) => {
@@ -71,11 +78,13 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
       },
       onText: (t, p) => { if (mine()) { live.current = `${t} ${p}`.trim(); setText(t); setPartial(p); heard.current.at = performance.now() } },
       onWaiting: w => { if (mine()) setWaiting(w) },
+      onStuck: s => { if (mine()) setStuck(s) },
+      onSound: s => { if (mine()) sound.current?.(s) },
       onEnded: reason => {
         if (!mine()) return
         setEnded(reason)
         // Nothing was written down before it broke off: say why instead of "Paused"
-        if (reason === 'speech_off' && !live.current) setProblem('speech_off')
+        if (!live.current && ENDS.includes(reason as VoiceProblem)) setProblem(reason as VoiceProblem)
       },
     }, keep.current)
     session.current = opening
@@ -97,7 +106,7 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
     session.current = null
     run.current++ // late events from this recording no longer change anything
     level.current = 0
-    setWaiting(false)
+    setWaiting(false); setStuck(false)
     setState('finishing')
     const shown = live.current
     try { const r = await (await open).stop(); return { ...r, text: r.text || shown } }
@@ -115,5 +124,5 @@ export function useVoice({ keepAudio = false }: { keepAudio?: boolean } = {}) {
     session.current = null
   }, [cancel])
 
-  return { state, text, partial, waiting, seconds, problem, ended, level, heard, languages, language, setLanguage, start, stop, cancel }
+  return { state, text, partial, waiting, stuck, seconds, problem, ended, level, heard, languages, language, setLanguage, start, stop, cancel }
 }

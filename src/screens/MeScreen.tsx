@@ -38,6 +38,9 @@ interface MeScreenProps {
   onOpenSaved?: (p: SavedPost) => void
   onUnsave?: (p: SavedPost) => void
   onAddSeveral: () => void
+  /** A recording on this device that still has no words */
+  waitingRecording?: { at: string; seconds: number } | null
+  onWaitingRecording?: () => void
   /** Left out while there is nothing to buy */
   onPaywall?: () => void
   badgeFlags?: BadgeFlags
@@ -88,7 +91,7 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, onPaywall, badgeFlags, onAvatarUpload, saved = [], onOpenSaved, onUnsave, reminderFrequency = 'off', onWakeTime }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, waitingRecording, onWaitingRecording, onPaywall, badgeFlags, onAvatarUpload, saved = [], onOpenSaved, onUnsave, reminderFrequency = 'off', onWakeTime }: MeScreenProps) {
   // Stays up after "Ask me at" (to say it worked) until Done, even though it no longer qualifies
   const wakeEligible = shouldAskWakeTime(dreams.length, reminderFrequency)
   const [wakePinned, setWakePinned] = useState(false)
@@ -168,7 +171,7 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
 
         {tab === 'journal' && (
           <section ref={journal}>
-            <Journal dreams={dreams} readingIds={readingIds} imagingIds={imagingIds} imageErrors={imageErrors} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} onAddSeveral={onAddSeveral} />
+            <Journal dreams={dreams} readingIds={readingIds} imagingIds={imagingIds} imageErrors={imageErrors} onOpenDream={onOpenDream} onRecord={onRecord} onSearch={onSearch} onAddSeveral={onAddSeveral} waiting={waitingRecording} onWaiting={onWaitingRecording} />
           </section>
         )}
 

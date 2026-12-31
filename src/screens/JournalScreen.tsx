@@ -23,6 +23,9 @@ interface JournalProps {
   onRecord: () => void
   onSearch: () => void
   onAddSeveral: () => void
+  /** A recording on this device that still has no words */
+  waiting?: { at: string; seconds: number } | null
+  onWaiting?: () => void
 }
 
 type Filter = 'all' | 'lucid' | 'recurring'
@@ -70,7 +73,7 @@ function DreamRow({ dream, stage, picture, grid, onOpen }: { dream: Dream; stage
 }
 
 /** The journal, inside the You tab */
-export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDream, onRecord, onSearch, onAddSeveral }: JournalProps) {
+export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDream, onRecord, onSearch, onAddSeveral, waiting: untold, onWaiting }: JournalProps) {
   const [filter, setFilter] = useState<Filter>('all')
   const [night,  setNight]  = useState<Date | null>(null)
   const [grid,   setGrid]   = useState(() => localStorage.getItem(VIEW_MODE_KEY) === 'grid')
@@ -84,9 +87,17 @@ export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDre
   const shown = sorted.filter(d =>
     (filter === 'all' || d[filter]) && (!night || midnight(new Date(d.createdAt)) === night.getTime()))
 
+  const waitingRow = untold && onWaiting && (
+    <button className="jn-waiting" onClick={onWaiting}>
+      <span className="jn-title">{t('A dream is waiting for its words')}</span>
+      <span className="jn-meta">{when(untold.at)}{untold.seconds > 0 && `, ${Math.floor(untold.seconds / 60)}:${String(untold.seconds % 60).padStart(2, '0')}`}. {t('Tap to open it.')}</span>
+    </button>
+  )
+
   if (dreams.length === 0) {
     return (
       <div className="jn-empty">
+        {waitingRow}
         <DoorLogo size={72} />
         <h2>{t('No dreams yet.')}</h2>
         <p>{t('When you wake up, tap the microphone and say what you remember. It will be here.')}</p>
@@ -99,6 +110,7 @@ export function Journal({ dreams, readingIds, imagingIds, imageErrors, onOpenDre
   return (
     <div className="jn">
       <NightDoors dreams={dreams} waitingIds={waiting} selected={night} onSelect={setNight} />
+      {waitingRow}
 
       <div className="jn-bar">
         {night

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { dreamStage, STAGE_LABEL } from '../utils/dreamStatus'
 import './DreamDetailScreen.css'
+import { DreamPictures } from '../components/DreamPictures'
 import { MoodMark, VisibilityMark } from '../components/MoodMark'
 import { DoorLogo } from '../components/DoorLogo'
 import { VoiceInput } from '../components/VoiceInput'
@@ -345,7 +346,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         {/* ── Picture, or the door it will come through ───── */}
         <div className={`dd-hero ${dream.imageUrl ? 'has-image' : imaging ? 'is-making' : ''}`} style={dream.imageUrl ? undefined : { background: artwork }}>
           {dream.imageUrl
-            ? <img key={dream.imageUrl} className="dd-hero-img" src={dream.imageUrl} alt="" />
+            ? <DreamPictures key={dream.imageUrl} pictures={[dream.imageUrl, ...(dream.moreImages ?? [])]} making={imaging} />
             : (
               <div className="dd-hero-status" role="status">
                 {imaging ? (

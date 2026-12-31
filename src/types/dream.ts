@@ -22,6 +22,8 @@ export interface Dream {
   inFeed: boolean               // mirrored to social feed
   thumbnailUrl?: string         // older dreams: a stock photo, never shown any more (lib/stockPhoto.ts). WhatsApp dreams: their own picture
   imageUrl?: string             // the picture made from this dream (Higgsfield), shown instead of the stock photo
+  moreImages?: string[]         // a dream told for over three minutes: pictures of its later parts, in order (lib/scenes.ts)
+  spokenSeconds?: number        // how long it was told, when it was spoken
   source?: 'app' | 'whatsapp'   // where the dream was recorded
   /** Where a dream sent from WhatsApp is in processing. Missing means it is ready. */
   status?: 'transcribing' | 'reading' | 'imaging' | 'ready' | 'failed'

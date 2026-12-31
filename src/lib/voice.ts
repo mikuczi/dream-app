@@ -5,6 +5,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { refreshUiLang } from './i18n'
 import { canTranscribe, serverWritesDown, transcribePiece } from './transcribe'
 import { isIOSWeb, recordPieces, VOICE, type Pieces } from './voicePieces'
+import { isAndroidWeb, isDeaf, joinHeard, whoWrites } from './phoneSpeech'
 
 export interface VoiceLanguage { id: string; label: string }
 export interface VoiceResult { text: string; audio?: Blob }
@@ -15,10 +16,11 @@ export interface VoiceResult { text: string; audio?: Blob }
  * unsupported: the browser can't turn speech into words (Firefox, old browsers)
  * speech_off: it could, but its speech service is switched off or blocked (Brave, Safari with Siri
  *   and Dictation off)
+ * no_words: a voice was there (or half a minute passed) and not one word came
  * in_app: opened inside Instagram, Facebook, TikTok… whose built-in browser keeps the microphone
  * insecure: not on https, so no browser will hand out the microphone
  */
-export type VoiceProblem = 'denied' | 'no_microphone' | 'busy' | 'unsupported' | 'speech_off' | 'in_app' | 'insecure'
+export type VoiceProblem = 'denied' | 'no_microphone' | 'busy' | 'unsupported' | 'speech_off' | 'no_words' | 'in_app' | 'insecure'
 
 /** The app whose built-in browser this is (Instagram, Facebook…), or null in a real browser. */
 export function inAppBrowser(ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): string | null {
@@ -63,6 +65,10 @@ export interface VoiceEvents {
   onText: (text: string, partial: string) => void
   /** Something was said and its words are on their way */
   onWaiting?: (waiting: boolean) => void
+  /** A voice is there but no new words come. The recording goes on. */
+  onStuck?: (stuck: boolean) => void
+  /** The recording itself, a second at a time, to keep on the device until the words are safe */
+  onSound?: (sound: Blob) => void
   /** The recording can't go on: a phone call, the microphone went away, or it got too long */
   onEnded: (reason: string) => void
 }
@@ -165,6 +171,8 @@ async function startNative(language: string, events: VoiceEvents, keepAudio: boo
 
 /** A voice this long (ms) without a single word means the browser isn't writing anything down */
 const SILENT_FOR = 2500
+/** A voice this long (ms) without any new word: say so, or stop if nobody will ever write it down */
+const STUCK_FOR = 10_000
 
 // The Web Speech API isn't in TypeScript's DOM types.
 interface BrowserRecognition {
@@ -173,6 +181,8 @@ interface BrowserRecognition {
   onend: (() => void) | null
   onerror: ((e: { error: string }) => void) | null
   onstart: (() => void) | null
+  onsoundstart: (() => void) | null
+  onspeechstart: (() => void) | null
   start(): void; stop(): void; abort(): void
 }
 
@@ -190,6 +200,9 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   const canCut = canTranscribe && typeof MediaRecorder !== 'undefined'
   const serverCan = canCut ? serverWritesDown() : Promise.resolve(false)
   if (!Recognition && !(await serverCan)) throw new VoiceError(inApp ? 'in_app' : 'unsupported')
+  const android = isAndroidWeb()
+  const writer = android ? whoWrites({ android, speech: Boolean(Recognition), server: await serverCan }) : 'both'
+  if (writer === 'phone') return startPhoneSpeech(Recognition!, language, events)
 
   let stream: MediaStream
   try {
@@ -214,6 +227,7 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   context.createMediaStreamSource(stream).connect(analyser)
   const samples = new Float32Array(analyser.fftSize)
   let loud = 0, spokenFor = 0 // loudness now, and how long a voice was heard without any words appearing (ms)
+  let unwritten = 0, stuck = false // the same since the newest word
   const meter = setInterval(() => {
     analyser.getFloatTimeDomainData(samples)
     const rms = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length)
@@ -224,6 +238,18 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
       spokenFor = -Infinity // only once
       void serverCan.then(can => { if (can && !wordsCame) void useServer() })
     }
+    if (loud > VOICE && live && !stuck && (unwritten += 50) > STUCK_FOR) {
+      stuck = true
+      void serverCan.then(can => {
+        if (!live || !stuck) return
+        // Our server writes the whole recording down at the end, so go on, but say that the words are late
+        if (can) { events.onStuck?.(true); if (!serverWrites) void useServer() }
+        // Nobody will ever write it down: better to know now than after six minutes
+        else if (!all()) events.onEnded('no_words')
+        // It did work before: wake the browser's speech service up again
+        else { stuck = false; unwritten = 0; recognition?.abort() }
+      })
+    }
   }, 50)
 
   const chunks: Blob[] = []
@@ -231,11 +257,12 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   if (keepAudio && typeof MediaRecorder !== 'undefined') {
     // Safari has no webm and older Safari throws on a type it doesn't know: ask before choosing
     const mimeType = recordingType(t => MediaRecorder.isTypeSupported?.(t) ?? false)
-    // 64 kbps: at 32 Safari's AAC smears quiet morning voices, and this is the copy OpenAI writes down
-    try { recorder = new MediaRecorder(stream, { audioBitsPerSecond: 64_000, ...(mimeType ? { mimeType } : {}) }) }
+    // 64 kbps for Safari: at 32 its AAC smears quiet morning voices, and this is the copy OpenAI writes down.
+    // Opus is clear at 32, and our server takes 4.5 MB at most: 18 minutes instead of 9.
+    try { recorder = new MediaRecorder(stream, { audioBitsPerSecond: mimeType && /opus|webm|ogg/.test(mimeType) ? 32_000 : 64_000, ...(mimeType ? { mimeType } : {}) }) }
     catch { try { recorder = new MediaRecorder(stream) } catch { recorder = null } }
   }
-  if (recorder) { recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }; recorder.start(1000) }
+  if (recorder) { recorder.ondataavailable = e => { if (e.data.size) { chunks.push(e.data); events.onSound?.(e.data) } }; recorder.start(1000) }
 
   // Two ways to get the words while they are spoken. The browser's own is faster, but some browsers offer it
   // and then never answer (Brave does). So every phrase is kept until the first word arrives; if none does,
@@ -249,7 +276,12 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
   const started = (problem: VoiceProblem | null) => { firstStart?.(problem); firstStart = null }
 
   const all = () => [settled, partial, fromServer].filter(Boolean).join(' ').trim()
-  const show = () => { if (live) events.onText([settled, fromServer].filter(Boolean).join(' '), partial) }
+  let shown = ''
+  const show = () => {
+    if (!live) return
+    if (all() !== shown) { shown = all(); unwritten = 0; if (stuck) { stuck = false; events.onStuck?.(false) } }
+    events.onText([settled, fromServer].filter(Boolean).join(' '), partial)
+  }
   const cutPhrases = () => {
     if (!canCut || pieces) return
     try {
@@ -326,7 +358,9 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
     // recorder next to Safari's own speech service makes Safari hear worse, so there it only starts
     // once Safari has failed to write anything down (the full recording still has every word).
     if (!isIOSWeb()) void serverCan.then(can => { if (can && live && !wordsCame && !serverWrites) cutPhrases() })
-    listen()
+    // On Android the phone's speech service would hear nothing next to our recording, so it isn't even asked
+    if (writer === 'server') void useServer()
+    else listen()
     setTimeout(() => started(null), 3000)
   })
   if (problem) {
@@ -353,5 +387,92 @@ async function startBrowser(language: string, events: VoiceEvents, keepAudio: bo
       return { text: all(), audio: audio ?? undefined }
     },
     cancel() { live = false; onFinished = () => {}; recognition?.abort(); pieces?.cancel(); if (recorder?.state === 'recording') recorder.stop(); close() },
+  }
+}
+
+/** Android without our server: the phone's speech service has the microphone to itself, and there is no recording. */
+async function startPhoneSpeech(Recognition: new () => BrowserRecognition, language: string, events: VoiceEvents): Promise<VoiceSession> {
+  const began = performance.now()
+  let live = true, over = false
+  let before = '', now = { settled: '', partial: '' }   // words of earlier stretches, and of this one
+  let words = false, emptyAfterSound = 0, quickEnds = 0
+  let current: BrowserRecognition | null = null
+  let onFinished: (() => void) | null = null
+  let firstStart: ((problem: VoiceProblem | null) => void) | null = null
+  const started = (problem: VoiceProblem | null) => { firstStart?.(problem); firstStart = null }
+  const settled = () => `${before} ${now.settled}`.trim()
+  const all = () => `${settled()} ${now.partial}`.trim()
+
+  // There is no sound to measure, so the rings follow what the speech service says it hears
+  let level = 0
+  const bump = (to: number) => { level = Math.max(level, to) }
+  const clock = setInterval(() => {
+    level *= 0.94
+    events.onLevel(level, (performance.now() - began) / 1000)
+    if (!document.hidden && isDeaf({ words, waited: performance.now() - began, emptyAfterSound })) end('no_words')
+  }, 50)
+
+  const end = (problem: VoiceProblem) => {
+    if (over) return
+    over = true
+    clearInterval(clock)
+    current?.abort()
+    if (firstStart) started(problem)
+    else if (live) events.onEnded(problem)
+  }
+
+  const listen = () => {
+    if (over || !live) return
+    const r = new Recognition()
+    const startedAt = performance.now()
+    let sound = false, wrote = false
+    // One stretch at a time: with "continuous" Android sends every guess as if it were final
+    r.continuous = false; r.interimResults = true; r.lang = language
+    r.onstart = () => started(null)
+    r.onsoundstart = r.onspeechstart = () => { sound = true; bump(0.4) }
+    r.onresult = e => {
+      if (current !== r) return
+      now = joinHeard(Array.from(e.results, x => ({ text: x[0].transcript, final: x.isFinal })))
+      if (!all()) return
+      words = wrote = true; emptyAfterSound = 0
+      bump(0.75)
+      if (live) events.onText(settled(), now.partial)
+    }
+    r.onerror = e => {
+      if (current !== r || document.hidden) return
+      const problem = speechProblem(e.error)
+      if (problem) end(problem)
+    }
+    r.onend = () => {
+      if (current !== r) return
+      before = all(); now = { settled: '', partial: '' }
+      if (onFinished) return onFinished()
+      if (over || !live) return
+      if (sound && !wrote) emptyAfterSound++
+      quickEnds = performance.now() - startedAt < 400 ? quickEnds + 1 : 0
+      if (quickEnds >= 5) return end('speech_off')
+      // Hidden pages may not listen: go on when the person is back
+      if (document.hidden) document.addEventListener('visibilitychange', listen, { once: true })
+      else listen()
+    }
+    current = r
+    try { r.start() } catch { end('speech_off') }
+  }
+
+  const problem = await new Promise<VoiceProblem | null>(resolve => {
+    firstStart = resolve
+    listen()
+    setTimeout(() => started(null), 3000)
+  })
+  if (problem) { live = false; clearInterval(clock); throw new VoiceError(problem) }
+  const close = () => { live = false; over = true; clearInterval(clock); document.removeEventListener('visibilitychange', listen) }
+  return {
+    async stop() {
+      const running = !over && current
+      close()
+      if (running) await new Promise<void>(resolve => { onFinished = resolve; running.stop(); setTimeout(resolve, 1500) })
+      return { text: all() }
+    },
+    cancel() { onFinished = () => {}; close(); current?.abort() },
   }
 }

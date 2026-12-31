@@ -1,6 +1,7 @@
 // Deleting your own account, from Settings. With a server it asks backend/ownAccount.js, which also
 // takes what the rules don't let a person touch: comments under other people's dreams, reports and
 // invites. Without one (the website) it does what it can against Firebase itself.
+import { forgetAllKept } from './keptRecording'
 import {
   GoogleAuthProvider, deleteUser, reauthenticateWithPopup, type User as FBUser,
 } from 'firebase/auth'
@@ -133,4 +134,5 @@ export function forgetOnThisDevice(uid: string | null) {
   }
   keys.forEach(k => localStorage.removeItem(k))
   sessionStorage.clear()
+  void forgetAllKept()
 }

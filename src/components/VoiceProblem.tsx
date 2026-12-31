@@ -8,6 +8,7 @@ const PROBLEM_EN: Record<Problem, string> = {
   busy: 'Another app is using the microphone.',
   unsupported: 'This browser can\'t write down what you say.',
   speech_off: 'Speech to text is switched off in this browser.',
+  no_words: 'No words are coming through.',
   in_app: 'The microphone doesn\'t work inside this app\'s browser.',
   insecure: 'The microphone only works on the secure page.',
 }
@@ -16,7 +17,7 @@ export const PROBLEM_TEXT = Object.defineProperties({} as Record<Problem, string
   Object.fromEntries((Object.keys(PROBLEM_EN) as Problem[]).map(k => [k, { get: () => t(PROBLEM_EN[k]), enumerable: true }])))
 
 /** Problems that trying again in the same browser won't fix */
-const STUCK: Problem[] = ['unsupported', 'speech_off', 'in_app', 'insecure']
+const STUCK: Problem[] = ['unsupported', 'speech_off', 'no_words', 'in_app', 'insecure']
 
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const isAndroid = () => /Android/.test(navigator.userAgent)
@@ -47,6 +48,7 @@ function subFor(problem: Problem): string {
       return isBrave() ? t('Brave blocks speech to text. Open this page in Chrome or Safari, or write your dream below.')
         : isIOS() ? t('Switch on Siri or Dictation in Settings, then try again. Or write your dream below.')
         : t('Open this page in Chrome or Safari, or write your dream below.')
+    case 'no_words': return t('Try again, or tap below and speak with the microphone on your keyboard.')
     case 'in_app':
       return t('{app} keeps the microphone to itself. Open the page in {browser}: tap ••• and "Open in browser". Or write your dream below.', { app: app && app !== 'this app' ? app : t('This app'), browser: isAndroid() ? 'Chrome' : 'Safari' })
     case 'insecure': return t('Open it from https://app.speakwithdreams.com.')
@@ -77,7 +79,7 @@ export function VoiceProblem({ problem, onRetry, onWrite }: { problem: Problem; 
         {open && <a className="btn-quiet" href={open}>{t('Open in {browser}', { browser: isAndroid() ? 'Chrome' : 'Safari' })}</a>}
         {problem === 'in_app' && <button className="btn-quiet" onClick={copy}>{copied ? t('Link copied') : t('Copy link')}</button>}
         {problem === 'denied' && canOpenSettings && <button className="btn-primary" onClick={openPhoneSettings}>{t('Open Settings')}</button>}
-        {(!stuck || problem === 'speech_off') && <button className="btn-quiet" onClick={onRetry}>{t('Try again')}</button>}
+        {(!stuck || problem === 'speech_off' || problem === 'no_words') && <button className="btn-quiet" onClick={onRetry}>{t('Try again')}</button>}
       </div>
     </div>
   )

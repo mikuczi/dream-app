@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useDreams } from './hooks/useDreams'
+import { pictureCount, scenes } from './lib/scenes'
+import { useWaitingRecording } from './hooks/useWaitingRecording'
+import { GUEST, type KeptRecording } from './lib/keptRecording'
 import { getZodiacSign } from './utils/astro'
 import { useFirebaseAuth } from './hooks/useFirebaseAuth'
 import { askWelcomeEmail } from './lib/welcomeEmail'
@@ -190,6 +193,10 @@ export function App() {
   userNameRef.current = user?.name
   const [activeView,        setActiveView]        = useState<ActiveView>('social')
   const [overlay,           setOverlay]           = useState<Overlay>(null)
+  // A dream that was recorded but not written down, kept on this device until it is
+  const voiceOwner = fbUser?.uid ?? GUEST
+  const waitingRecording = useWaitingRecording(voiceOwner)
+  const [storedRecording, setStoredRecording] = useState<KeptRecording | null>(null)
   // The dream that was just spoken: its page offers to tell another one, because most mornings there was more than one
   const [justTold, setJustTold] = useState<string | null>(null)
   // Dreams whose reading (Claude) is in progress
@@ -287,7 +294,7 @@ export function App() {
   }, [newestWhatsApp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opening the app from a reminder goes straight to recording
-  useEffect(() => onReminderOpened(() => setOverlay('recording')), [])
+  useEffect(() => onReminderOpened(() => { setStoredRecording(null); setOverlay('recording') }), [])
 
   // Invite link (/u/name): once signed in, open that person's profile
   useEffect(() => {
@@ -923,12 +930,13 @@ export function App() {
   }, [appState, fbUser, guest])
 
   function openRecording() {
+    setStoredRecording(null)
     setOverlay('recording')
   }
 
   /** The voice note is enough: the dream is saved, and adding more is up to them. */
-  function handleRecordingDone(transcript: string) {
-    const dream = newDream(transcript)
+  function handleRecordingDone(transcript: string, told?: { seconds: number; at?: Date }) {
+    const dream: Dream = { ...newDream(transcript, told?.at), ...(told?.seconds && { spokenSeconds: told.seconds }) }
     saveNewDream(dream)
     // Straight to the dream, where its picture and reading arrive
     handleOpenDream(dream)
@@ -1008,11 +1016,15 @@ export function App() {
   async function runImage(dream: Dream): Promise<string | null> {
     setImageIds(s => new Set(s).add(dream.id))
     setImageErrors(({ [dream.id]: _, ...rest }) => rest)
+    const [first, ...later] = scenes(dream.transcript, pictureCount(dream.spokenSeconds))
+    let more = false
     try {
-      const imageUrl = await requestDreamImage(dream, settings.imageStyle)
+      const imageUrl = await requestDreamImage({ ...dream, transcript: first }, settings.imageStyle)
       updateDream(dream.id, { imageUrl })
       track('picture_made')
       setFocusDream(f => (f?.id === dream.id ? { ...f, imageUrl } : f))
+      more = later.length > 0
+      if (more) void runMoreImages(dream, later)
       return null
     } catch (err) {
       const message = err instanceof ReadingError ? err.message : readingMessage('image_error')
@@ -1020,8 +1032,28 @@ export function App() {
       setImageErrors(e => ({ ...e, [dream.id]: message }))
       return message
     } finally {
-      setImageIds(s => { const n = new Set(s); n.delete(dream.id); return n })
+      if (!more) setImageIds(s => { const n = new Set(s); n.delete(dream.id); return n })
     }
+  }
+
+  /** The later parts of a long dream, each with its own picture. The dream already has one, so a miss here says nothing. */
+  async function runMoreImages(dream: Dream, parts: string[]) {
+    const made: (string | null)[] = parts.map(() => null)
+    const ask = (part: string, i: number) => requestDreamImage({ ...dream, id: `${dream.id}-${i + 2}`, transcript: part }, settings.imageStyle)
+    await Promise.all(parts.map(async (part, i) => {
+      try {
+        made[i] = await ask(part, i).catch(err => {
+          // The day's pictures are used up, or the words can't be pictured: asking again won't help
+          if (err instanceof ReadingError && /limit|refusal|not_connected|sign_in/.test(err.code)) throw err
+          return ask(part, i)
+        })
+        const moreImages = made.filter((u): u is string => u !== null)
+        updateDream(dream.id, { moreImages })
+        track('picture_made')
+        setFocusDream(f => (f?.id === dream.id ? { ...f, moreImages } : f))
+      } catch (err) { console.warn('[dream-image] a later picture did not come:', (err as Error).message) }
+    }))
+    setImageIds(s => { const n = new Set(s); n.delete(dream.id); return n })
   }
 
   /** Whoever was invited has saved a dream: a moment later, once it has arrived, both get their reward */
@@ -1417,6 +1449,8 @@ export function App() {
             onSignIn={() => setAppState('login')}
             onSettings={() => setOverlay('settings')}
             onAddSeveral={() => setOverlay('several')}
+            waitingRecording={waitingRecording}
+            onWaitingRecording={() => { setStoredRecording(waitingRecording); setOverlay('recording') }}
             onInvite={() => setOverlay('invite')}
             saved={savedPosts}
             onOpenSaved={p => { setOpenSaved(p); setActiveView('social') }}
@@ -1479,7 +1513,7 @@ export function App() {
 
       {overlay === 'recording' && (
         <div className="overlay-screen screen-enter">
-          <RecordingScreen onDone={handleRecordingDone} onCancel={() => setOverlay(null)} />
+          <RecordingScreen key={storedRecording?.id ?? 'new'} owner={voiceOwner} stored={storedRecording} onDone={handleRecordingDone} onCancel={() => setOverlay(null)} />
         </div>
       )}
       {overlay === 'several' && (

@@ -1,0 +1,10 @@
+.dream-pictures { position: absolute; inset: 0; display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; animation: fade-in 0.8s ease both; }
+.dream-pictures::-webkit-scrollbar { display: none; }
+.dream-pictures > * { flex: none; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.dream-pictures > img { object-fit: cover; }
+.dream-pictures-making { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; font-size: 17px; color: var(--text-secondary); }
+.dream-pictures-making svg { color: var(--lamp); }
+.dream-pictures-dots { position: absolute; z-index: 1; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+.dream-pictures-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary); transition: background 0.2s ease; }
+.dream-pictures-dots .is-on { background: var(--lamp); }
+@media (prefers-reduced-motion: reduce) { .dream-pictures { animation: none; } }

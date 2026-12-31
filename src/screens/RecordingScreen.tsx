@@ -5,13 +5,20 @@ import { VoiceRings } from '../components/VoiceRings'
 import { PROBLEM_TEXT, VoiceProblem } from '../components/VoiceProblem'
 import { useVoice } from '../hooks/useVoice'
 import { canOpenSettings, openPhoneSettings, type VoiceResult } from '../lib/voice'
-import { canTranscribe, transcribe } from '../lib/transcribe'
+import { canTranscribe, serverWritesDown, transcribe } from '../lib/transcribe'
+import { forgetKept, Keeper, saveSoundFile, type KeptRecording } from '../lib/keptRecording'
+import { useAwake } from '../hooks/useAwake'
 import { haptic } from '../lib/haptics'
-import { t } from '../lib/i18n'
+import { locale, t } from '../lib/i18n'
 
 interface RecordingScreenProps {
-  onDone: (transcript: string) => void
+  /** With how long it was told, and when, if that was earlier */
+  onDone: (transcript: string, told?: { seconds: number; at?: Date }) => void
   onCancel: () => void
+  /** Whose recording this is, for keeping it on the device */
+  owner: string
+  /** A recording from before that still waits for its words */
+  stored?: KeptRecording | null
 }
 
 const join = (...parts: string[]) => parts.map(p => p.trim()).filter(Boolean).join(' ')
@@ -20,21 +27,49 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 /** What is being asked over the recording, if anything */
 type Sheet = { kind: 'discard' } | { kind: 'language'; id: string; label: string } | null
 
-export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
-  const voice = useVoice({ keepAudio: canTranscribe })
+export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingScreenProps) {
+  // Every second of sound also goes onto the device, until the words are in the journal
+  const keeper = useRef<Keeper | null>(null)
+  const voice = useVoice({ keepAudio: canTranscribe, onSound: s => keeper.current?.sound(s) })
   // A phone call or a change of language splits one dream into parts. Each part keeps its own sound.
-  const parts = useRef<VoiceResult[]>([])
-  const [kept, setKept] = useState('')
-  const [phase, setPhase] = useState<'listening' | 'paused' | 'writing' | 'empty'>('listening')
+  const parts = useRef<VoiceResult[]>(stored?.parts ?? [])
+  // Words without sound are only waiting to be saved or carried on; sound still has to be written down
+  const wordsOnly = Boolean(stored) && !stored!.parts.some(p => p.audio)
+  const [kept, setKept] = useState(wordsOnly ? join(...stored!.parts.map(p => p.text)) : '')
+  const [phase, setPhase] = useState<'listening' | 'paused' | 'writing' | 'empty'>(stored ? (wordsOnly ? 'paused' : 'empty') : 'listening')
+  /** The sound is on the device, so closing the screen loses nothing */
+  const [safe, setSafe] = useState(Boolean(stored))
+  const [serverCan, setServerCan] = useState(false)
   const [sheet, setSheet] = useState<Sheet>(null)
   const words = useRef<HTMLDivElement>(null)
   const { start, stop, cancel, ended } = voice
 
-  useEffect(() => { void start() }, [start])
+  useEffect(() => { void serverWritesDown().then(setServerCan) }, [phase])
 
+  const begin = useCallback((language?: string) => {
+    if (canTranscribe) (keeper.current ??= new Keeper(owner)).next()
+    void start(language)
+  }, [start, owner])
+  useEffect(() => { if (!stored) begin() }, [begin, stored])
+  // Closed by the phone or by the person: what was recorded waits in the journal
+  useEffect(() => () => { void keeper.current?.leave() }, [])
+
+  /** The words are in the journal, or the person threw the dream away */
+  function forget() {
+    void keeper.current?.forget()
+    keeper.current = null
+    if (stored) void forgetKept(stored.id).catch(() => {})
+  }
+
+  /** How long the finished parts took, and the clock of the running one */
+  const told = useRef(stored?.seconds ?? 0)
+  const running = useRef(0)
+  running.current = voice.seconds
   const setAside = useCallback(async () => {
+    told.current += running.current
     const part = await stop()
     parts.current.push(part)
+    keeper.current?.words(part.text)
     setKept(k => join(k, part.text))
   }, [stop])
 
@@ -52,11 +87,17 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
   const said = join(settled, partial)
   const waiting = recording && voice.waiting
   const writing = phase === 'writing' || voice.state === 'finishing'
+  useAwake(writing || (recording && voice.state !== 'idle'))
+  // The words were late at some point: if the server can't fill the gaps, the sound is kept
+  const late = useRef(false)
+  if (voice.stuck) late.current = true
+  const live = join(voice.text, voice.partial)
+  useEffect(() => { if (recording && live) keeper.current?.words(live) }, [recording, live])
 
   // The newest words stay in view
   useEffect(() => { words.current?.scrollTo({ top: words.current.scrollHeight, behavior: 'smooth' }) }, [said, waiting])
 
-  const soundHeard = voice.heard.current.peak > 0.25
+  const soundHeard = Boolean(stored) || voice.heard.current.peak > 0.25
   const tooQuiet = recording && voice.state === 'listening' && !said && !waiting && !soundHeard && voice.seconds >= 6
 
   async function save() {
@@ -69,23 +110,37 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
   async function writeDown() {
     setPhase('writing')
     const spokenIn = [voice.language, ...voice.languages.map(l => l.id)].filter(Boolean)
-    const texts = await Promise.all(parts.current.map(async p => (p.audio && await transcribe(p.audio, spokenIn)) || p.text))
+    let gaps = false
+    const texts = await Promise.all(parts.current.map(async p => {
+      const careful = p.audio && await transcribe(p.audio, spokenIn)
+      if (p.audio && !careful) gaps = true
+      return careful || p.text
+    }))
     const transcript = join(...texts)
-    if (transcript) onDone(transcript)
-    else setPhase('empty')
+    if (transcript && gaps && (late.current || stored)) { await keeper.current?.leave(); keeper.current = null }
+    if (transcript) {
+      if (!gaps || !(late.current || stored)) forget()
+      return onDone(transcript, { seconds: told.current, ...(stored && { at: new Date(stored.at) }) })
+    }
+    if (keeper.current) setSafe(await keeper.current.leave())
+    setPhase('empty')
   }
 
+  /** Start over. A recording that couldn't be written down stays on the device; one they gave up on doesn't. */
   function again(language?: string) {
+    if (phase === 'empty' && canRetry) { void keeper.current?.leave(); keeper.current = null; setSafe(false) } else forget()
     parts.current = []
+    late.current = false
+    told.current = 0
     setKept(''); setSheet(null); setPhase('listening')
-    void start(language)
+    begin(language)
   }
 
   async function carryOn(language?: string) {
     setSheet(null)
     if (recording) await setAside()
     setPhase('listening')
-    void start(language)
+    begin(language)
   }
 
   function chooseLanguage(id: string, label: string) {
@@ -97,19 +152,21 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
   }
 
   function close() {
+    if (phase === 'empty' && canRetry && safe) { cancel(); onCancel(); return } // it waits in the journal
     if (said || (parts.current.length > 0 && soundHeard)) setSheet({ kind: 'discard' })
-    else { cancel(); onCancel() }
+    else { cancel(); forget(); onCancel() }
   }
 
   // Heard, but the words didn't come through (no connection, for example): the recording is still here
   const canRetry = phase === 'empty' && soundHeard && parts.current.some(p => p.audio)
 
   const heading = writing ? t('Writing it down…')
+    : phase === 'empty' && stored ? t('This dream is waiting for its words.')
     : phase === 'empty' ? (soundHeard ? t('I heard you, but the words didn’t come through.') : t('I didn’t hear anything.'))
     : tooQuiet ? t('I can’t hear you.')
     : t('Tell me your dream.')
   const sub = writing ? ''
-    : phase === 'empty' ? canRetry ? t('Your recording is still here.') : (soundHeard && canOpenSettings ? t('Check that Speech Recognition is on for this app in Settings.') : t('Hold the phone a little closer and try again.'))
+    : phase === 'empty' ? canRetry ? (safe ? t('Your recording is safe on this device. You can also try again later.') : t('Your recording is still here.')) : (soundHeard && canOpenSettings ? t('Check that Speech Recognition is on for this app in Settings.') : t('Hold the phone a little closer and try again.'))
     : tooQuiet ? t('Come a little closer.')
     : t('Take your time. Pauses are fine.')
 
@@ -132,7 +189,7 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
       </header>
 
       {voice.problem && !kept ? (
-        <VoiceProblem problem={voice.problem} onRetry={() => again()} onWrite={text => { cancel(); onDone(text) }} />
+        <VoiceProblem problem={voice.problem} onRetry={() => again()} onWrite={text => { cancel(); forget(); onDone(text) }} />
       ) : (
         <>
           <div className="recording-words" ref={words} aria-live="polite">
@@ -148,13 +205,18 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
 
           <footer className="recording-bottom">
             {phase === 'paused' && <p className="recording-note">{voice.problem ? t(PROBLEM_TEXT[voice.problem]) : t('Paused.')} {t('What you said is safe.')}</p>}
-            {recording && !writing && canTranscribe && !said && !voice.waiting && <p className="recording-note">{t('OpenAI writes it down. We don’t keep the recording.')}</p>}
+            {recording && !writing && voice.stuck && <p className="recording-note" role="status">{t('The words are late, but I’m recording. Keep talking.')}</p>}
+            {phase === 'empty' && stored && !writing && <p className="recording-note">{new Date(stored.at).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}, {clock(stored.seconds)}</p>}
+            {recording && !writing && serverCan && !voice.stuck && !said && !voice.waiting && <p className="recording-note">{t('OpenAI writes it down. We don’t keep the recording.')}</p>}
             {recording && !writing && <p className="recording-time">{clock(voice.seconds)}</p>}
             {writing && said && <p className="recording-note" role="status">{t('Writing it down…')}</p>}
             {phase === 'empty' ? (
               <>
                 {soundHeard && canOpenSettings && <button className="btn-quiet" onClick={openPhoneSettings}>{t('Open Settings')}</button>}
-                {canRetry && <button className="btn-quiet" onClick={() => again()}>{t('Record again')}</button>}
+                {canRetry && <button className="btn-quiet" onClick={() => void saveSoundFile(parts.current, stored ? new Date(stored.at) : undefined)}>{t('Save the sound as a file')}</button>}
+                {canRetry && (stored
+                  ? <button className="btn-quiet is-danger" onClick={() => setSheet({ kind: 'discard' })}>{t('Throw away')}</button>
+                  : <button className="btn-quiet" onClick={() => again()}>{t('Record again')}</button>)}
                 <button className="btn-primary" onClick={() => (canRetry ? void writeDown() : again())}>{t('Try again')}</button>
               </>
             ) : !writing && (
@@ -173,8 +235,8 @@ export function RecordingScreen({ onDone, onCancel }: RecordingScreenProps) {
             {sheet.kind === 'discard' && <>
               <p className="sheet-title">{t('Throw this dream away?')}</p>
               <p className="sheet-sub">{t('Nothing you said will be kept.')}</p>
-              <button className="btn-primary" onClick={() => setSheet(null)}>{t('Keep recording')}</button>
-              <button className="btn-quiet is-danger" onClick={() => { cancel(); onCancel() }}>{t('Throw away')}</button>
+              <button className="btn-primary" onClick={() => setSheet(null)}>{phase === 'empty' ? t('Keep it') : t('Keep recording')}</button>
+              <button className="btn-quiet is-danger" onClick={() => { cancel(); forget(); onCancel() }}>{t('Throw away')}</button>
             </>}
             {sheet.kind === 'language' && <>
               <p className="sheet-title">{t('Switch to {language}?', { language: sheet.label })}</p>
