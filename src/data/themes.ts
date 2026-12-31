@@ -44,7 +44,7 @@ export const THEMES: Theme[] = [
     words: ['falling(?! out| asleep| in love)', 'fell(?! out| asleep| in love)', 'plummet*', 'stürzt*', 'gestürzt', 'abgestürzt', 'spada*', 'spadł*'] },
   { id: 'flying', label: 'Flying', the: 'flying', once: 'You got above it.', again: 'You keep getting above it.', picture: 'flying',
     means: 'Read it as distance. From up there the big thing looks small, and you can see where the roads go.', ask: 'What looked small that feels big in the day?', take: 'The view', leave: 'The weight',
-    words: ['flying', 'i fly', 'could fly', 'flew', 'floating', 'floated', 'hover*', 'levitat*', 'fliege', 'fliegen', 'geflogen', 'schweb*', 'latał*', 'latam', 'latać', 'lecę', 'leciał*', 'unosił*'] },
+    words: ['flying', 'i fly', 'could fly', 'flew', 'i floated', 'i was floating', 'we floated', 'we were floating', 'floating above', 'floated above', 'floated up', 'floating in the air', 'hover*', 'levitat*', 'fliege', 'fliegen', 'geflogen', 'schweb*', 'latał*', 'latam', 'latać', 'lecę', 'leciał*', 'unosiłam się', 'unosiłem się', 'unosiliśmy się', 'unosiłyśmy się'] },
   { id: 'lost', label: 'Being lost', the: 'being lost', once: 'You couldn’t find the way.', again: 'You keep losing the way.', picture: 'grass',
     means: 'Read it as being between two places. A map doesn’t help until you know where you’re going.', ask: 'Where were you trying to get to?', take: 'A direction', leave: 'The map',
     words: ['lost my way', 'lost the way', 'got lost', 'was lost', 'were lost', 'couldn[\'’]?t find', 'could not find', 'can[\'’]?t find', 'maze', 'labyrinth*', 'verlaufen', 'verirrt', 'zgubił*', 'zagubi*', 'nie mogł\\p{L}* znaleźć', 'labirynt*'] },

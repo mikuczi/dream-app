@@ -25,6 +25,9 @@ version is `docs/dream-tunnel.html`.
 
 ## The way of one reading
 
+First the dream chat: the reader opens in one or two sentences and asks one question (three is the limit), then gives the
+plain analysis, without a school. The steps below start after that, under “Other possible interpretations”.
+
 1. **Which school.** `rankSchools` in `src/lib/schools.ts` works on the phone: what is in the dream, what is known
    about the person, which schools have been right about them. Three are offered, each with its reason.
 2. **What it has to ask.** Every school can ask one thing first (`askFirst`). A nightmare is always asked about. If it
@@ -39,6 +42,18 @@ version is `docs/dream-tunnel.html`.
 
 The questions of the dream chat are in `backend/schools/questions.js` (26). Those about the person aren't repeated for
 half a year, what is on their mind for three weeks (`askedLately`).
+
+## See it happen
+
+`how.html` follows one dream through every step, with what Claude gets at each one. Only in the local build: Vite leaves
+it out of what is published.
+
+    MOCK_PORT=5261 node backend/scripts/how-server.mjs
+    VITE_BACKEND_URL=http://localhost:5261 VITE_LOCAL_MOCK_API=1 npm run dev -- --port 5260 --strictPort
+
+Then open http://localhost:5260/how.html. The three examples are made-up people with recorded answers
+(`backend/scripts/how-examples.mjs` records them again). “Your own dream” is read live by Claude Code on this computer,
+so no API key is needed. The app at http://localhost:5260/ answers the same way.
 
 ## What we may say about accuracy
 

@@ -3,6 +3,7 @@ import { t } from './i18n.ts'
 import { askFirst, idToken, ReadingError, readingMessage } from './analyze'
 import type { DreamerForReading } from './dreamerProfile'
 import { SCHOOLS, type School } from './schools'
+import { analysisText } from './chatLines'
 import type { DreamSeries } from './series'
 import type { Dream, DreamAnalysis, DreamChatMessage, DreamMood, Hold, ZodiacSign } from '../types/dream'
 
@@ -67,18 +68,6 @@ export type { School }
 const MOODS: DreamMood[] = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
 const HOLDS: Hold[] = ['watching', 'swept', 'running', 'stuck', 'trying', 'managing']
 
-/** What the reader asked last, for an answer that says nothing without it ("My boss") */
-export const questionIn = (line?: DreamChatMessage) => (line?.role === 'dream' ? /[^.!?…\n]+\?(?=["”’)\s]*$)/.exec(line.text)?.[0].trim() : undefined)
-
-/** Their own answers in a chat, each with the question it answers. `asks`: the line asks for something instead of answering. */
-export function answersIn(chat: DreamChatMessage[], asks: (text: string) => boolean): string[] {
-  return chat.flatMap((m, i) => {
-    if (m.role !== 'user' || asks(m.text)) return []
-    const asked = questionIn(chat[i - 1])
-    return [asked ? `(Asked: ${asked}) ${m.text}` : m.text]
-  })
-}
-
 /** A title for a dream, from all of it. Throws when the server can't: the first guess stays until the next time. */
 export async function askTitle(transcript: string): Promise<string> {
   const { title } = await post<{ title?: unknown }>('/dream-title', { transcript })
@@ -106,10 +95,6 @@ export interface ReaderTurn {
   hold?: Hold
   supportNote?: string
 }
-
-/** The analysis in one piece, so the reader remembers what it said */
-const analysisText = ({ text, analysis: a }: DreamChatMessage) =>
-  a ? [text, a.gist, ...a.moments.map(m => `${m.detail}: ${m.means}`), a.together, a.today].filter(Boolean).join('\n') : text
 
 function readAnalysis(raw: unknown): DreamAnalysis | undefined {
   const r = (raw ?? {}) as Record<string, unknown>

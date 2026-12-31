@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { themesIn } from '../src/data/themes.ts'
 import { buildDreamMap, linksOf, sharedWith, markName, markLabel, marksOf, MAP_MAX } from '../src/lib/dreamMap.ts'
 import type { Dream } from '../src/types/dream.ts'
 
@@ -152,4 +153,12 @@ test('the map shows the newest dreams and leaves out the ones still being writte
   assert.equal(buildDreamMap(lots).nodes.length, MAP_MAX)
   const map = buildDreamMap([dream('I swam in a lake.'), dream('The river rose.', [], { status: 'transcribing' })])
   assert.equal(map.nodes.length, 1)
+})
+
+test('things that float away are not a dream about flying', () => {
+  const ids = (said: string) => themesIn(said).map(f => f.theme.id)
+  assert.ok(!ids('The plates didn’t break, they just floated away.').includes('flying'))
+  assert.ok(!ids('Talerze unosiły się na wodzie.').includes('flying'))
+  assert.ok(ids('I floated up to the ceiling.').includes('flying'))
+  assert.ok(ids('Unosiłam się nad domem.').includes('flying'))
 })
