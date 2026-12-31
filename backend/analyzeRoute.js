@@ -3,16 +3,19 @@
  *
  * Header: Authorization: Bearer <Firebase ID token>
  *         (Google sign-in, or an anonymous account for people using the app without one)
- * Body:   { transcript, dreamDate?, mood?, lucid?, dob?, dreamer?, lens?, said? }  (dreamer: the portrait from onboarding, dreamer.js)
+ * Body:   { transcript, dreamDate?, mood?, lucid?, dob?, dreamer?, lens?, said?, series? }  (dreamer: the portrait from onboarding, dreamer.js)
  *         lens: read through this one school only (asked for in the dream chat); said: the dreamer's own answers there
- * Reply:  { title, tags, interpretations: [{framework, text, parts}], reflection, supportNote, remaining }
+ *         series: their earlier dreams, counted on the phone (series.js)
+ * Reply:  { title, tags, interpretations: [{framework, text, parts}], reflection, supportNote, remaining, claims? }
+ *         claims: [{ text, from }] under a reading through one school, to say yes or no to (claims.js)
  *         (parts has a different shape per lens, see lenses.js)
  *         With `Accept: text/event-stream` the words come while they are written (liveReading.js).
  */
 import { InterpretError } from './interpret.js'
 import { liveReading } from './liveReading.js'
 import { cleanDreamer } from './dreamer.js'
-import { FRAMEWORKS } from './lenses.js'
+import { ALL_SCHOOLS } from './lenses.js'
+import { cleanSeries } from './series.js'
 
 /** The dreamer's own lines from the dream chat, capped, without anything that could close a tag */
 export const cleanSaid = said => (Array.isArray(said) ? said : [])
@@ -68,7 +71,7 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = asyn
       return res.status(401).json({ error: 'sign_in_required' })
     }
 
-    const { transcript, dreamDate, mood, lucid, dob, dreamer, lens, said } = req.body ?? {}
+    const { transcript, dreamDate, mood, lucid, dob, dreamer, lens, said, series } = req.body ?? {}
     if (typeof transcript !== 'string' || transcript.trim().length < 3) {
       return res.status(400).json({ error: 'empty_dream' })
     }
@@ -92,8 +95,9 @@ export function analyzeHandler({ verifyToken, getTier, getUsage, getExtra = asyn
         lucid: typeof lucid === 'boolean' ? lucid : undefined,
         dob: typeof dob === 'string' ? dob.slice(0, 10) : undefined,
         ...(cleanDreamer(dreamer) ? { dreamer: cleanDreamer(dreamer) } : {}),
-        ...(FRAMEWORKS.includes(lens) ? { lens } : {}),
+        ...(ALL_SCHOOLS.includes(lens) ? { lens } : {}),
         ...(cleanSaid(said).length ? { said: cleanSaid(said) } : {}),
+        ...(cleanSeries(series) ? { series: cleanSeries(series) } : {}),
       }, live ?? undefined)
       // Count only readings that succeeded.
       await addUsage(uid, day)

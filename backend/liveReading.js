@@ -37,7 +37,7 @@ export function readSoFar(json) {
 }
 
 // Fields that only pick a layout (lenses.js), not words for the dreamer
-const LAYOUT_ONLY = new Set(['mechanism', 'kind', 'stage', 'charge', 'act'])
+const LAYOUT_ONLY = new Set(['mechanism', 'kind', 'stage', 'charge', 'act', 'known', 'stance'])
 
 /** A lens's words so far as plain text: a lens is either a string or its parts (lenses.js), read in order. */
 export function wordsOf(value) {

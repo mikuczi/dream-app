@@ -1,0 +1,21 @@
+.schools-screen { height: 100%; overflow-y: auto; background: var(--bg); padding-bottom: var(--nav-clearance); -webkit-overflow-scrolling: touch; }
+.schools-screen::-webkit-scrollbar { display: none; }
+.schools-topbar { padding: calc(var(--top) + 4px) 20px 24px; }
+.schools-title { font-size: 34px; font-weight: 300; line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; }
+.schools-sub { margin-top: 10px; font-size: 15px; line-height: 1.45; color: var(--text-secondary); text-wrap: pretty; }
+
+.schools-list { list-style: none; margin: 0; padding: 0 20px; }
+.school { border-top: 1px solid var(--border); }
+.school:last-child { border-bottom: 1px solid var(--border); }
+.school-head { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 16px 0; text-align: left; }
+.school-name { font-size: 15px; color: var(--text-secondary); }
+.school-question { font-size: 20px; font-weight: 400; line-height: 1.25; letter-spacing: -0.015em; color: var(--text-primary); text-wrap: pretty; }
+.school-body { padding: 0 0 22px; animation: fade-in 0.2s ease both; }
+.school-body dl { margin: 0; display: grid; gap: 2px; }
+.school-body dt { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--text-secondary); }
+.school-body dt:first-child { margin-top: 0; }
+.school-body dd { margin: 0; font-size: 16px; line-height: 1.45; color: var(--text-primary); }
+.school-dots { display: inline-flex; gap: 4px; }
+.school-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--text-secondary); }
+.school-dots i.on { background: var(--lamp); border-color: var(--lamp); }
+.school-read { margin-top: 20px; min-height: 48px; padding: 10px 22px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 16px; font-weight: 600; line-height: 1.25; text-align: left; }

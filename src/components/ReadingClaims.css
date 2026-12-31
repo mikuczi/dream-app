@@ -1,0 +1,12 @@
+/* What a reading took to be true, to answer */
+.rc { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--border-strong); }
+.rc-title { font-size: 17px; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 6px; color: var(--text-primary); }
+.rc-list { list-style: none; margin: 0; padding: 0; }
+.rc-claim { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.rc-text { font-size: 16px; line-height: 1.4; color: var(--text-primary); }
+.rc-claim.is-no .rc-text { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: var(--text-tertiary); }
+.rc-from { margin-top: 3px; font-size: 13px; color: var(--text-secondary); }
+.rc-answers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.rc-answers button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 15px; color: var(--text-primary); transition: background 0.15s ease, color 0.15s ease; }
+.rc-answers button.is-on { background: var(--text-primary); border-color: var(--text-primary); color: var(--on-lamp); font-weight: 500; }
+.rc-note { margin-top: 12px; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }

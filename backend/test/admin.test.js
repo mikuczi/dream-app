@@ -120,7 +120,7 @@ async function world({ indexes = PROJECT_INDEXES, firebase = true, makePicture }
   }
 }
 
-const ADMIN_GETS = ['/overview', '/users', '/users/u_ada', '/access', '/log', '/subscriptions', '/analytics', '/readings']
+const ADMIN_GETS = ['/overview', '/users', '/users/u_ada', '/access', '/log', '/subscriptions', '/analytics', '/readings', '/funnel']
 const ADMIN_POSTS = ['/users/u_bo/tier', '/users/u_bo/role', '/users/u_bo/disable', '/users/u_bo/enable', '/users/u_bo/revoke-sessions', '/users/u_bo/delete', '/access', '/readings/try', '/readings/publish']
 
 // ── Who may call ────────────────────────────────────────────
@@ -243,6 +243,41 @@ describe('overview', () => {
     try {
       assert.equal((await withIndex.get('/overview')).body.dreams.thisWeek, 5) // d1, d2, d3, b1, a1
     } finally { await withIndex.close() }
+  })
+})
+
+describe('the way people take (funnel)', () => {
+  const steps = r => Object.fromEntries(r.body.steps.map(s => [s.key, s.people]))
+
+  test('counts who got to each step, from the people who joined in these days', async () => {
+    const w = await world({ indexes: WITH_GROUP_INDEXES })
+    try {
+      const put = (path, data) => w.db.doc(path).set(data)
+      await put('users/u_ada/private/settings', { onboardedAt: iso(DAY), profile: { about: `${SECRET} about`, notes: [`${SECRET} note`], fits: { jungian: { yes: 3, no: 1, anybody: 2 }, freudian: { yes: 0, no: 2 } } } })
+      await put('users/u_bo/private/settings', { profile: { fits: { jungian: { yes: 1, no: 1 } } } })
+      await put(`chat_usage/u_ada_${day(DAY)}`, { uid: 'u_ada', day: day(DAY), count: 6 })
+      await put(`chat_usage/u_bo_${day(DAY)}`, { uid: 'u_bo', day: day(DAY), count: 1 })
+      const week = await w.call('GET', '/funnel?days=7', { token: w.tokens.admin })
+      assert.equal(week.status, 200)
+      // Ada and the anonymous account joined this week; Bo joined 20 days ago
+      assert.deepEqual(steps(week), { joined: 2, met: 1, told: 2, answered: 1, read: 1, judged: 1, returned: 1, known: 0, pays: 1 })
+      const month = await w.call('GET', '/funnel?days=30', { token: w.tokens.admin })
+      assert.equal(steps(month).joined, 3)
+      assert.equal(steps(month).answered, 1, 'one turn is only the reader’s own opening line')
+      const jung = month.body.schools.find(s => s.id === 'jungian')
+      assert.deepEqual([jung.yes, jung.no, jung.anybody, jung.people], [4, 2, 2, 2])
+      assert.ok(!month.raw.includes(SECRET), 'nothing anybody said')
+    } finally { await w.close() }
+  })
+
+  test('without the index for counting dreams it says unknown, not nobody', async () => {
+    const w = await world({ indexes: NO_GROUP_INDEXES })
+    try {
+      const r = await w.call('GET', '/funnel', { token: w.tokens.admin })
+      assert.equal(r.status, 200)
+      assert.equal(steps(r).told, null)
+      assert.equal(steps(r).joined, 3)
+    } finally { await w.close() }
   })
 })
 

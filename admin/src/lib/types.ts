@@ -192,6 +192,16 @@ export interface Analytics {
   }
 }
 
+// The way from a new account to somebody the reader knows (backend/adminFunnel.js)
+export type FunnelStep = 'joined' | 'met' | 'told' | 'answered' | 'read' | 'judged' | 'returned' | 'known' | 'pays'
+export interface FunnelData {
+  range: number; from: string; truncated: boolean
+  /** Null: the index for counting dreams isn't there yet */
+  steps: { key: FunnelStep; people: number | null }[]
+  knownAfter: number
+  schools: { id: string; name: string; yes: number; no: number; anybody: number; people: number }[]
+}
+
 // How dreams are read (backend/readingGuide.js)
 export type Lens = 'jungian' | 'freudian' | 'symbolic' | 'neuroscience' | 'narrative'
 export type Effort = 'low' | 'medium' | 'high'

@@ -1,10 +1,13 @@
 // One reading of a dream, drawn the way its lens thinks: Jungian as a cast of figures and a
 // balance, Freudian as disguises taken off, Symbolic as a dream dictionary, Science as lab
-// notes with a night of sleep, Story as a timeline. Older readings are plain text.
+// notes with a night of sleep, Story as a timeline. Then the schools asked for one at a time:
+// Gestalt as voices, Adler as a rehearsal, Counters as links, Existential as doors, Group as a
+// table of people, Nightmare as another ending. Older readings are plain text.
 import type { ReactNode } from 'react'
 import './LensReading.css'
 import type {
-  DreamInterpretation, FreudianParts, JungianParts, NarrativeParts, NeuroscienceParts, SymbolicParts,
+  AdlerianParts, ContinuityParts, DreamInterpretation, ExistentialParts, FreudianParts, GestaltParts, GroupParts,
+  JungianParts, NarrativeParts, NeuroscienceParts, NightmareParts, SymbolicParts,
 } from '../types/dream'
 import { t } from '../lib/i18n'
 
@@ -17,6 +20,13 @@ export function LensReading({ interp }: { interp: DreamInterpretation }) {
     case 'symbolic':     return <Symbolic p={p as SymbolicParts} />
     case 'neuroscience': return <Science p={p as NeuroscienceParts} />
     case 'narrative':    return <Story p={p as NarrativeParts} />
+    case 'gestalt':      return <Voices p={p as GestaltParts} />
+    case 'adlerian':     return <Rehearsal p={p as AdlerianParts} />
+    case 'continuity':   return <Links p={p as ContinuityParts} />
+    case 'existential':  return <Room p={p as ExistentialParts} />
+    case 'group':        return <Table p={p as GroupParts} />
+    case 'nightmare':    return <NewEnding p={p as NightmareParts} />
+    default:             return <p className="dd-interp-text">{interp.text}</p>
   }
 }
 
@@ -265,6 +275,167 @@ function Story({ p }: { p: NarrativeParts }) {
           <p className="lens-body">{p.other_ending}</p>
         </section>
       )}
+    </div>
+  )
+}
+
+/* ── Gestalt: the parts of the dream speak for themselves ── */
+function Voices({ p }: { p: GestaltParts }) {
+  return (
+    <div className="lens lens--gestalt">
+      <p className="lens-lead">{p.gist}</p>
+      <ul className="ges-voices">
+        {p.voices.map((v, i) => (
+          <li key={i} className="ges-voice">
+            <p className="ges-who"><span className="lens-mark" aria-hidden />{v.part}</p>
+            <p className="ges-says">{v.says}</p>
+          </li>
+        ))}
+      </ul>
+      <section>
+        <h3 className="lens-label">{t('Where you turned away')}</h3>
+        <p className="lens-body">{p.avoided}</p>
+      </section>
+      <section className="ges-finish">
+        <h3 className="lens-label">{t('Say it out loud, and finish it')}</h3>
+        <p>{p.finish}</p>
+      </section>
+    </div>
+  )
+}
+
+/* ── Adler: what the dream rehearses, the old move and another one, one step ── */
+function Rehearsal({ p }: { p: AdlerianParts }) {
+  return (
+    <div className="lens lens--adler">
+      <p className="lens-lead">{p.gist}</p>
+      <section>
+        <h3 className="lens-label">{t('What it may be practice for')}</h3>
+        <p className="lens-body">{p.task}</p>
+      </section>
+      <div className="adl-moves">
+        <div><p className="adl-side">{t('Your usual move')}</p><p className="adl-move">{p.move.usual}</p></div>
+        <div className="is-new"><p className="adl-side">{t('Another one')}</p><p className="adl-move">{p.move.instead}</p></div>
+      </div>
+      <section>
+        <h3 className="lens-label">{t('The feeling it leaves you with')}</h3>
+        <p className="lens-body">{p.mood_left}</p>
+      </section>
+      <section className="adl-step">
+        <h3 className="lens-label">{t('Try this week')}</h3>
+        <p>{p.step}</p>
+      </section>
+    </div>
+  )
+}
+
+/* ── The counters: a detail of the dream next to what it may come from, and what is usual ── */
+function Links({ p }: { p: ContinuityParts }) {
+  return (
+    <div className="lens lens--links">
+      <p className="lens-lead">{p.gist}</p>
+      <section>
+        <h3 className="lens-label">{t('The dream, and the day')}</h3>
+        <ul className="lin-pairs">
+          {p.links.map((l, i) => (
+            <li key={i} className={l.known === 'guess' ? 'is-guess' : ''}>
+              <span className="lin-dream">{l.in_dream}</span>
+              <svg className="lin-line" viewBox="0 0 28 8" aria-hidden><circle cx="3" cy="4" r="3" /><path d="M6 4h16" /><circle cx="25" cy="4" r="3" /></svg>
+              <span className="lin-life">{l.in_life}<small>{l.known === 'told' ? t('You told me') : t('My guess')}</small></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="lin-two">
+        <section><h3 className="lens-label">{t('Like your others')}</h3><p className="lens-body">{p.usual}</p></section>
+        <section><h3 className="lens-label">{t('New in this one')}</h3><p className="lens-body">{p.unusual}</p></section>
+      </div>
+      <section className="lin-watch">
+        <h3 className="lens-label">{t('Watch for this next')}</h3>
+        <p className="lens-body">{p.watch}</p>
+      </section>
+    </div>
+  )
+}
+
+/* ── Existential: how far each thing in the dream was open, drawn as doors ── */
+const STANCE: Record<ExistentialParts['places'][number]['stance'], string> = { open: 'Open to you', narrow: 'A little way in', shut: 'No way in' }
+function Room({ p }: { p: ExistentialParts }) {
+  return (
+    <div className="lens lens--room">
+      <p className="lens-lead">{p.gist}</p>
+      <ul className="roo-places">
+        {p.places.map((x, i) => (
+          <li key={i}>
+            <svg className={`roo-door is-${x.stance}`} viewBox="0 0 28 44" aria-hidden>
+              <rect x="1" y="1" width="26" height="42" rx="2" />
+              {x.stance !== 'shut' && <path className="lit" d={x.stance === 'open' ? 'M4 4h20v36H4z' : 'M19 4h5v36h-5z'} />}
+            </svg>
+            <div>
+              <p className="roo-what">{x.what}</p>
+              <p className="roo-stance">{t(STANCE[x.stance])}</p>
+              <p className="roo-how">{x.how}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <section>
+        <h3 className="lens-label">{t('There, and not taken')}</h3>
+        <p className="lens-body">{p.closed}</p>
+      </section>
+      <section className="roo-awake"><p>{p.same_awake}</p></section>
+    </div>
+  )
+}
+
+/* ── The group: three people, each saying what it would mean if it were theirs ── */
+function Table({ p }: { p: GroupParts }) {
+  return (
+    <div className="lens lens--group">
+      <p className="lens-body">{p.gist}</p>
+      <ul className="gro-people">
+        {p.voices.map((v, i) => (
+          <li key={i}>
+            <p className="gro-who"><span className="lens-mark" aria-hidden />{v.who}</p>
+            <p className="gro-says">{v.says}</p>
+          </li>
+        ))}
+      </ul>
+      <section>
+        <h3 className="lens-label">{t('Nobody mentioned')}</h3>
+        <p className="lens-body">{p.missed}</p>
+      </section>
+      <section className="gro-yours">
+        <h3 className="lens-label">{t('It’s your dream again')}</h3>
+        <p>{p.yours}</p>
+      </section>
+      <p className="lens-small">{t('These three are made up. The dream is yours, and so is the last word.')}</p>
+    </div>
+  )
+}
+
+/* ── Nightmare: the moment to change, other endings, what to do in the day ── */
+function NewEnding({ p }: { p: NightmareParts }) {
+  return (
+    <div className="lens lens--night">
+      <p className="lens-lead">{p.gist}</p>
+      <section className="nig-turn">
+        <h3 className="lens-label">{t('Change it here')}</h3>
+        <p>{p.turn_at}</p>
+      </section>
+      <ul className="nig-endings">
+        {p.endings.map((e, i) => (
+          <li key={i}>
+            <p className="nig-change">{e.change}</p>
+            <p className="nig-scene">{e.scene}</p>
+          </li>
+        ))}
+      </ul>
+      <section>
+        <h3 className="lens-label">{t('In the daytime')}</h3>
+        <ol className="nig-steps">{p.practice.map((x, i) => <li key={i}>{x}</li>)}</ol>
+      </section>
+      <p className="nig-care">{p.care}</p>
     </div>
   )
 }

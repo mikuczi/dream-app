@@ -1,7 +1,7 @@
 // "What do your last dreams mean": worked out on the phone from what was told. Nothing is sent anywhere.
 import { t as tr, uiLang } from './i18n.ts'
 import type { Dream, DreamMood } from '../types/dream'
-import { themesIn, type Found, type Theme } from '../data/themes'
+import { themesIn, type Found, type Theme } from '../data/themes.ts'
 
 const LAST = 7
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven']

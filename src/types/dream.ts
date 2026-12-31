@@ -36,6 +36,8 @@ export interface Dream {
   astro?: AstroDreamReading
   /** "Talk to your dream": the conversation with it. Private, like the dream. */
   chat?: DreamChatMessage[]
+  /** How much they could do in it, from the reader's opening line. Private, like the dream. */
+  hold?: Hold
 }
 
 /** The dream page is a conversation with the reader. 'dream' is the reader's side (kept for older saved chats). */
@@ -52,11 +54,15 @@ export interface DreamChatMessage {
   text: string
   at: string
   /** A reading through one school, asked for in the chat: shown as a card at this point of the conversation */
-  school?: DreamInterpretation['framework'] | 'stars'
+  school?: Framework | 'stars'
   /** The analysis of the dream, shown as a card */
   analysis?: DreamAnalysis
   /** Short answers to the reader's question, to tap instead of writing */
   answers?: string[]
+  /** Which question this was (backend/schools/questions.js), so nobody is asked the same thing about themselves twice */
+  question?: string
+  /** The question comes before a reading through this school: the next answer starts it */
+  waitsFor?: Framework
 }
 
 export interface AstroDreamReading {
@@ -72,13 +78,34 @@ export interface AstroDreamReading {
   createdAt: string
 }
 
+/** How much the dreamer could do in a dream, from least to most (backend/talk.js HOLDS) */
+export type Hold = 'watching' | 'swept' | 'running' | 'stuck' | 'trying' | 'managing'
+
+/** The schools a dream can be read through. How each one works: backend/schools/<name>/SKILL.md */
+export type Framework =
+  | 'jungian' | 'freudian' | 'symbolic' | 'narrative' | 'neuroscience'
+  | 'gestalt' | 'adlerian' | 'continuity' | 'existential' | 'group' | 'nightmare'
+
+/** true of them, not true, or so general that it fits anybody. The last one keeps the reader from flattering. */
+export type ClaimAnswer = 'yes' | 'no' | 'anybody'
+
+/** Something a reading takes to be true about the dreamer, for them to say yes or no to (backend/claims.js) */
+export interface ReadingClaim {
+  text: string
+  /** They said it themselves, a detail of the dream points at it, or it is the reader's own bet */
+  from: 'told' | 'dream' | 'guess'
+  /** Missing: not answered */
+  answer?: ClaimAnswer
+}
+
 export interface DreamInterpretation {
   id: string
-  framework: 'jungian' | 'freudian' | 'symbolic' | 'narrative' | 'neuroscience'
+  framework: Framework
   /** The reading as plain prose. Older readings have only this. */
   text: string
   /** The lens's own parts (each lens has its own shape, made in backend/lenses.js). */
   parts?: LensParts
+  claims?: ReadingClaim[]
   createdAt: string
 }
 
@@ -118,7 +145,48 @@ export interface NarrativeParts {
   other_ending: string
   your_story: string
 }
-export type LensParts = JungianParts | FreudianParts | SymbolicParts | NeuroscienceParts | NarrativeParts
+export interface GestaltParts {
+  gist: string
+  voices: { part: string; says: string }[]
+  avoided: string
+  finish: string
+}
+export interface AdlerianParts {
+  gist: string
+  mood_left: string
+  task: string
+  move: { usual: string; instead: string }
+  step: string
+}
+export interface ContinuityParts {
+  gist: string
+  links: { in_dream: string; in_life: string; known: 'told' | 'guess' }[]
+  usual: string
+  unusual: string
+  watch: string
+}
+export interface ExistentialParts {
+  gist: string
+  places: { what: string; stance: 'open' | 'narrow' | 'shut'; how: string }[]
+  closed: string
+  same_awake: string
+}
+export interface GroupParts {
+  gist: string
+  voices: { who: string; says: string }[]
+  missed: string
+  yours: string
+}
+export interface NightmareParts {
+  gist: string
+  turn_at: string
+  endings: { change: string; scene: string }[]
+  practice: string[]
+  care: string
+}
+export type LensParts =
+  | JungianParts | FreudianParts | SymbolicParts | NeuroscienceParts | NarrativeParts
+  | GestaltParts | AdlerianParts | ContinuityParts | ExistentialParts | GroupParts | NightmareParts
 
 export interface Comment {
   id: string

@@ -110,7 +110,7 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
     if (d.chat.length) return
     setThinking(true); setProblem('')
     try {
-      const turn = await talkAboutDream(asDream(d), undefined, [], 'dream')
+      const turn = await talkAboutDream(asDream(d), undefined, [], { voice: 'dream' })
       keep({
         title: turn.title ?? d.title,
         mood: turn.mood ?? d.mood,
@@ -154,7 +154,7 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
     keep({ chat })
     setQuestion(''); setThinking(true); setProblem('')
     try {
-      const turn = await talkAboutDream(asDream({ ...d, chat }), undefined, chat, 'dream')
+      const turn = await talkAboutDream(asDream({ ...d, chat }), undefined, chat, { voice: 'dream' })
       keep({ chat: [...chat, { role: 'dream', text: turn.reply, at: new Date().toISOString() }] })
     } catch (err) {
       setProblem(err instanceof ReadingError ? err.message : readingMessage('server_error'))

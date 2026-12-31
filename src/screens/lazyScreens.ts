@@ -35,4 +35,6 @@ export const UserProfileScreen      = lazy(() => import('./UserProfileScreen').t
 export const DreamCircleScreen      = lazy(() => import('./DreamCircleScreen').then(m => ({ default: m.DreamCircleScreen })))
 export const PatternsScreen         = lazy(() => import('./PatternsScreen').then(m => ({ default: m.PatternsScreen })))
 export const DreamMatchesScreen     = lazy(() => import('./DreamMatchesScreen').then(m => ({ default: m.DreamMatchesScreen })))
+export const WayScreen              = lazy(() => import('./WayScreen').then(m => ({ default: m.WayScreen })))
+export const SchoolsScreen          = lazy(() => import('./SchoolsScreen').then(m => ({ default: m.SchoolsScreen })))
 export const PeopleSearchScreen     = lazy(() => import('./PeopleSearchScreen').then(m => ({ default: m.PeopleSearchScreen })))

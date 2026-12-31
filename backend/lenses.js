@@ -1,12 +1,17 @@
 /**
- * The five ways the app reads a dream. Each lens has its own instructions, its own
+ * The ways the app reads a dream. Each lens has its own instructions, its own
  * output shape and its own checks, so no two readings come back as the same paragraph.
+ *
+ * FRAMEWORKS are the five of the first version: a full reading (WhatsApp) is always these five.
+ * ALL_SCHOOLS adds the ones that are only read when somebody asks for them on the dream page.
+ * How each school works, what it has to know first and what it must never do is in schools/<id>/SKILL.md.
  *
  * Every lens returns `gist` (one sentence) plus its own parts. `toText` turns the parts
  * back into plain prose (the model's own sentences only) for places that only show text.
  */
 
 export const FRAMEWORKS = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative']
+export const ALL_SCHOOLS = [...FRAMEWORKS, 'gestalt', 'adlerian', 'continuity', 'existential', 'group', 'nightmare']
 
 const str = { type: 'string' }
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
@@ -17,6 +22,8 @@ export const PROCESSES = ['memory', 'emotion', 'threat', 'association', 'problem
 export const STAGES = ['rem', 'nrem', 'unclear']
 export const CHARGE = ['low', 'medium', 'high']
 export const ACTS = ['opening', 'turn', 'rising', 'climax', 'ending', 'cut off']
+export const STANCES = ['open', 'narrow', 'shut']
+export const KNOWN_FROM = ['told', 'guess']
 
 export const LENSES = {
   jungian: {
@@ -73,7 +80,7 @@ export const LENSES = {
     prompt: `neuroscience: the lab notes. Voice: plain and factual, short sentences, no metaphors, no poetry. Say "research suggests" (in their language); never claim a single cause.
   - gist: one sentence on what the brain was most likely sorting.
   - processes: 2 or 3 processes that may have been at work, each with kind (memory: consolidating recent memories; emotion: processing feelings in REM sleep; threat: rehearsing a danger; association: linking new and old memories; problem: working on an unsolved problem), from_dream (the detail it shows in, under 8 words) and text (1 to 2 sentences).
-  - stage: the sleep stage the dream most likely came from (rem, nrem or unclear) and why, in 1 sentence.
+  - stage: the stage of sleep it may have come from. Nobody can know that at home, so unclear unless the dream or the dreamer gives a hint (rem: long, vivid, late in the morning; nrem: short, like a thought, soon after falling asleep), and why, in 1 sentence.
   - charge: how much emotion the brain had to handle: low, medium or high.
   - fact: one research finding about dreaming that fits this dream, in 1 sentence.`,
     schema: obj({ gist: str, processes: list(obj({ kind: { type: 'string', enum: PROCESSES }, from_dream: str, text: str })), stage: obj({ stage: { type: 'string', enum: STAGES }, why: str }), charge: { type: 'string', enum: CHARGE }, fact: str }),
@@ -108,12 +115,94 @@ export const LENSES = {
     ok: p => p.gist && p.reading && p.left_open && p.your_story && p.beats.length,
     text: p => [p.gist, p.reading, ...p.beats.map(b => b.means), p.left_open, p.your_story],
   },
+
+  gestalt: {
+    prompt: `gestalt: every part is you. Voice: present tense, first person, theatre with the lights up. No explaining.
+  - gist: one sentence on the two sides that meet in this dream.
+  - voices: 2 to 4 parts of the dream that speak, each with part (a person, thing or place from the dream, 1 to 4 words) and says (1 to 2 sentences in the first person as that part, starting with "I", about itself and what it wants from the dreamer). Take the strangest part and the one the dreamer moved away from first.
+  - avoided: 1 sentence on the moment the dreamer turned away, stopped or woke, and what was left unsaid there.
+  - finish: one unfinished sentence in the first person for the dreamer to say out loud and end themselves, stopping with "…".`,
+    schema: obj({ gist: str, voices: list(obj({ part: str, says: str })), avoided: str, finish: str }),
+    clean: p => ({ gist: s(p.gist), avoided: s(p.avoided), finish: s(p.finish).replace(/(\.{3}|…|[.!?])*$/, '…').replace(/^…$/, ''), voices: rows(p.voices, ['part', 'says'], 2, 4) }),
+    ok: p => p.gist && p.avoided && p.finish && p.voices.length,
+    text: p => [p.gist, ...p.voices.map(v => v.says), p.avoided, p.finish],
+  },
+
+  adlerian: {
+    prompt: `adlerian: the rehearsal. Voice: practical and warm, an old doctor who believes in you. Plain words.
+  - gist: one sentence on what the dreamer is getting ready for.
+  - mood_left: the feeling the dream leaves behind and what that feeling pushes the dreamer to do or not do in the day, 1 sentence.
+  - task: the open problem in waking life the dream may rehearse, under 20 words: work, love or getting along with others.
+  - move: how the dreamer handles it in the dream. usual: the old move, under 12 words. instead: another move the dream leaves room for, under 12 words.
+  - step: one small brave thing to try this week, under 20 words, that they could really do.`,
+    schema: obj({ gist: str, mood_left: str, task: str, move: obj({ usual: str, instead: str }), step: str }),
+    clean: p => ({ gist: s(p.gist), mood_left: s(p.mood_left), task: s(p.task), step: s(p.step), move: { usual: s(p.move?.usual), instead: s(p.move?.instead) } }),
+    ok: p => p.gist && p.mood_left && p.task && p.step && p.move.usual && p.move.instead,
+    text: p => [p.gist, p.mood_left, p.task, p.step],
+  },
+
+  continuity: {
+    prompt: `continuity: the counters. Voice: a careful friend with a notebook. Numbers only from <series>, never your own.
+  - gist: one sentence on what in the dreamer's life this dream seems to carry on from.
+  - links: 2 to 4 pairs, each with in_dream (a detail of the dream, under 8 words), in_life (what it may carry on from, under 14 words) and known: "told" when the dreamer said it themselves (in <dreamer> or <talked>), "guess" when they didn't.
+  - usual: 1 sentence on what this dream has in common with their earlier ones, with the count from <series>. Without a <series>, say that one dream is too little to compare and what to watch for.
+  - unusual: 1 sentence on what is new in this one.
+  - watch: one thing to look for in the next dreams that would show this reading is right or wrong, under 20 words.`,
+    schema: obj({ gist: str, links: list(obj({ in_dream: str, in_life: str, known: { type: 'string', enum: KNOWN_FROM } })), usual: str, unusual: str, watch: str }),
+    clean: p => ({
+      gist: s(p.gist), usual: s(p.usual), unusual: s(p.unusual), watch: s(p.watch),
+      links: (Array.isArray(p.links) ? p.links : []).map(l => ({ in_dream: s(l?.in_dream), in_life: s(l?.in_life), known: l?.known === 'told' ? 'told' : 'guess' }))
+        .filter(l => l.in_dream && l.in_life).slice(0, 4),
+    }),
+    ok: p => p.gist && p.usual && p.unusual && p.watch && p.links.length >= 2,
+    text: p => [p.gist, p.usual, p.unusual, p.watch],
+  },
+
+  existential: {
+    prompt: `existential: the world as it was. Voice: quiet and exact, no symbols at all. A thing in the dream is that thing. Never say "stands for" or "represents".
+  - gist: one sentence on how the dreamer's world stood in this dream: how much room there was, and for what.
+  - places: 2 to 4 things that met the dreamer, each with what (from the dream, under 6 words), stance (open: they could go toward it; narrow: only a little way; shut: no way in) and how (1 sentence on how they stood toward it).
+  - closed: 1 sentence on a possibility that was there in the dream and not taken.
+  - same_awake: 1 sentence asking where in the day it stands just like that, tied to what is known of the dreamer.`,
+    schema: obj({ gist: str, places: list(obj({ what: str, stance: { type: 'string', enum: STANCES }, how: str })), closed: str, same_awake: str }),
+    clean: p => ({
+      gist: s(p.gist), closed: s(p.closed), same_awake: s(p.same_awake),
+      places: (Array.isArray(p.places) ? p.places : []).map(x => ({ what: s(x?.what), stance: STANCES.includes(x?.stance) ? x.stance : 'narrow', how: s(x?.how) })).filter(x => x.what && x.how).slice(0, 4),
+    }),
+    ok: p => p.gist && p.closed && p.same_awake && p.places.length >= 2,
+    text: p => [p.gist, ...p.places.map(x => x.how), p.closed, p.same_awake],
+  },
+
+  group: {
+    prompt: `group: if it were my dream. Voice: three different people round a table, each speaking only about themselves. Never "you" in their lines.
+  - gist: one sentence on what the whole table noticed first.
+  - voices: exactly 3 people, each with who (who they are in 2 to 5 words, chosen so their life throws a different light on this dream, never a name) and says (1 to 2 sentences that start with "If it were my dream," in the dream's language, and stay about their own life).
+  - missed: 1 sentence on a detail nobody at the table talked about.
+  - yours: one question that gives the dream back to the dreamer.`,
+    schema: obj({ gist: str, voices: list(obj({ who: str, says: str })), missed: str, yours: str }),
+    clean: p => ({ gist: s(p.gist), missed: s(p.missed), yours: s(p.yours), voices: rows(p.voices, ['who', 'says'], 2, 3) }),
+    ok: p => p.gist && p.missed && p.yours && p.voices.length,
+    text: p => [p.gist, ...p.voices.map(v => v.says), p.missed, p.yours],
+  },
+
+  nightmare: {
+    prompt: `nightmare: change the ending. Voice: calm, steady, practical. No interpretation and no gore: never describe the frightening part again in detail.
+  - gist: one kind sentence that says what this dream does to the dreamer, without repeating the horror.
+  - turn_at: the last moment before it gets bad, in under 14 words: that is where the change goes in.
+  - endings: 2 or 3 different ways it could go from there, each with change (what is different, under 8 words) and scene (1 to 2 sentences, present tense, that end somewhere safe or at least bearable). Let the dreamer do something in at least one of them. Nobody gets hurt in any of them.
+  - practice: exactly 3 short steps for the day: pick or change an ending, picture the new version for a few minutes while awake, do it again on the next days.
+  - care: 1 sentence saying when it is worth talking to a doctor or therapist: nightmares every week, bad sleep or fear of going to bed, or a dream that replays something that really happened.`,
+    schema: obj({ gist: str, turn_at: str, endings: list(obj({ change: str, scene: str })), practice: list(str), care: str }),
+    clean: p => ({ gist: s(p.gist), turn_at: s(p.turn_at), care: s(p.care), endings: rows(p.endings, ['change', 'scene'], 2, 3), practice: (Array.isArray(p.practice) ? p.practice : []).map(s).filter(Boolean).slice(0, 3) }),
+    ok: p => p.gist && p.turn_at && p.care && p.endings.length && p.practice.length >= 2,
+    text: p => [p.gist, ...p.endings.map(e => e.scene), ...p.practice, p.care],
+  },
 }
 
-/** The JSON schema for all five lenses together. */
+/** The JSON schema for the five lenses of a full reading together. */
 export const LENS_SCHEMA = obj(Object.fromEntries(FRAMEWORKS.map(f => [f, LENSES[f].schema])))
 
-/** The lens part of the system prompt. */
+/** The same five in the system prompt. */
 export const LENS_PROMPT = FRAMEWORKS.map(f => LENSES[f].prompt).join('\n\n')
 
 /** A clean lens reading, or null when the model left out something the screen needs. */

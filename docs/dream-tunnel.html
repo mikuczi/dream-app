@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The dream tunnel</title>
+<meta name="claude:search" content="A visual funnel for a dream journal app, drawn as a dark tunnel of nine doorways that light up as a person goes further in. Pick a step to see what the person asks, what the app learns, which of twelve schools of dream reading work from there, the benchmark and why people leave. Also shows one dream read for four made-up people, all schools and questions, and what makes a reading fit. Also known as a user journey map or conversion funnel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@300;400;500;600&display=swap">
+<style>
+:root{--night:#07090c;--raised:#11151b;--card:#141a22;--paper:#f3ece1;--soft:#b9b4ac;--line:#ffffff1f;--lamp:#f1e3cc;--on:#14171c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;color-scheme:dark;background:var(--night);color:var(--paper);font:400 17px/1.5 "Albert Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(44px,6vw,92px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+h1,h2,h3,p,dl,dd,ul,ol{margin:0;padding:0}
+h1{font-weight:300;font-size:clamp(38px,5.4vw,52px);line-height:1;letter-spacing:-.04em}
+h2{font-weight:300;font-size:clamp(32px,4vw,44px);line-height:1.05;letter-spacing:-.035em;max-width:20em}
+h3{font-weight:500;font-size:20px;letter-spacing:-.01em;line-height:1.25}
+.lead{color:var(--soft);max-width:62ch;margin-top:14px}
+.small{font-size:14px;color:var(--soft);line-height:1.45}
+a{color:var(--paper);text-underline-offset:3px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:3px;border-radius:6px}
+li{list-style:none}
+/* the tunnel */
+.hero{padding-block:clamp(24px,3vw,40px) clamp(32px,4vw,56px)}
+.walk{display:grid;gap:24px;margin-top:20px}
+.pic{margin-inline:calc(-1*max(5vw,16px))}
+.pic svg{display:block;width:100%;height:auto}
+.steps{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding-block:4px;margin-top:4px}
+.steps button{flex:none;scroll-snap-align:center;min-height:44px;padding:8px 16px;border-radius:99px;background:var(--card);color:var(--soft);font-size:15px;white-space:nowrap}
+.steps button.lit{color:var(--paper)}
+.steps button[aria-pressed=true]{background:var(--lamp);color:var(--on);font-weight:500}
+.ask{font-weight:300;font-size:clamp(26px,3vw,34px);line-height:1.12;letter-spacing:-.03em;margin-block:10px 18px}
+dl.facts div{border-top:1px solid var(--line);padding-block:12px;display:grid;grid-template-columns:8.2em 1fr;gap:12px}
+dl.facts dt{color:var(--soft);font-size:15px}
+.idea{display:inline-block;font-size:13px;color:var(--lamp);border:1px solid var(--lamp);border-radius:99px;padding:0 9px;margin-inline-start:6px;white-space:nowrap}
+@media(min-width:980px){.walk{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:44px;align-items:start}.pic{margin-inline:0}.steps{flex-wrap:wrap}}
+/* a thousand people */
+.raised{background:var(--raised)}
+.bars{margin-top:32px;display:grid;gap:14px}
+.bars li{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:6px 20px;align-items:center}
+.bars i{display:block;height:44px;background:linear-gradient(90deg,var(--lamp) var(--lo),#f1e3cc55 var(--lo));width:calc(var(--hi)*var(--f,.78));min-width:3px;border-radius:2px}
+.bars b{font-weight:300;font-size:26px;letter-spacing:-.02em;white-space:nowrap}
+.bars .b{display:flex;gap:14px;align-items:center}
+@media(max-width:600px){.bars li{grid-template-columns:1fr}.bars i{height:30px;--f:.62}dl.facts div{grid-template-columns:1fr;gap:2px}}
+/* four people */
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.pick button{min-height:44px;padding:8px 18px;border-radius:99px;background:var(--card)}
+.pick button[aria-pressed=true]{background:var(--lamp);color:var(--on);font-weight:500}
+.same{display:grid;gap:28px;margin-top:28px}
+.dream{font-weight:300;font-size:clamp(21px,2.4vw,27px);line-height:1.32;letter-spacing:-.02em}
+.say{border-top:1px solid var(--line);padding-block:14px}
+.say p+p{margin-top:2px}
+@media(min-width:900px){.same{grid-template-columns:1fr 1.15fr;gap:56px}}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:28px;margin-top:44px}
+.nums b{display:block;font-weight:300;font-size:56px;line-height:1;letter-spacing:-.045em;margin-bottom:8px}
+/* schools */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));column-gap:44px;margin-top:26px}
+.grid li{border-top:1px solid var(--line);padding-block:18px;display:grid;grid-template-columns:22px 1fr;gap:16px;transition:opacity .2s}
+.grid .d{width:18px;height:44px;border-radius:2px;border:1.5px solid #f3ece155;margin-top:3px}
+.grid .on .d{background:var(--lamp);border-color:var(--lamp)}
+.grid.pickd li:not(.on){opacity:.62}
+.grid p{margin-top:5px}
+.why{color:var(--lamp)}
+/* what counts */
+.rank{margin-top:28px;display:grid;gap:3px}
+.rank li{background:var(--card);padding:12px 18px;width:var(--w);min-width:min(100%,300px);border-radius:2px}
+.rank li:first-child{background:var(--lamp);color:var(--on)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:30px 44px;margin-top:40px}
+.cols p{color:var(--soft);margin-top:6px}
+summary{font-weight:500;font-size:20px;min-height:44px;padding-block:8px;cursor:pointer}
+.day{background:var(--lamp);color:var(--on)}.day .lead,.day .cols p,.day .small{color:#574f43}.day a{color:var(--on)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<header class="band hero"><div class="in">
+<h1>The dream tunnel</h1>
+<p class="lead">Nine doors between somebody new and somebody the reader knows. Every door teaches the app one thing, and that one thing makes the next reading closer. Pick a door.</p>
+<div class="walk">
+<div><div class="pic" id="pic"></div>
+<div class="steps" id="steps" role="group" aria-label="The nine doors"></div></div>
+<section id="door" aria-live="polite"></section>
+</div></div></header>
+
+<section class="band raised"><div class="in">
+<h2>If 1,000 people install it, 14 to 21 may pay</h2>
+<p class="lead">The first week loses the most people. The full colour is the low end, the pale part the high end.</p>
+<ul class="bars" id="bars"></ul>
+<p class="small" style="margin-top:22px;max-width:74ch">Benchmarks from other apps, not a forecast. The rows come from different studies, so this is not one measured chain. Your own numbers are on the new Funnel page of the dashboard once it is live. Sources: Adapty, UXCam, Baumel 2019, RevenueCat, all linked at the end.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Same dream, four people, four readings</h2>
+<p class="lead">This is what the profile does. The four people are made up. The readings are not: the app’s own instructions wrote them on 29 December.</p>
+<div class="pick" id="who" role="group" aria-label="Whose dream is it"></div>
+<div class="same"><div><p class="dream">“I was in a supermarket at night, in a very long queue. My brother stood at the checkout and held out a key to me, but I could not get through the people. Then the lights went out and water came in under the door.”</p><div id="told" style="margin-top:24px"></div></div><div id="read"></div></div>
+<div class="nums">
+<div><b>8 of 8</b><p>With names, jobs and events taken out, the guesses of each reading were still matched to their own person. Chance gets 2.</p></div>
+<div><b>0 of 24</b><p>sentences went against what their own person had said.</p></div>
+<div><b>68 of 72</b><p>times the same sentences went against one of the other three. They are not true of just anybody.</p></div>
+</div>
+<p class="small" style="margin-top:20px;max-width:74ch">A small first check: one dream, two schools, and Claude was the judge. It shows that readings differ by person. It can’t show that they are true. Only real people can say that, and about 73 of them picking their own reading out of three would settle it.</p>
+</div></section>
+
+<section class="band raised"><div class="in">
+<h2>Twelve schools, each one a skill</h2>
+<p class="lead">Every school has its own file with its method, its limits and its sources. The app suggests three and says why. What kind of dream was it?</p>
+<div class="pick" id="kinds" role="group" aria-label="Kind of dream"></div>
+<ul class="grid" id="schools"></ul>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>What makes a reading fit</h2>
+<p class="lead">When two things disagree, the one higher up wins.</p>
+<ol class="rank" id="rank"></ol>
+<div class="cols" id="rules"></div>
+</div></section>
+
+<section class="band raised"><div class="in">
+<h2>One good question beats ten</h2>
+<p class="lead">The reader picks the question whose answer would change the reading most. Three answers are usually enough, five are the most. Nothing about the person is asked again until it may have changed.</p>
+<h3 style="margin-top:36px">About them, kept for later dreams</h3><ul class="grid" id="qa"></ul>
+<details style="margin-top:32px"><summary>About this dream: 21 questions</summary><ul class="grid" id="qb"></ul></details>
+</div></section>
+
+<section class="band day"><div class="in">
+<h2>What nobody can promise, and what is yours to decide</h2>
+<div class="cols">
+<div><h3>“Spot on” from one dream</h3><p>No study shows that a profile makes one reading provably right. Only 14 to 19% of dream text can be tied to waking life. The honest promise is “closer to your life, every time you answer”.</p></div>
+<div><h3>A high rating proves little</h3><p>30 people gave ChatGPT’s reading of their dream 7.3 of 9 for accuracy. People also rate vague lines highly. So the app counts “that’s anybody” too.</p></div>
+<div><h3>Decide: dream first, or profile first?</h3><p>New people say who they are before they tell a dream. The research points the other way: dream first, questions after. You chose the current order, so it is unchanged.</p></div>
+<div><h3>Decide: say it is an AI in the chat</h3><p>Since 2 August 2026 EU rules want people told at first contact. Today it is only in the terms. One line at the top of the first chat would do. Have a lawyer check it.</p></div>
+<div><h3>Decide: star sign and birth order</h3><p>Tests find no link to character. They no longer steer a reading through one school, except “Your stars”. The five readings at once and the chat still use them.</p></div>
+<div><h3>Watch: the App Store</h3><p>Apple calls fortune telling a crowded category and can turn such apps down. The store page should lead with the journal and the twelve schools, not the fortune teller.</p></div>
+</div>
+<p class="small" style="margin-top:44px;max-width:90ch">Sources: <a href="https://adapty.io/state-of-onboarding/">Adapty, onboarding 2026</a>, <a href="https://uxcam.com/blog/mobile-app-retention-benchmarks/">UXCam, retention</a>, <a href="https://www.jmir.org/2019/9/e14567">Baumel 2019, diary and tracker apps</a>, <a href="https://www.revenuecat.com/state-of-subscription-apps">RevenueCat, subscriptions 2026</a>, <a href="https://batch.com/push-notification-benchmark-2026">Batch, notifications 2026</a>, <a href="https://dreamsid.com/uploads/9/1/6/0/91609500/chatgpt_iasd_2025.pdf">Blagrove 2025, ChatGPT and dreams</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12517111/">Roesler 2025, how much a dreamer can do (CC BY 4.0)</a>, <a href="https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act">European Commission, Article 50</a>. The six full reports are in the project under docs/dream-research.</p>
+</div></section>
+
+<script>{
+const DATA={"schools": [{"id": "jungian", "label": "Jungian", "q": "What does this dream add that your days leave out?", "when": "Dreams that come back, unknown people, animals, and dreams that feel bigger than your day", "looks": "Archetypes, the shadow and what your days leave out", "needs": "What the strangest thing in it reminds you of, and how you are about that when you’re awake", "first": "What does the strangest part of it remind you of? Say the first thing that comes.", "ev": "weak", "line": "Hardly tested. Research finds that dreams mostly go along with waking life, not against it. What looks promising is that what you can do in your dreams changes as you do."}, {"id": "freudian", "label": "Freudian", "q": "What is it hiding, and what would you rather not say?", "when": "Family, embarrassment, somebody from the past, and dreams with a detail that seems not to matter", "looks": "Wishes, disguises and what was left over from the day", "needs": "What from the day before is in it, and the first thing each part makes you think of", "first": "What from yesterday, or the day before, could have slipped in there?", "ev": "mixed", "line": "About half of dreams hold something clear from the day before, and thoughts pushed away before sleep do come back. That every dream hides a wish has no support."}, {"id": "symbolic", "label": "The old dream books", "q": "What have people always said about these pictures?", "when": "Strong single pictures: teeth, water, a snake, fire, flying", "looks": "What these pictures have meant across cultures", "needs": "Nothing. It gets closer when you say what the picture reminds you of", "ev": "tradition", "line": "A tradition, not a finding. The books disagree with each other, and the oldest one says it depends on who is dreaming."}, {"id": "neuroscience", "label": "Sleep science", "q": "What was your sleeping brain busy with?", "when": "Dreams nearly everybody has, very wild dreams, bad nights, and doubters", "looks": "What sleep research suggests", "needs": "How the night was: late, hot, ill, or woken up in the middle", "first": "How was your night?", "ev": "strong", "line": "What it says about sleep is well tested. What one dream means is something it can’t tell you, and it says so."}, {"id": "narrative", "label": "As a story", "q": "Where does it turn, and how could it end?", "when": "Long dreams with a plot, and dreams that stop before the end", "looks": "Where the dream starts, turns and ends", "needs": "Nothing more than the dream. It gets better when you say where it stopped", "ev": "weak", "line": "Sleeping minds do tell stories, and how people tell their own lives matters. That a dream’s plot shows your life story is an idea, not a finding."}, {"id": "gestalt", "label": "Every part is you", "q": "What would each part of it say, if it could talk?", "when": "A thing or an animal that won’t leave your mind, and dreams with two sides in them. Not for terror", "looks": "Every person and thing in the dream as a side of you", "needs": "Which part of it you’d least like to be", "first": "Which part of it would you least like to be?", "ev": "weak", "line": "Speaking for the parts of a dream hasn’t been tested by itself. Talking between two chairs, where it comes from, has, with results from small to large."}, {"id": "adlerian", "label": "A rehearsal", "q": "What are you getting ready for?", "when": "Exams, being late, falling, failing in front of others, and the nights before something big", "looks": "The task ahead, your usual move, and the feeling you wake up with", "needs": "The feeling you woke up with, and what is coming up", "first": "What feeling did you wake up with?", "ev": "weak", "line": "That you dream in the style you live in holds up. That a dream prepares the answer to a problem has hardly any proof."}, {"id": "continuity", "label": "The dream and your days", "q": "What from your days is in here, and what keeps coming back?", "when": "When you’ve told a few dreams, and something in them keeps coming back", "looks": "What carries over from the day, and what is usual or new for you", "needs": "What mattered to you in the last week, and at least a few other dreams", "first": "Did something that mattered to you in the last week slip in there?", "ev": "strong", "line": "The best tested idea about dreams. What people care about in the day is what they dream about, and it shows best over many dreams."}, {"id": "existential", "label": "The dream as a place", "q": "How much room did you have in there?", "when": "Being lost, shut in or on the way, houses, and dreams that are mostly a mood", "looks": "What could reach you, how you met it, and what stayed shut", "needs": "How that place felt, and where you could or couldn’t go", "first": "How much room did you have in there: could you leave, speak, go where you wanted?", "ev": "weak", "line": "Never tested as a treatment. It also claims the least: nothing hidden, only how you stood in there, and that fits what research finds."}, {"id": "group", "label": "If it were my dream", "q": "What would it mean if it were somebody else’s?", "when": "When you’re stuck on one meaning, or don’t like being told what your dream means", "looks": "What three different people would see in it if it were theirs", "needs": "Nothing. It’s the only way that doesn’t need to know you", "ev": "mixed", "line": "People who talk a dream over in a group say they learn something from it, also when it is compared with talking about a day. The studies are small."}, {"id": "nightmare", "label": "Another ending", "q": "Where could it have gone another way?", "when": "Nightmares, and bad dreams that keep coming back", "looks": "The moment before it turns bad, and other ways on from there", "needs": "That nothing like it really happened to you", "first": "Did something like this really happen to you?", "ev": "strong", "line": "Changing a nightmare and practising the new version awake is the best tested thing to do about nightmares. It helps many people, not everybody."}, {"id": "stars", "label": "Your stars", "q": "What does the sky you were born under say to it?", "when": "When you like your sign, or want to hear it said differently", "looks": "The dream against the sky you were born under", "needs": "Your birthday. The hour and the place make it finer", "ev": "tradition", "line": "A tradition, not a finding. When star signs were tested against people’s character, nothing was found. Take it as a mirror."}], "qs": [{"ask": "If you could keep one picture from it, which one?", "when": "a long or tangled dream, or many things in it", "opens": "where the weight of the dream sits; then ask what that picture would be if it were a feeling", "once": 0}, {"ask": "How did it feel, right at the strongest moment?", "when": "the feeling was never named, or it doesn’t match what happened", "opens": "only they know: other people read the same dream as much darker. The feeling is the part that carries over from the day; it decides between two readings of the same picture", "once": 0}, {"ask": "What were you left with when you woke up?", "when": "the dream stops before an ending", "opens": "what the dream pushes them toward or away from in the day", "once": 0}, {"ask": "Who is that to you these days?", "when": "a person with a name or a role is in it", "opens": "whether the dream is about that person or about something they stand for in the dreamer", "once": 0}, {"ask": "How were they different from how they really are?", "when": "somebody they know behaves strangely", "opens": "the difference is usually what the dream is about", "once": 0}, {"ask": "Give me three words for what they’re like.", "when": "a person or an animal acts strangely", "opens": "the quality the dream borrowed them for", "once": 0}, {"ask": "Did something that mattered to you in the last week slip in there?", "when": "always useful, best early", "opens": "what set the dream off. Things that mattered come back the next night, and again about a week later", "once": 0}, {"ask": "Is something coming up that you’ve been thinking about?", "when": "being late, exams, travel, being unprepared, crowds, or the night before something", "opens": "about one dream in four holds something that is still to come", "once": 0}, {"ask": "What’s the first thing it makes you think of? Don’t tidy it.", "when": "one object or detail is odd or very clear", "opens": "their own meaning of the picture, which beats any dream book", "once": 0}, {"ask": "Where in your life does it feel just like that?", "when": "the feeling or the situation is strong and clear", "opens": "the bridge from the dream to the day", "once": 0}, {"ask": "Do you know that place, or was it only like a place you know?", "when": "a house, school, town or room matters", "opens": "which time of their life the dream is set in", "once": 0}, {"ask": "Has a dream like this come before? What was going on then?", "when": "it sounds like a dream many people have, or they say “again”", "opens": "whether it is a pattern, and what wakes it up", "once": 0}, {"ask": "What was different this time?", "when": "they say the dream has come before", "opens": "what moved: the change says more than what stays the same", "once": 0}, {"ask": "How was it to be with them?", "when": "somebody who died is in it. Ask this before anything else, and take the answer as it is", "opens": "whether it was a visit they are glad of or one that hurts; a glad one needs no reading", "once": 0}, {"ask": "If it had gone on for one more minute, what would you have done?", "when": "the dream is cut off or they were stuck", "opens": "the move they have and didn’t use", "once": 0}, {"ask": "What did the other one want, do you think?", "when": "somebody or something chases, watches, blocks or follows", "opens": "the side of the story they didn’t take", "once": 0}, {"ask": "Who should have been there and wasn’t?", "when": "a family, a wedding, a funeral, a home", "opens": "what the dream left out", "once": 0}, {"ask": "How are you with that when you’re awake?", "when": "they do something in the dream they would never do", "opens": "whether the dream balances something one-sided", "once": 0}, {"ask": "How was your night? Hot, ill, a late one, woken by something?", "when": "heat, water, teeth, paralysis, needing a toilet, or a very wild dream", "opens": "the plain reasons a body has for a dream", "once": 0}, {"ask": "Did something like this really happen to you?", "when": "violence, an accident or a loss that sounds remembered. Ask gently, and never push", "opens": "whether to read it at all: a dream that replays something real needs care, not a reading", "once": 0}, {"ask": "What did you do last before you fell asleep?", "when": "it looks like a film, a game, a book or the news", "opens": "which pictures were only borrowed, before you look for a meaning in them", "once": 0}, {"ask": "What takes up most of your head these days?", "when": "nothing they told you lately says what is going on in their life", "opens": "the strongest link there is between a dream and a life", "once": 1}, {"ask": "Who are the people you see most?", "when": "early on, when nobody in their life is known yet", "opens": "who the people in later dreams are", "once": 1}, {"ask": "What do your days look like right now?", "when": "nothing is known about their work or home", "opens": "which pictures are ordinary for them, and which are strange", "once": 1}, {"ask": "Has anything big changed lately, or is it about to?", "when": "moving, endings, babies, journeys, houses, or a dream that is unlike the others", "opens": "the event most dreams of the next weeks will lean on", "once": 1}, {"ask": "What do you think dreams are? A message, your own mind, or just noise?", "when": "they ask what it means, or doubt it", "opens": "which school they will listen to, and how to say it", "once": 1}], "cases": [{"name": "Frightening, and it keeps coming back", "top": [["nightmare", "It keeps coming back and it’s frightening"], ["jungian", "It keeps coming back"], ["adlerian", "It looks like a rehearsal"]]}, {"name": "Somebody who died was there", "top": [["jungian", "Somebody you miss is in it"], ["freudian", "There’s somebody in it who matters"], ["continuity", "You carry them with you in the day"]]}, {"name": "One strong picture", "top": [["symbolic", "The old books knew these pictures"], ["neuroscience", "Almost everybody has this one"], ["jungian", ""]]}, {"name": "Late, or not prepared", "top": [["adlerian", "It looks like a rehearsal"], ["existential", "The place says a lot in this one"], ["neuroscience", "Almost everybody has this one"]]}, {"name": "Lost, or shut in", "top": [["gestalt", "Something in it has a side of its own"], ["existential", "The place says a lot in this one"], ["jungian", ""]]}, {"name": "A stranger or an animal", "top": [["symbolic", "The old books knew these pictures"], ["gestalt", "Something in it has a side of its own"], ["jungian", "Somebody or something is in it that you don’t know yet"]]}, {"name": "Long, with a plot", "top": [["narrative", "It’s a long one, with a turn in it"], ["jungian", ""], ["freudian", ""]]}]};
+const $=i=>document.getElementById(i),S=Object.fromEntries(DATA.schools.map(s=>[s.id,s]));
+const names=ids=>ids.map(i=>S[i].label).join(', ');
+const idea='<span class="idea">idea, not built</span>';
+// The nine doors, in the order the dashboard counts them
+const DOORS=[
+ {n:'Comes in',ask:'Is this for me, or another horoscope?',does:'A friend’s dream picture, an article about one symbol, or the store page.',learns:'Nothing yet.',opens:'None yet.',mark:'12 to 18% of store visits become an install.',leaves:'It looks like fortune telling, or like a quiz with a bill at the end.',helps:'Say it on the store page: the first readings are free, and your dreams stay yours. '+idea},
+ {n:'Says who they are',ask:'How much do I have to tell it?',does:'The reader talks with them and asks a few things.',learns:'Who they are, what is on their mind, when they were born.',opens:names(['stars'])+'.',mark:'90% finish 1 to 5 screens. With 21 or more, 63% do.',leaves:'Too many questions before the first dream.',helps:'Let them tell a dream first and ask the rest later. '+idea},
+ {n:'Tells a dream',ask:'It’s leaving already. Can I just talk?',does:'They press one button and talk. Their words appear as they speak.',learns:'The dream, in their own words, and how it felt.',opens:names(['group','symbolic','narrative'])+'. These need nothing but the dream.',mark:'No benchmark found. Count how many tell one on the first day.',leaves:'It is the middle of the day and there is nothing to tell.',helps:'Ask for an old one: “Tell me one you never forgot.” '+idea},
+ {n:'Answers a question',ask:'Why does it want to know that?',does:'One question at a time, with short answers to tap. Each school can ask the one thing it needs.',learns:'Who is who, what happened the day before, what a picture reminds them of.',opens:names(['jungian','freudian','gestalt','adlerian','existential','neuroscience','nightmare'])+'.',mark:'No benchmark found. The dashboard counts it.',leaves:'It starts to feel like a form.',helps:'“Just read it” is always there, except before a nightmare is changed.'},
+ {n:'Hears a reading',ask:'Does this get me?',does:'Three schools that suit this dream, each with a reason. All twelve are one tap away.',learns:'Which way of reading they reach for.',opens:'All twelve can be picked at any time.',mark:'In one study 30 people gave ChatGPT 7.3 of 9 for accuracy.',leaves:'A price before the first reading, or an answer that fits anybody.',helps:'The first readings are free, and every reading makes guesses that can be wrong.'},
+ {n:'Says what’s true',ask:'And if it’s wrong about me?',does:'Two or three guesses under the reading: “That’s me”, “Not me”, “That’s anybody”.',learns:'What is true, what is wrong and what was too vague.',opens:'Schools that were right about them come first from now on.',mark:'No benchmark found. The dashboard shows how often each school is right.',leaves:'It keeps saying the wrong thing.',helps:'A “not me” is never said again, in any words.'},
+ {n:'Comes back',ask:'What if I remember nothing?',does:'A reminder in the morning, if they want one.',learns:'How often they remember a dream.',opens:names(['continuity'])+' starts to have something to compare.',mark:'8 to 10% are back on day 7. Strong apps get 15 to 22%. About half allow notifications.',leaves:'A dry week feels like failing. Even keen people have no dream on 28% of mornings.',helps:'Count the mornings they listened, not the days in a row. '+idea},
+ {n:'Ten dreams',ask:'Is there something in all this?',does:'“Your way so far” shows what keeps coming back, and how much they could do in each dream.',learns:'What is usual for them, so it sees what is new.',opens:names(['continuity'])+', at its best. It is the best tested one.',mark:'5 to 6% are still there on day 30. Strong apps keep 8 to 12%.',leaves:'Too few dreams for a pattern, or a pattern that was made up.',helps:'Counts come from the phone, never from a guess. For firm findings about one person, research wants 75 to 100 dreams.'},
+ {n:'Pays and stays',ask:'Is it worth 3 euros, and can I leave?',does:'Payments aren’t open yet. The offer will come after the free readings. Telling and keeping dreams stays free.',learns:'What they value enough to pay for.',opens:'More readings, not more schools.',mark:'1.4 to 2.1% pay by day 35, the best quarter 3.7 to 4.5%. 60% renew the first time.',leaves:'They don’t trust the bill, or a quiet month felt wasted.',helps:'Offer a pause in a month without dreams. '+idea},
+];
+let at=5;
+const depth=k=>1/(1+.42*k),VX=500,VY=268,HW=165,UP=236,DN=300;
+function tunnel(){
+ const wide=$('pic').clientWidth>620,vb=wide?'0 0 1000 600':'270 0 460 600',L='#f1e3cc';
+ const mix=t=>{const a=[11,14,19],b=[120,106,86];return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t))})`};
+ const box=k=>{const s=depth(k);return{l:VX-HW*s,r:VX+HW*s,t:VY-UP*s,b:VY+DN*s,s}};
+ let o=`<rect width="1000" height="600" fill="#07090c"/>`;
+ // The floor, walls and ceiling between two doorways, lighter towards the open door at the end
+ const lit=k=>Math.pow(k/9,1.7);
+ for(let k=0;k<9;k++){const a=box(k),b=box(k+1),t=lit(k+1)*(k<at?1:.62);
+  const q=(p,f)=>`<polygon points="${p.map(x=>x.join()).join(' ')}" fill="${f}"/>`;
+  o+=q([[a.l,a.t],[a.r,a.t],[b.r,b.t],[b.l,b.t]],mix(t*.35))+q([[a.l,a.t],[b.l,b.t],[b.l,b.b],[a.l,a.b]],mix(t*.6))+q([[a.r,a.t],[b.r,b.t],[b.r,b.b],[a.r,a.b]],mix(t*.5))+q([[a.l,a.b],[a.r,a.b],[b.r,b.b],[b.l,b.b]],mix(t*.95+.03))}
+ const e=box(9);o+=`<rect x="${e.l}" y="${e.t}" width="${e.r-e.l}" height="${e.b-e.t}" fill="${L}"/><polygon points="${e.l},${e.b} ${e.r},${e.b} ${VX+105},600 ${VX-105},600" fill="${L}" opacity=".1"/>`;
+ for(let k=8;k>=0;k--){const b=box(k),on=k<=at;o+=`<rect x="${b.l}" y="${b.t}" width="${b.r-b.l}" height="${b.b-b.t}" rx="${4*b.s}" fill="none" stroke="${on?L:'#f3ece1'}" stroke-opacity="${on?1:.2}" stroke-width="${Math.max(1.2,(k===at?9:5)*b.s)}"/>`}
+ // Somebody in white night clothes, seen from behind, in the door they are at
+ {const b=box(at),h=Math.max(46,215*b.s),x=VX,y=b.b-4*b.s,u=h/100;
+ o+=`<g transform="translate(${x} ${y}) scale(${u})"><ellipse cx="0" cy="1" rx="24" ry="4" fill="#000" opacity=".5"/><path d="M-7-14V-1M7-14V-1" stroke="#a58c74" stroke-width="5" stroke-linecap="round"/><path d="M-10-76C-17-73-18-60-17-46L-21-11C-10-7 10-7 21-11L17-46C18-60 17-73 10-76Z" fill="#e9e2d6"/><path d="M3-77C17-73 18-60 17-46L21-11C15-9 9-8 4-8Z" fill="#b8b0a4"/><path d="M-15-66C-20-54-20-46-18-37M15-66C20-54 20-46 18-37" stroke="#d8d0c3" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M-9-87C-9-99 9-99 9-87C10-80 9-73 7-70H-7C-9-73-10-80-9-87Z" fill="#2b221c"/></g>`}
+ if(wide)DOORS.forEach((d,k)=>{const b=box(k),left=k%2===0,row=Math.floor(k/2),y=54+row*(left?112:128)+(left?0:30),x=left?24:976,on=k<=at,ex=left?b.l:b.r;
+  const tx=left?Math.min(ex-6,24+d.n.length*9.4+14):Math.max(ex+6,976-d.n.length*9.4-14),ty=Math.min(Math.max(y-6,b.t+4),b.b-6);
+  o+=`<g data-k="${k}" style="cursor:pointer"><path d="M${tx} ${y-6}L${ex} ${ty}" stroke="${on?L:'#f3ece1'}" stroke-opacity="${k===at?.9:.28}" stroke-width="1.2"/><text x="${x}" y="${y}" text-anchor="${left?'start':'end'}" font-size="${k===at?20:18}" font-weight="${k===at?500:400}" fill="${on?'#f3ece1':'#a39e96'}" font-family="Albert Sans,system-ui,sans-serif">${d.n}</text></g>`});
+ $('pic').innerHTML=`<svg viewBox="${vb}" role="img" aria-label="A dark corridor of nine doorways with a light at the end. Somebody stands in the doorway called ${DOORS[at].n}, and every door up to there is lit.">${o}</svg>`;
+}
+const row=(t,v)=>`<div><dt>${t}</dt><dd>${v}</dd></div>`;
+function show(k,scroll){at=k;const d=DOORS[k];tunnel();
+ $('steps').innerHTML=DOORS.map((x,i)=>`<button id="s${i}" aria-pressed="${i===k}" class="${i<=k?'lit':''}">${x.n}</button>`).join('');
+ $('door').innerHTML=`<h3>${d.n}</h3><p class="ask">“${d.ask}”</p><dl class="facts">${row('What happens',d.does)+row('The app learns',d.learns)+row('Schools from here',d.opens)+row('What to expect',d.mark)+row('Why they leave',d.leaves)+row('What helps',d.helps)}</dl>`;
+ if(scroll){const b=$('s'+k),p=$('steps');p.scrollLeft=b.offsetLeft-p.offsetLeft-(p.clientWidth-b.offsetWidth)/2}}
+$('steps').onclick=e=>{const b=e.target.closest('button');if(b){show(+b.id.slice(1),1);$(b.id).focus({preventScroll:true})}};
+$('steps').onkeydown=e=>{const m={ArrowRight:1,ArrowLeft:-1}[e.key];if(m){e.preventDefault();show(Math.min(8,Math.max(0,at+m)),1);$('s'+at).focus({preventScroll:true})}};
+$('pic').onclick=e=>{const g=e.target.closest('[data-k]');if(g)show(+g.dataset.k,1)};
+let w=0;const ro=new ResizeObserver(()=>{const n=$('pic').clientWidth;if(n!==w){w=n;tunnel()}});
+show(at,1);ro.observe($('pic'));
+
+$('bars').innerHTML=[['Install it',1000,1000],['Finish the opening',800,900],['Still there on day 7',80,100],['Still there on day 30',50,60],['Pay by day 35',14,21],['Still pay after the first renewal',8,13]].map(([n,a,b])=>`<li><span>${n}</span><div class="b" ><i style="--hi:${b/10}%;--lo:${a/b*100}%"></i><b>${a===b?a.toLocaleString('en'):a+' to '+b}</b></div></li>`).join('');
+
+const FROM={dream:'From the dream',guess:'My guess',told:'You told me'};
+const WHO=[
+ {n:'Ada, 34',told:['Runs a small design studio with two employees.','Moving to another city in spring. The team doesn’t know yet.','Her brother is the one she tells everything.','The studio lease came yesterday. It went into a drawer.'],
+  read:'This dream seems to carry on from the spring move. Your brother already knows about it, your team doesn’t, and the studio lease is sitting unopened in a drawer. The odd turn is that you never reach the key.',
+  c:[['dream','Telling your two employees weighs on you more than the move itself.'],['guess','You left the lease unopened because answering it means telling the team first.']]},
+ {n:'Ben, 22',told:['Studies medicine, the first in his family at university.','Failed anatomy. The retake is in January.','His older brother pays for his room and doesn’t know.','The brother sent money for Christmas. Ben hasn’t written back.'],
+  read:'In this dream he isn’t asking you for anything. He is the one offering, and the trouble is only that you can’t reach him.',
+  c:[['dream','You haven’t written back to your brother because thanking him means hiding the failed exam.'],['guess','You’re putting off telling your brother about anatomy until after the January retake.']]},
+ {n:'Cleo, 51',told:['A nurse on nights, divorced, two grown children.','Somebody has to decide where her mother lives.','Her brother lives abroad and has the last word on money.','She just signed for the keys to her mother’s flat.'],
+  read:'In waking life the keys are already in your hands, but here he holds them. I’d bet that swap is the part of the dream that matters.',
+  c:[['dream','Your brother doesn’t fully know how much you’ve already taken on for your mother.'],['guess','Part of you would like your brother to make the final call so it isn’t yours.']]},
+ {n:'Dan, 40',told:['A carpenter, married, with a baby of four months.','Hasn’t slept through since August.','His brother died six years ago.','They found his old toolbox when they made room for the cot.'],
+  read:'Since you found your brother’s toolbox while making room for the cot, this dream seems to carry on from that: missing him now that you’re a father. He isn’t just there. He’s holding something out to you, and it’s the crowd that keeps you apart, not him.',
+  c:[['dream','Since the baby came, you’ve thought about your brother more than you have in years.'],['guess','You’ve kept your brother’s toolbox out where you can see it instead of storing it away.']]},
+ {n:'Nothing known',told:['Only the dream.'],
+  read:'My guess is that this dream continues something between you and your brother right now: he seems to hold something you need, and other people or demands keep you from reaching him.',
+  c:[['dream','Your brother has something you need right now, such as help, an answer or a decision.']],note:'With nothing but a dream, the app now makes one guess at most.'},
+];
+function person(i){const p=WHO[i];
+ $('who').innerHTML=WHO.map((x,k)=>`<button id="w${k}" aria-pressed="${k===i}">${x.n}</button>`).join('');
+ $('told').innerHTML=`<p class="small">What the app was told</p><ul>${p.told.map(t=>`<li style="margin-top:6px">${t}</li>`).join('')}</ul>`;
+ $('read').innerHTML=`<p class="small">Read through “The dream and your days”, shortened</p><p style="margin:8px 0 22px;font-size:19px">${p.read}</p><h3 style="margin-bottom:10px">Is this you?</h3>${p.c.map(([f,t])=>`<div class="say"><p>${t}</p><p class="small">${FROM[f]}</p></div>`).join('')}${p.note?`<p class="small">${p.note}</p>`:''}`}
+$('who').onclick=e=>{const b=e.target.closest('button');if(b){person(+b.id.slice(1));$(b.id).focus({preventScroll:true})}};person(0);
+
+const EV={strong:'Well tested',mixed:'Partly tested',weak:'Hardly tested',tradition:'A tradition'};
+let kind=0;
+function schools(){const top=new Map(kind<0?[]:DATA.cases[kind].top);
+ $('kinds').innerHTML=DATA.cases.map((c,i)=>`<button id="k${i}" aria-pressed="${i===kind}">${c.name}</button>`).join('');
+ $('schools').className='grid'+(top.size?' pickd':'');
+ const list=[...DATA.schools].sort((a,b)=>{const o=[...top.keys()],x=o.indexOf(a.id),y=o.indexOf(b.id);return (x<0?99:x)-(y<0?99:y)});
+ $('schools').innerHTML=list.map(s=>`<li class="${top.has(s.id)?'on':''}"><span class="d"></span><div><h3>${s.label}</h3>${top.get(s.id)?`<p class="why">${top.get(s.id)}</p>`:''}<p>${s.q}</p>${s.first?`<p class="small">Asks first: “${s.first}”</p>`:''}<p class="small">${s.line.startsWith(EV[s.ev])?"":EV[s.ev]+". "}${s.line}</p></div></li>`).join('')}
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(b){const i=+b.id.slice(1);kind=i===kind?-1:i;schools();$(b.id).focus({preventScroll:true})}};schools();
+
+const RANK=['What a picture reminds them of','What is going on in their life, in their words','How it felt, most of all where that doesn’t fit','What comes back in their other dreams, counted','The odd detail that nothing explains','What nearly everybody dreams','What an old book or a star sign says'];
+$('rank').innerHTML=RANK.map((t,i)=>`<li style="--w:${100-i*9}%">${t}</li>`).join('');
+$('rules').innerHTML=[['Two feet to stand on','Every point rests on one detail of the dream and one thing they said.'],['It has to be able to be wrong','If half of all people would say yes, the sentence is sharpened or left out.'],['The swap test','Would it still fit if somebody else had told it? Then it isn’t about them.'],['It says where it comes from','“You told me”, “From the dream” or “My guess” stands next to every link.'],['Nothing small is made up','A baby isn’t a son. A friend isn’t a he. Nobody gets a job they didn’t mention.'],['Answers go stale','What is on their mind is asked again after three weeks, the rest after half a year.'],['Some dreams aren’t read','If it really happened, the app stops, says who can help and offers no school.'],['Some things belong with a doctor','Hitting out in their sleep, or nightmares every week, gets that said first.'],['The person has the last word','Their own meaning of a picture beats every book, from then on.']].map(([a,b])=>`<div><h3>${a}</h3><p>${b}</p></div>`).join('');
+const q=l=>l.map(x=>`<li><span class="d"></span><div><h3>${x.ask}</h3><p class="small">When: ${x.when}.</p><p class="small">Opens: ${x.opens}.</p></div></li>`).join('');
+$('qa').innerHTML=q(DATA.qs.filter(x=>x.once));$('qb').innerHTML=q(DATA.qs.filter(x=>!x.once));
+}</script></body></html>

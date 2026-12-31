@@ -6,6 +6,12 @@
 .lens--sym   { --lens-accent: var(--dream-pink); }
 .lens--sci   { --lens-accent: var(--dream-teal); }
 .lens--story { --lens-accent: var(--lamp); }
+.lens--gestalt { --lens-accent: var(--dream-rose); }
+.lens--adler { --lens-accent: var(--lamp); }
+.lens--links { --lens-accent: var(--dream-teal); }
+.lens--room  { --lens-accent: var(--lamp); }
+.lens--group { --lens-accent: var(--dream-violet); }
+.lens--night { --lens-accent: var(--lamp); }
 .lens section { display: flex; flex-direction: column; }
 .lens p { margin: 0; }
 
@@ -120,3 +126,68 @@
 .story-beat--cut-off .story-text { color: var(--text-secondary); }
 .story-turn p { font-size: 24px; font-weight: 300; line-height: 1.25; letter-spacing: -0.02em; }
 .story-other { padding: 16px 18px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); }
+
+/* ── Gestalt: voices ── */
+.ges-voices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.ges-voice:nth-child(even) { padding-left: 32px; }
+.ges-who { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-secondary); margin-bottom: 6px !important; }
+.ges-who::first-letter { text-transform: uppercase; }
+.ges-says { font-size: 21px; font-weight: 300; line-height: 1.32; letter-spacing: -0.015em; }
+.ges-finish { padding: 18px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); }
+.ges-finish p { font-size: 22px; font-weight: 300; line-height: 1.3; letter-spacing: -0.015em; }
+
+/* ── Adler: a rehearsal ── */
+.adl-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adl-moves > div { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.adl-moves > .is-new { background: var(--bg-card); border-color: var(--border-strong); }
+.adl-side { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px !important; }
+.adl-move { font-size: 17px; line-height: 1.35; }
+.adl-moves > div:not(.is-new) .adl-move { color: var(--text-secondary); }
+.adl-step { padding-top: 18px; border-top: 1px solid var(--border-strong); }
+.adl-step p { font-size: 22px; font-weight: 300; line-height: 1.3; letter-spacing: -0.015em; }
+
+/* ── The counters: pairs on a line ── */
+.lin-pairs { list-style: none; margin: 0; padding: 0; }
+.lin-pairs li { display: grid; grid-template-columns: 1fr 28px 1fr; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.lin-pairs li:first-child { padding-top: 0; }
+.lin-dream { font-size: 15px; line-height: 1.35; color: var(--text-secondary); }
+.lin-life { font-size: 16px; line-height: 1.35; }
+.lin-life small { display: block; margin-top: 3px; font-size: 13px; color: var(--text-secondary); }
+.lin-line { width: 28px; height: 8px; fill: var(--lens-accent); stroke: var(--lens-accent); stroke-width: 1.4; }
+.lin-pairs .is-guess .lin-line { fill: none; }
+.lin-pairs .is-guess .lin-line path { stroke-dasharray: 2 3; }
+.lin-two { display: grid; gap: 20px; }
+.lin-watch { padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+.lin-watch .lens-label { margin-bottom: 6px; }
+
+/* ── Existential: doors ── */
+.roo-places { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+.roo-places li { display: grid; grid-template-columns: 28px 1fr; gap: 16px; align-items: start; }
+.roo-door { width: 28px; height: 44px; fill: none; stroke: var(--text-secondary); stroke-width: 1.2; }
+.roo-door .lit { fill: var(--lens-accent); stroke: none; }
+.roo-what { font-size: 18px; line-height: 1.25; }
+.roo-what::first-letter { text-transform: uppercase; }
+.roo-stance { font-size: 13px; color: var(--text-secondary); margin: 3px 0 6px !important; }
+.roo-how { font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.roo-awake p { font-size: 22px; font-weight: 300; line-height: 1.3; letter-spacing: -0.015em; }
+
+/* ── The group: three people ── */
+.gro-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.gro-people li { padding: 16px; background: var(--bg-card); border-radius: var(--radius-lg); }
+.gro-who { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-secondary); margin-bottom: 6px !important; }
+.gro-who::first-letter { text-transform: uppercase; }
+.gro-says { font-size: 17px; line-height: 1.5; }
+.gro-yours p { font-size: 22px; font-weight: 300; line-height: 1.3; letter-spacing: -0.015em; }
+
+/* ── Nightmare: another ending ── */
+.nig-turn { padding-left: 16px; border-left: 2px solid var(--lens-accent); }
+.nig-turn .lens-label { margin-bottom: 4px; }
+.nig-turn p { font-size: 20px; font-weight: 300; line-height: 1.3; }
+.nig-endings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.nig-endings li { padding: 16px; background: var(--bg-card); border-radius: var(--radius-lg); }
+.nig-change { font-size: 17px; font-weight: 500; line-height: 1.3; margin-bottom: 6px !important; }
+.nig-scene { font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
+.nig-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.nig-steps li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; font-size: 16px; line-height: 1.45; }
+.nig-steps li::before { content: counter(step); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.nig-care { font-size: 15px; line-height: 1.5; color: var(--text-secondary); padding-top: 18px; border-top: 1px solid var(--border); }

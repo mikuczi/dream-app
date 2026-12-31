@@ -26,6 +26,7 @@ import { createGuide } from './readingGuide.js'
 import { createPlans, describePlan, storeRuns } from './plans.js'
 import { MOST_PICTURES, addPostPictures, picturesOf } from './postPictures.js'
 import { addStatsRoutes, costDays, monthDays } from './adminStats.js'
+import { addFunnelRoute } from './adminFunnel.js'
 import { createErrors, summarize } from './errors.js'
 
 const DAY = 86_400_000
@@ -292,7 +293,7 @@ export async function deleteAccount({ db, adminAuth, FieldValue, forgetPictures 
 
   await forgetInvites(db, uid)
   const pictures = await forgetPictures(uid)
-  for (const counter of ['image_usage', 'transcribe_usage', 'app_activity', 'app_errors', 'analytics_batches', 'web_push']) {
+  for (const counter of ['image_usage', 'transcribe_usage', 'chat_usage', 'oracle_usage', 'astro_usage', 'app_activity', 'app_errors', 'analytics_batches', 'web_push']) {
     await deleteRefs(db, (await db.collection(counter).where('uid', '==', uid).select().get()).docs.map(d => d.ref))
   }
   await deleteRefs(db, [db.collection('app_seen').doc(uid), db.collection('plan_grants').doc(uid)])
@@ -1010,6 +1011,7 @@ export function registerAdminRoutes(app, {
   })
 
   addStatsRoutes(router, { db, adminOnly, audit, HttpError, scanAccounts, loadProfiles, loadSeen, personRow, orNull, guide, costs, plans, tryReading, tiers: TIERS })
+  addFunnelRoute(router, { db, adminOnly, scanAccounts, loadProfiles, orNull, tiers: TIERS })
 
   router.use((_req, res) => res.status(404).json({ error: 'not_found' }))
 

@@ -1,7 +1,7 @@
 import { doc, getDoc, setDoc, runTransaction, deleteDoc, deleteField } from 'firebase/firestore'
 import { db } from './firebase'
 import { DEFAULT_REMINDERS, type ReminderPrefs } from '../utils/reminderSchedule'
-import type { DreamerProfile } from './dreamerProfile'
+import { cleanProfile, type DreamerProfile } from './dreamerProfile'
 
 /**
  * Each person's own settings. Kept in users/{uid}/private/settings, which only that
@@ -53,10 +53,17 @@ export const DEFAULT_SETTINGS: UserSettings = {
 
 const KEY = 'dj_settings'
 
+/** What was stored, with the gaps filled. A word in the portrait that this version doesn't know is left out: it took down the settings screen. */
+const whole = (raw: Partial<UserSettings>): UserSettings => ({
+  ...DEFAULT_SETTINGS, ...raw,
+  reminders: { ...DEFAULT_REMINDERS, ...(raw.reminders ?? {}) },
+  ...(raw.profile ? { profile: cleanProfile(raw.profile) } : {}),
+})
+
 export function loadLocalSettings(): UserSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (raw && typeof raw === 'object') return { ...DEFAULT_SETTINGS, ...raw, reminders: { ...DEFAULT_REMINDERS, ...(raw.reminders ?? {}) } }
+    if (raw && typeof raw === 'object') return whole(raw)
   } catch { /* fall through */ }
   return DEFAULT_SETTINGS
 }
@@ -74,7 +81,7 @@ export async function fetchSettings(uid: string): Promise<UserSettings | null> {
   const snap = await getDoc(doc(db, 'users', uid, 'private', 'settings'))
   if (!snap.exists()) return null
   const raw = snap.data() as Partial<UserSettings>
-  return { ...DEFAULT_SETTINGS, ...raw, reminders: { ...DEFAULT_REMINDERS, ...(raw.reminders ?? {}) } }
+  return whole(raw)
 }
 
 export async function saveSettings(uid: string, s: UserSettings): Promise<void> {

@@ -39,7 +39,7 @@ interface PatternsScreenProps {
 // 28 Dec 2026) until it really answers. Nothing is ever saved to Drafts: hidden in the iPhone app (App Review 2.1).
 const UNFINISHED: string[] = Capacitor.isNativePlatform() ? ['ask', 'drafts'] : ['ask']
 const MORE = ([
-  { view: 'ask', label: 'Ask your dreams' }, { view: 'search', label: 'Search' },
+  { view: 'way', label: 'Your way so far' }, { view: 'schools', label: 'Ways to read a dream' }, { view: 'ask', label: 'Ask your dreams' }, { view: 'search', label: 'Search' },
   { view: 'symbols', label: 'Symbols' }, { view: 'characters', label: 'People' },
   { view: 'places', label: 'Places' }, { view: 'insights', label: 'Dictionary' },
   { view: 'digest', label: 'Digest' }, { view: 'gallery', label: 'Gallery' },

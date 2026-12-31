@@ -252,6 +252,24 @@ async function seedUse(db, people, { now, iso, day, put }) {
     if (i === guides.length - 1) await put('reading_guide/live', record)
   }
 
+  // The welcome, talking to the reader, and yes or no under its readings
+  const luck = random(5)
+  const RIGHT = { jungian: 0.62, freudian: 0.5, symbolic: 0.44, continuity: 0.78, adlerian: 0.7, gestalt: 0.6, neuroscience: 0.66, existential: 0.58, narrative: 0.55 }
+  for (const [i, p] of people.entries()) {
+    if (luck() < 0.12) continue
+    const fits = {}
+    for (const [school, right] of Object.entries(RIGHT)) {
+      if (p.anonymous || luck() > 0.28) continue
+      const f = fits[school] = { yes: 0, no: 0, anybody: 0 }
+      for (let n = 1 + Math.floor(luck() * 7); n > 0; n--) f[luck() < right ? 'yes' : luck() < 0.4 ? 'anybody' : 'no'] += 1
+    }
+    await put(`users/${p.uid}/private/settings`, { onboardedAt: p.createdAt + 200_000, profile: { about: 'Never shown here.', fits } })
+    if (i % 4 === 3) continue
+    for (let back = Math.min(60, Math.floor((now - p.createdAt) / DAY)); back >= 0; back--) {
+      if (luck() < 0.3) await put(`chat_usage/${p.uid}_${day(now - back * DAY)}`, { uid: p.uid, day: day(now - back * DAY), count: 1 + Math.floor(luck() * 7) })
+    }
+  }
+
   // Readings, pictures and recordings, and what they cost. Measuring began 24 days ago.
   const dreamers = people.filter(p => !p.anonymous)
   for (let back = 45; back >= 0; back--) {

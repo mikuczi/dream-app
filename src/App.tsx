@@ -53,7 +53,7 @@ import type { OnboardingResult } from './screens/OnboardingScreen'
 import { OracleTalk } from './components/OracleTalk'
 import { AskAI } from './components/AskAI'
 import { ASKS_ABOUT_AI, onAskAboutAI } from './lib/aiPermission'
-import { forReading, addNotes, type DreamerProfile } from './lib/dreamerProfile'
+import { answerClaim, forReading, addNotes, type DreamerProfile } from './lib/dreamerProfile'
 import { askTitle, type ReaderTurn } from './lib/talk'
 
 // Eagerly loaded (needed for auth flow)
@@ -72,7 +72,7 @@ import {
   BookmarksScreen, InsightsScreen, AskDreamsScreen, LibraryScreen, MeScreen,
   SocialScreen, DreamConstellationScreen, DreamDetailScreen, WhatsAppScreen, SettingsScreen,
   AddDreamsScreen, AnalyticsScreen, StoryViewer, SearchScreen, WrappedScreen, GiftScreen, UserProfileScreen,
-  DreamCircleScreen, PatternsScreen, DreamMatchesScreen, PeopleSearchScreen,
+  DreamCircleScreen, PatternsScreen, DreamMatchesScreen, PeopleSearchScreen, SchoolsScreen, WayScreen,
 } from './screens/lazyScreens'
 import { BottomBar }            from './components/BottomBar'
 import { DoorMark } from './components/DoorMark'
@@ -81,7 +81,9 @@ import { whatsappReady } from './lib/whatsappLink'
 import { firstDreamDone, sayInvitedBy, REWARD } from './lib/invites'
 import type { PeopleTab } from './screens/PeopleScreen'
 import type { ActiveView }      from './components/BottomBar'
-import type { Dream, User, DreamVisibility, FeedPost, Comment } from './types/dream'
+import type { ClaimAnswer, Dream, User, DreamVisibility, FeedPost, Framework, Comment } from './types/dream'
+import { askedLately, type School } from './lib/schools'
+import { seriesOf } from './lib/series'
 import { getEarnedBadgeIds, BADGES, type BadgeFlags } from './data/badges'
 import { STORY_DREAMS, COMMUNITY_USERS } from './data/mockCommunity'
 import type { CommunityDream, CommunityUser } from './data/mockCommunity'
@@ -115,7 +117,7 @@ function loadUser(): User | null {
 const SUB_PARENT: Partial<Record<ActiveView, ActiveView>> = {
   gallery: 'patterns', symbols: 'patterns', characters: 'patterns', places: 'patterns',
   collections: 'patterns', digest: 'patterns', drafts: 'patterns',
-  bookmarks: 'patterns', insights: 'patterns', ask: 'patterns', library: 'patterns',
+  bookmarks: 'patterns', insights: 'patterns', ask: 'patterns', library: 'patterns', schools: 'patterns', way: 'patterns',
 }
 
 // Someone opened an invite link like /u/miki: remember whose, through sign-in
@@ -210,6 +212,8 @@ export function App() {
   const [storedRecording, setStoredRecording] = useState<KeptRecording | null>(null)
   // The dream that was just spoken: its page offers to tell another one, because most mornings there was more than one
   const [justTold, setJustTold] = useState<string | null>(null)
+  /** A dream opened to be read one way, from the list of schools */
+  const [askFor, setAskFor] = useState<School>()
   // Dreams whose reading (Claude) is in progress
   const [readingIds, setReadingIds] = useState<Set<string>>(() => new Set())
   // Why the last reading or picture for a dream didn't come (shown on the dream, with "Try again")
@@ -841,6 +845,13 @@ export function App() {
   // Set while drawing, so this very screen is right. Not forgotten while the dreams are still loading.
   if (polishForm) setPolishForm(polishForm)
   const dreamer = useMemo(() => forReading(settings.profile, dob, polishForm), [settings.profile, dob, polishForm])
+  const asked = useMemo(() => askedLately(dreams), [dreams])
+  const openDream = overlay === 'dreamdetail' && focusDream ? dreams.find(d => d.id === focusDream.id) ?? focusDream : null
+  const series = useMemo(() => (openDream ? seriesOf(openDream, patternDreams) : undefined), [openDream, patternDreams])
+  /** Yes or no to something a reading took to be true: it goes into the portrait, or is never said again */
+  function handleClaim(school: Framework, claim: string, answer: ClaimAnswer, before?: ClaimAnswer) {
+    updateSettings({ ...settings, profile: { ...answerClaim(settings.profile, school, claim, answer, before), updatedAt: Date.now() } })
+  }
   function savePortrait(profile: DreamerProfile, born?: string) {
     const next = { ...settings, profile: { ...profile, updatedAt: Date.now() }, ...(born ? { dob: born } : {}) }
     updateSettings(next)
@@ -1004,7 +1015,7 @@ export function App() {
     setReadingIds(s => new Set(s).add(dream.id))
     setReadingErrors(({ [dream.id]: _, ...rest }) => rest)
     try {
-      const reading = await requestReading(dream, user?.dob, dreamer, opts.lens, opts.said)
+      const reading = await requestReading(dream, user?.dob, dreamer, opts.lens, opts.said, seriesOf(dream, patternDreams))
       const now = dreamsNow.current.find(d => d.id === dream.id) ?? dream
       const patch = readingToDreamPatch(now, reading)
       updateDream(dream.id, patch)
@@ -1042,6 +1053,7 @@ export function App() {
       for (const t of turn.tags) if (!tags.some(x => x.toLowerCase() === t)) tags.push(t)
       if (tags.length !== now.tags.length) patch.tags = tags.slice(0, 10)
     }
+    if (turn.hold) patch.hold = turn.hold
     if (turn.supportNote) patch.supportNote = turn.supportNote
     if (Object.keys(patch).length) {
       updateDream(dream.id, patch)
@@ -1498,6 +1510,9 @@ export function App() {
           />
         )}
         {activeView === 'library'     && <LibraryScreen />}
+        {activeView === 'way'         && <WayScreen dreams={patternDreams} profile={settings.profile} born={Boolean(dob)} onOpenDream={handleOpenDream} onRecord={openRecording} onPortrait={() => setPortraitOpen(true)} onSchools={() => setActiveView('schools')} />}
+        {activeView === 'schools'     && <SchoolsScreen profile={settings.profile} dream={patternDreams.find(d => dreamStage(d) !== 'transcribing' && dreamStage(d) !== 'failed')}
+          onRead={HAS_SERVER ? (dream, school) => { setAskFor(school); handleOpenDream(dream) } : undefined} />}
         {activeView === 'social'      && <SocialScreen
           onOpenStory={idx => setStoryIndex(myStories.length + idx)}
           onOpenMyStory={() => setStoryIndex(0)}
@@ -1650,7 +1665,12 @@ export function App() {
             onOpenSettings={() => setOverlay('settings')}
             matches={matches?.dreamId === focusDream.id ? matches.list : null}
             onOpenMatches={() => setMatchesOpen(true)}
-            preferredLens={settings.profile?.lens}
+            profile={settings.profile}
+            series={series}
+            asked={asked}
+            onClaim={handleClaim}
+            askFor={askFor}
+            onAskedFor={() => setAskFor(undefined)}
             onAddMore={() => setOverlay('log')}
             onBack={() => { setOverlay(null); setFocusDream(null) }}
             onSetVisibility={handleSetVisibility}
@@ -1699,6 +1719,8 @@ export function App() {
             blocked={[...blocked]}
             onUnblock={handleUnblock}
             onPortrait={() => setPortraitOpen(true)}
+            onSchools={() => { setOverlay(null); setActiveView('schools') }}
+            onWay={() => { setOverlay(null); setActiveView('way') }}
             onReplayOnboarding={isAdmin ? handleReplayOnboarding : undefined}
             onAnalytics={isAdmin ? () => setAnalyticsOpen(true) : undefined}
             onSignOut={() => { setOverlay(null); handleSignOut() }}

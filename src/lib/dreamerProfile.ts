@@ -9,16 +9,25 @@
 //   recurring  Jung (a dream returns until it is heard) and threat simulation (Revonsuo): dreams that repeat
 //   themes     typical dreams (Nielsen's Typical Dreams Questionnaire): chased, falling, flying, late, teeth…
 //   lens       the five meaning styles already in the app (jungian, freudian, symbolic, neuroscience, narrative)
+// The rest is learned one question at a time in the dream chat (notes), and from the yes and no under a reading
+// (notes, wrong, fits). See lib/schools.ts for what a school does with it.
 //
 // Everything stays private, in the person's own settings. A reading gets a short, cleaned version (forReading).
 import type { PolishForm } from './polishForm.ts'
-import type { DreamInterpretation, ZodiacSign } from '../types/dream'
+import type { ClaimAnswer, DreamInterpretation, ZodiacSign } from '../types/dream'
 import { t as tr, uiLang } from './i18n.ts'
 
 export type BornWhen = 'morning' | 'afternoon' | 'evening' | 'night' | 'unknown'
 export type BirthOrder = 'only' | 'eldest' | 'middle' | 'youngest'
 export type DreamTheme = 'chased' | 'falling' | 'flying' | 'late' | 'teeth' | 'water' | 'lost' | 'dead'
 export type Lens = DreamInterpretation['framework']
+/** The five the portrait asks about */
+export type PortraitLens = 'jungian' | 'freudian' | 'symbolic' | 'neuroscience' | 'narrative'
+
+/** Answers to what a school said about them. anybody: true, but true of everybody. */
+export interface Fit { yes: number; no: number; anybody?: number }
+/** Everything answered. "Anybody" doesn't count as right: a reading that fits all fits nobody. */
+export const answersOf = (f?: Fit) => (f ? f.yes + f.no + (f.anybody ?? 0) : 0)
 
 export interface DreamerProfile {
   /** "Tell me about yourself", in their own words */
@@ -35,11 +44,17 @@ export interface DreamerProfile {
   recurring?: string
   themes?: DreamTheme[]
   /** The meaning style that sounded most like them */
-  lens?: Lens
-  /** What they told the reader in dream chats, as short facts ("Has a younger brother abroad"), oldest first */
+  lens?: PortraitLens
+  /** What they told the reader in dream chats, or said yes to under a reading, as short facts ("Has a younger brother abroad"), oldest first */
   notes?: string[]
   /** How Polish speaks to them, when they chose it in Settings: "zrobiłaś" or "zrobiłeś" */
   form?: PolishForm
+  /** What a reading claimed about them and they said no to, oldest first. Never said again. */
+  wrong?: string[]
+  /** What a reading said that they found true of anybody, oldest first: the reader has to be more exact */
+  vague?: string[]
+  /** How often each school was right about them: their answers under its readings */
+  fits?: Partial<Record<Lens, Fit>>
   updatedAt?: number
 }
 
@@ -55,7 +70,31 @@ export function addNotes(p: DreamerProfile | undefined, learned: string[]): Drea
   return { ...p, notes: [...have, ...fresh.map(l => clip(l, 160))].slice(-MAX_NOTES) }
 }
 
-export const LENSES: Lens[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative']
+export const MAX_WRONG = 20
+
+/**
+ * Their answer to one claim under a reading. A yes becomes a fact in the portrait; a no, or "that's anybody", is
+ * remembered, so it is never said again. Answering again takes the old answer back first.
+ */
+export function answerClaim(p: DreamerProfile | undefined, school: Lens, text: string, answer: ClaimAnswer, before?: ClaimAnswer): DreamerProfile {
+  const clean = clip(text, 160)
+  const same = (x: string) => x.toLowerCase() === clean.toLowerCase()
+  const was = p?.fits?.[school]
+  const count = (a: ClaimAnswer) => Math.max(0, (was?.[a] ?? 0) + Number(answer === a) - Number(before === a))
+  const [notes, wrong, vague] = [p?.notes, p?.wrong, p?.vague].map(list => (list ?? []).filter(n => !same(n)))
+  ;({ yes: notes, no: wrong, anybody: vague })[answer].push(clean)
+  // Settings are saved by merging, so a list that got empty is kept as an empty list: a missing one would come back
+  return { ...p, notes: notes.slice(-MAX_NOTES), wrong: wrong.slice(-MAX_WRONG), vague: vague.slice(-MAX_WRONG), fits: { ...p?.fits, [school]: { yes: count('yes'), no: count('no'), anybody: count('anybody') } } }
+}
+
+/** How often the reader was right about them, over every school */
+export function rightSoFar(p?: DreamerProfile): { yes: number; of: number } {
+  const all = Object.values(p?.fits ?? {})
+  return { yes: all.reduce((n, f) => n + f.yes, 0), of: all.reduce((n, f) => n + answersOf(f), 0) }
+}
+
+/** The five offered in the portrait. Every school a dream can be read through is in data/schoolSkills. */
+export const LENSES: PortraitLens[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative']
 const BORN: BornWhen[] = ['morning', 'afternoon', 'evening', 'night', 'unknown']
 const ORDERS: BirthOrder[] = ['only', 'eldest', 'middle', 'youngest']
 export const THEMES: DreamTheme[] = ['chased', 'falling', 'flying', 'late', 'teeth', 'water', 'lost', 'dead']
@@ -105,7 +144,7 @@ export const THEME_LABELS: Record<DreamTheme, string> = {
   teeth: 'Teeth falling out', water: 'Water', lost: 'Lost somewhere', dead: 'Someone who died',
 }
 
-export const LENS_LABELS: Record<Lens, { label: string; pitch: string; said: string }> = {
+export const LENS_LABELS: Record<PortraitLens, { label: string; pitch: string; said: string }> = {
   jungian:      { label: 'The depths', pitch: 'Jung: what the dream is balancing in you', said: 'The depths. We’ll read you like Jung would: what your days leave out.' },
   freudian:     { label: 'The unmasking', pitch: 'Freud: what the dream is hiding', said: 'The unmasking. We’ll read you like Freud would: what the dream disguises.' },
   symbolic:     { label: 'The dream book', pitch: 'Old dream books: what the pictures mean', said: 'The dream book. We’ll read you like the old dream books: picture by picture.' },
@@ -677,6 +716,8 @@ export interface DreamerForReading {
   lens?: Lens
   notes?: string[]
   form?: PolishForm
+  wrong?: string[]
+  vague?: string[]
 }
 
 export function forReading(p: DreamerProfile | undefined, dob?: string, form?: PolishForm | null): DreamerForReading | undefined {
@@ -696,6 +737,10 @@ export function forReading(p: DreamerProfile | undefined, dob?: string, form?: P
   const notes = (p?.notes ?? []).filter(n => typeof n === 'string' && n.trim()).slice(-16)
   if (notes.length) out.notes = notes
   if (form) out.form = form
+  const wrong = (p?.wrong ?? []).filter(n => typeof n === 'string' && n.trim()).slice(-10)
+  if (wrong.length) out.wrong = wrong
+  const vague = (p?.vague ?? []).filter(n => typeof n === 'string' && n.trim()).slice(-6)
+  if (vague.length) out.vague = vague
   return Object.keys(out).length ? out : undefined
 }
 
@@ -714,9 +759,17 @@ export function cleanProfile(raw: unknown): DreamerProfile {
   const onMind = text(r.onMind, 600); if (onMind) p.onMind = onMind
   const recurring = text(r.recurring, 800); if (recurring) p.recurring = recurring
   if (Array.isArray(r.themes)) { const t = r.themes.filter((x): x is DreamTheme => THEMES.includes(x as DreamTheme)); if (t.length) p.themes = [...new Set(t)] }
-  if (LENSES.includes(r.lens as Lens)) p.lens = r.lens as Lens
+  if (LENSES.includes(r.lens as PortraitLens)) p.lens = r.lens as PortraitLens
   if (Array.isArray(r.notes)) { const n = r.notes.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => clip(x, 160)).slice(-MAX_NOTES); if (n.length) p.notes = n }
   if (r.form === 'f' || r.form === 'm') p.form = r.form
+  if (Array.isArray(r.wrong)) { const w = r.wrong.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => clip(x, 160)).slice(-MAX_WRONG); if (w.length) p.wrong = w }
+  if (Array.isArray(r.vague)) { const v = r.vague.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => clip(x, 160)).slice(-MAX_WRONG); if (v.length) p.vague = v }
+  if (r.fits && typeof r.fits === 'object') {
+    const whole = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0)
+    const fits = Object.fromEntries(Object.entries(r.fits as Record<string, { yes?: unknown; no?: unknown; anybody?: unknown }>)
+      .map(([k, f]) => [k, { yes: whole(f?.yes), no: whole(f?.no), anybody: whole(f?.anybody) }] as const).filter(([, f]) => answersOf(f) > 0))
+    if (Object.keys(fits).length) p.fits = fits as DreamerProfile['fits']
+  }
   if (typeof r.updatedAt === 'number') p.updatedAt = r.updatedAt
   return p
 }

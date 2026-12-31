@@ -5,7 +5,8 @@
 import express from 'express'
 import { analyzeHandler } from '../analyzeRoute.js'
 import { interpretDream } from '../interpret.js'
-import { SAMPLE_READING } from './sampleReading.js'
+import { SAMPLE_CLAIMS, SAMPLE_READING, SAMPLE_SCHOOLS } from './sampleReading.js'
+import { SKILLS } from '../schools/skills.js'
 import { oracleHandler, dreamChatHandler, askOracle, talkToDream } from '../talk.js'
 import { dreamTitleHandler } from '../dreamTitle.js'
 
@@ -23,12 +24,13 @@ const ORACLE_SAMPLE = { remark: 'You make things with your hands and still bring
 // The reader in the dream chat: an opening, then answers that join the dots, and one school when asked
 const CHAT_OPEN = {
   reply: 'Your brother at the checkout, holding a key you didn’t reach for. For a firstborn that’s a strange swap: usually you’re the one carrying things. Who is he to you these days?',
-  reading: 'none', learned: [], title: 'The Key at the Checkout', mood: 'strange', tags: ['key', 'brother', 'supermarket', 'queue'], support_note: '',
+  question: 'person', answers: ['We’re close', 'We hardly talk', 'He lives far away'],
+  reading: 'none', learned: [], title: 'The Key at the Checkout', mood: 'strange', tags: ['key', 'brother', 'supermarket', 'queue'], hold: 'stuck', support_note: '',
 }
 const CHAT_TURNS = [
-  { reply: 'So he’s the one who left and you’re the one who stayed. Then the queue makes sense: you waited, he walked to the front. What would you have done with the key?', learned: ['Has a younger brother who moved abroad last year'] },
-  { reply: 'That’s the Gemini in you: two doors, and you want both open. When did you last let someone else hold the keys at work?', learned: ['Runs a small design studio'] },
-  { reply: 'Then this dream is less about him than about the move on your mind. Want me to read it through one school? Jung would have a lot to say about that key.', learned: [] },
+  { reply: 'So he’s the one who left and you’re the one who stayed. Then the queue makes sense: you waited, he walked to the front. What would you have done with the key?', question: 'next', answers: [], learned: [{ kind: 'people', fact: 'Has a younger brother who moved abroad last year' }] },
+  { reply: 'That’s the Gemini in you: two doors, and you want both open. When did you last let someone else hold the keys at work?', question: 'own', answers: ['Last week', 'Months ago', 'Never'], learned: [{ kind: 'days', fact: 'Runs a small design studio' }] },
+  { reply: 'Then this dream is less about him than about the move on your mind. Want me to read it through one school? Jung would have a lot to say about that key.', question: 'none', answers: [], learned: [] },
 ]
 // The plain analysis, which comes after the first answer
 const CHAT_ANALYSIS = {
@@ -41,7 +43,7 @@ const CHAT_ANALYSIS = {
   together: 'You said he moved away and you stayed. The dream puts you both in the same queue again, but only one of you came to leave. I lean towards envy rather than worry: not of him, but of how easily he went.',
   today: 'Ask him what it was like in the week before he left.',
 }
-const SCHOOL_WORDS = [[/jung/i, 'jungian'], [/freud/i, 'freudian'], [/dream ?book|symbol/i, 'symbolic'], [/scien|brain/i, 'neuroscience'], [/story|film/i, 'narrative'], [/star|astro|horoscope|sign/i, 'stars']]
+const SCHOOL_WORDS = [[/jung/i, 'jungian'], [/freud/i, 'freudian'], [/dream ?book|symbol/i, 'symbolic'], [/scien|brain/i, 'neuroscience'], [/story|film/i, 'narrative'], [/star|astro|horoscope|sign/i, 'stars'], [/parts? of|gestalt/i, 'gestalt'], [/adler|rehears|practis/i, 'adlerian'], [/my days/i, 'continuity'], [/without symbols/i, 'existential'], [/other people/i, 'group'], [/ending/i, 'nightmare']]
 const HAND_OVER = { jungian: 'Here is how Jung would read it.', freudian: 'Freud, then. He’d go straight for what it hides.', symbolic: 'The old dream books, picture by picture.', neuroscience: 'What sleep science would say.', narrative: 'As a film, then: where it turns.', stars: 'Your stars, then.' }
 let said = 0
 const talkClaude = {
@@ -53,9 +55,9 @@ const talkClaude = {
       if (req.output_config.format.schema.properties.title) return CHAT_OPEN
       const last = req.messages[req.messages.length - 1].content
       const school = SCHOOL_WORDS.find(([re]) => re.test(last))?.[1]
-      if (school && /read|way|through|what would|how would/i.test(last)) return { reply: HAND_OVER[school], reading: school, learned: [] }
-      if (req.output_config.format.schema.properties.analysis) return { reply: 'Here is how I read it.', reading: 'none', learned: CHAT_TURNS[0].learned, answers: [], analysis: CHAT_ANALYSIS }
-      return { reading: 'none', answers: [], ...CHAT_TURNS[said++ % CHAT_TURNS.length] }
+      if (school && /read|way|through|what would|how would/i.test(last)) return { reply: HAND_OVER[school] ?? `${SKILLS[school].label}, then.`, reading: school, question: 'none', answers: [], learned: [] }
+      if (req.output_config.format.schema.properties.analysis) return { reply: 'Here is how I read it.', reading: 'none', learned: CHAT_TURNS[0].learned, question: 'none', answers: [], analysis: CHAT_ANALYSIS }
+      return { reading: 'none', ...CHAT_TURNS[said++ % CHAT_TURNS.length] }
     })()
     return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }] }
   } } },
@@ -71,7 +73,7 @@ const fakeClaude = {
     console.log('[mock] system prompt is', req.system.length, 'chars; schema lenses:', Object.keys(req.output_config.format.schema.properties.interpretations.properties).join(', '))
     const lenses = Object.keys(req.output_config.format.schema.properties.interpretations.properties)
     await new Promise(r => setTimeout(r, 1500))
-    const reading = { ...SAMPLE_READING, interpretations: Object.fromEntries(lenses.map(l => [l, SAMPLE_READING.interpretations[l]])) }
+    const reading = { ...SAMPLE_READING, interpretations: Object.fromEntries(lenses.map(l => [l, SAMPLE_READING.interpretations[l] ?? SAMPLE_SCHOOLS[l]])), ...(req.output_config.format.schema.properties.claims ? { claims: SAMPLE_CLAIMS } : {}) }
     return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(reading) }] }
   } } },
 }

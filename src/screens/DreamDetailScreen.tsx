@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { dreamStage, STAGE_LABEL } from '../utils/dreamStatus'
 import './DreamDetailScreen.css'
 import { DreamPictures } from '../components/DreamPictures'
@@ -7,16 +7,19 @@ import { DoorLogo } from '../components/DoorLogo'
 import { VoiceInput } from '../components/VoiceInput'
 import { Words } from '../components/Glyphs'
 import { WORD_STEP } from '../lib/conversation'
-import type { Dream, DreamChatMessage, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
+import type { ClaimAnswer, Dream, DreamChatMessage, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { ShareDreamSheet } from './ShareDreamSheet'
 import { LensReading } from '../components/LensReading'
 import { AnalysisText, ReadingCard } from '../components/ReadingCard'
+import { ReadingClaims } from '../components/ReadingClaims'
 import { useLiveReading } from '../lib/liveReading'
 import { DreamSky } from '../components/DreamSky'
 import { haptic } from '../lib/haptics'
-import { talkAboutDream, type ReaderTurn, type School } from '../lib/talk'
+import { answersIn, talkAboutDream, type ReaderTurn } from '../lib/talk'
+import { askFirst, isStop, leftAlone, rankSchools, skillOf, SCHOOLS, type School } from '../lib/schools'
+import type { DreamSeries } from '../lib/series'
 import { ReadingError, readingMessage } from '../lib/analyze'
-import type { DreamerForReading } from '../lib/dreamerProfile'
+import type { DreamerForReading, DreamerProfile } from '../lib/dreamerProfile'
 import type { Birth } from '../lib/sky'
 import { quickAnswers } from '../lib/quickAnswers'
 import type { DreamMatch } from '../lib/matches'
@@ -79,50 +82,27 @@ interface DreamDetailScreenProps {
   /** Your own dreams, for what comes back (the Patterns tab), and opening one of them */
   dreams?: Dream[]
   onOpenDream?: (dream: Dream) => void
-  /** The school picked in the portrait: offered first */
-  preferredLens?: Lens
+  /** The whole portrait: which schools suit this person (it stays on the phone) */
+  profile?: DreamerProfile
+  /** Their earlier dreams, counted */
+  series?: DreamSeries
+  /** Questions about themselves they were asked in other chats */
+  asked?: string[]
+  /** They said yes or no to something a reading took to be true. `before`: what they had answered. */
+  onClaim?: (school: Lens, claim: string, answer: ClaimAnswer, before?: ClaimAnswer) => void
+  /** Opened to be read one way (from the list of schools): asked for by itself, once */
+  askFor?: School
+  onAskedFor?: () => void
 }
 
-/** The schools a reading can be asked for, in the order they are offered */
-export const SCHOOLS: School[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative', 'stars']
-
-const SCHOOL_CHIP: Record<School, string> = {
-  jungian: 'The Jungian way',
-  freudian: 'The Freudian way',
-  symbolic: 'The old dream books',
-  neuroscience: 'Sleep science',
-  narrative: 'As a story',
-  stars: 'Against my stars',
-}
-/** What the dreamer says when they tap a school */
-const SCHOOL_ASK: Record<School, string> = {
-  jungian: 'Read it the Jungian way',
-  freudian: 'Read it the Freudian way',
-  symbolic: 'Read it like the old dream books',
-  neuroscience: 'What would sleep science say?',
-  narrative: 'Read it as a story',
-  stars: 'Read it against my stars',
-}
-const SCHOOL_NAME: Record<School, string> = {
-  jungian: 'Jungian', freudian: 'Freudian', symbolic: 'The old dream books', neuroscience: 'Sleep science', narrative: 'As a story', stars: 'Your stars',
-}
-/** What each school looks at, under its name */
-const SCHOOL_LOOKS_AT: Record<School, string> = {
-  jungian:      'Archetypes, the shadow and what your days leave out',
-  freudian:     'Wishes, disguises and what was left over from the day',
-  symbolic:     'What these pictures have meant across cultures',
-  neuroscience: 'What sleep research suggests',
-  narrative:    'What you want in it, who decides and where it turns',
-  stars:        'The dream against the sky you were born under',
-}
-/** While its reading is written */
-const SCHOOL_WAIT: Record<Lens, string> = {
-  jungian: 'Reading it the Jungian way', freudian: 'Reading it the Freudian way', symbolic: 'Looking it up in the old dream books',
-  neuroscience: 'Asking sleep science', narrative: 'Reading it as a story',
-}
-const ASKED = new Set(Object.values(SCHOOL_ASK))
-/** A tap on a school, in English or in the language it was asked in */
-const isAsked = (text: string) => ASKED.has(text) || Object.values(SCHOOL_ASK).some(a => t(a) === text)
+/** Reading right away instead of answering a question first */
+const JUST_READ = 'Just read it'
+/** Lines of theirs that ask for something: they aren't answers about the dream */
+const ASKS = [...SCHOOLS.map(s => skillOf(s).ask), JUST_READ]
+/** Such a line, in English or in the language it was tapped in */
+const isAsked = (text: string) => ASKS.some(a => a === text || t(a) === text)
+/** How many schools are offered for this dream before "All the ways" */
+const OFFERED = 3
 
 // Gradient artworks per mood — high contrast dark backgrounds
 const MOOD_ARTWORK: Record<DreamMood, string> = {
@@ -146,7 +126,7 @@ const opening = new Set<string>()
  * fortune teller gets to know you; whatever you answer goes into your portrait. A reading through one school
  * is only made when you ask for it: tap a school, or just ask.
  */
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, naming = false, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, dreams = [], onOpenDream, preferredLens, me, myName, onOpenProfile }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, naming = false, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, dreams = [], onOpenDream, profile, series, asked, onClaim, askFor, onAskedFor, me, myName, onOpenProfile }: DreamDetailScreenProps) {
   // The conversation is the analysis; what comes back, and who dreamt something close, has its own tab (Miki, 31 Dec 2026)
   const [tab, setTab] = useState<'conversation' | 'patterns'>('conversation')
   const [chat, setChatState] = useState<DreamChatMessage[]>(dream.chat ?? [])
@@ -159,6 +139,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   const [showMenu, setShowMenu] = useState(false)
   const [showShare, setShowShare] = useState(false)
   const [storyShared, setStoryShared] = useState(false)
+  const [allWays, setAllWays] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   // The reader's line that arrived while the page is open writes itself on; the answer is typed, the mic is one tap away
   const [fresh, setFresh] = useState<number | null>(null)
@@ -191,13 +172,18 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     setError('')
     setWaiting(true)
     try {
-      const turn = await talkAboutDream(dream, dreamer, before)
-      const line: DreamChatMessage = { role: 'dream', text: turn.reply, at: new Date().toISOString(), ...(turn.reading ? { school: turn.reading } : {}), ...(turn.answers.length ? { answers: turn.answers } : {}), ...(turn.analysis ? { analysis: turn.analysis } : {}) }
+      const turn = await talkAboutDream(dream, dreamer, before, { series, asked })
+      const line: DreamChatMessage = { role: 'dream', text: turn.reply, at: new Date().toISOString() }
+      // They asked for a school in their own words: it may have to ask something first, like on its button
+      const first = turn.reading && turn.reading !== 'stars' ? askFirst(turn.reading, toldIn(before)) : null
+      if (turn.reading && turn.reading !== 'stars' && first) Object.assign(line, { text: `${turn.reply}\n\n${t(first.ask)}`, waitsFor: turn.reading, answers: first.quick.map(q => t(q)) })
+      else if (turn.reading) line.school = turn.reading
+      else Object.assign(line, turn.answers.length ? { answers: turn.answers } : {}, turn.question ? { question: turn.question } : {}, turn.analysis ? { analysis: turn.analysis } : {})
       setChat([...chatNow.current, line])
       setFresh(chatNow.current.length - 1)
       onTalked?.(dream, turn)
       haptic('selection')
-      if (turn.reading) startSchool(turn.reading)
+      if (line.school) startSchool(line.school)
     } catch (err) {
       // A no before the conversation started needs no message: "Talk it through" is there
       if (err instanceof ReadingError && err.code === 'no_permission' && !before.length) return
@@ -214,6 +200,15 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     void ask([]).finally(() => opening.delete(dream.id))
   }
 
+  // Opened from the list of schools. Before the opening line, which stays away once something is in the chat.
+  const askedFor = useRef(false)
+  useEffect(() => {
+    if (!askFor || !canTalk || !told || askedFor.current) return
+    askedFor.current = true
+    if (!chatNow.current.some(m => m.school === askFor)) askSchool(askFor)
+    onAskedFor?.()
+  }, [askFor, told, canTalk])
+
   // The reader opens the conversation by itself once the dream is written down
   useEffect(() => {
     if (canTalk && autoStart && told) start()
@@ -223,34 +218,66 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     const text = words.trim()
     if (!text || waiting) return
     haptic('light')
-    const next = [...chatNow.current, { role: 'user' as const, text, at: new Date().toISOString() }]
-    setChat(next)
+    const at = new Date().toISOString()
+    const before = chatNow.current[chatNow.current.length - 1]
+    const next: DreamChatMessage[] = [...chatNow.current, { role: 'user', text, at }]
     setDraft('')
+    if (before?.waitsFor) {
+      // That was the one thing this school had to know
+      const stop = skillOf(before.waitsFor).first?.stop
+      if (stop && isStop(before.waitsFor, text)) { setChat([...next, { role: 'dream', text: t(stop.say), at }]); return }
+      setChat([...next, { role: 'dream', text: '', at, school: before.waitsFor }])
+      startSchool(before.waitsFor)
+      return
+    }
+    setChat(next)
     void ask(next)
   }
 
-  /** Their own answers in this chat, for a reading through one school */
-  const saidSoFar = () => chatNow.current.filter(m => m.role === 'user' && !isAsked(m.text)).map(m => m.text)
+  /** How much they told about this dream. Whoever said "Just read it" doesn't want a question first. */
+  const toldIn = (lines: DreamChatMessage[]) =>
+    Math.max(answersIn(lines, isAsked).length, lines.some(m => m.role === 'user' && (m.text === JUST_READ || m.text === t(JUST_READ))) ? 1 : 0)
 
   function startSchool(school: School) {
     if (school === 'stars') {
       if (birth && !dream.astro && !skyReading) onRequestSky?.(dream)
       return
     }
-    if (!interpretations.some(i => i.framework === school) && !reading) void onRequestLens?.(dream, school, saidSoFar())
+    // Their own answers in this chat go with it
+    if (!interpretations.some(i => i.framework === school) && !reading) void onRequestLens?.(dream, school, answersIn(chatNow.current, isAsked))
   }
 
-  /** Tapping a school: it's asked for in the chat, and its reading lands right there */
+  /** Tapping a school: it's asked for in the chat, and its reading lands right there. Some ask one thing first. */
   function askSchool(school: School) {
     if (waiting) return
     haptic('light')
+    setAllWays(false)
     const at = new Date().toISOString()
-    setChat([...chatNow.current, { role: 'user', text: t(SCHOOL_ASK[school]), at }, { role: 'dream', text: '', at, school }])
+    const line: DreamChatMessage = { role: 'user', text: t(skillOf(school).ask), at }
+    const first = school === 'stars' ? null : askFirst(school, toldIn(chatNow.current))
+    if (first && school !== 'stars') {
+      setChat([...chatNow.current, line, { role: 'dream', text: t(first.ask), at, waitsFor: school, answers: first.quick.map(q => t(q)) }])
+      return
+    }
+    setChat([...chatNow.current, line, { role: 'dream', text: '', at, school }])
     startSchool(school)
   }
 
+  function answerClaim(school: Lens, index: number, answer: ClaimAnswer) {
+    const interp = interpretations.find(i => i.framework === school)
+    const claim = interp?.claims?.[index]
+    if (!claim || claim.answer === answer) return
+    haptic('light')
+    onUpdate(dream.id, {
+      interpretations: interpretations.map(i => (i === interp ? { ...i, claims: i.claims!.map((c, n) => (n === index ? { ...c, answer } : c)) } : i)),
+    })
+    onClaim?.(school, claim.text, answer, claim.answer)
+  }
+
+  const toldSoFar = toldIn(chat)
   const shown = new Set(chat.map(m => m.school).filter(Boolean))
-  const offered = [...SCHOOLS].sort((a, b) => Number(b === preferredLens) - Number(a === preferredLens)).filter(s => !shown.has(s))
+  const ranked = useMemo(() => rankSchools({ dream, profile, series, born: Boolean(birth), answers: toldSoFar }), [dream, profile, series, birth, toldSoFar])
+  const offered = leftAlone(chat) ? [] : ranked.filter(s => !shown.has(s.school))
   const last = chat[chat.length - 1]
   const analysed = chat.some(m => m.analysis)
   // Only the newest analysis is open, so the conversation stays short; what they open or close themselves stays that way
@@ -260,15 +287,18 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   // First the plain analysis, only then the other ways to read it (Miki, 31 Dec 2026)
   const othersOffered = analysed || interpretations.length > 0 || chat.some(m => m.school) || Boolean(error)
   const answers = canTalk && told && !waiting && !error && last?.role === 'dream' && !last.school ? quickAnswers(last) : []
+  // The safety question of a nightmare can't be skipped
+  const canSkip = Boolean(last && !last.school && (last.waitsFor ? last.waitsFor !== 'nightmare' : !analysed && !leftAlone(chat)))
   const artwork = dream.artwork ?? MOOD_ARTWORK[dream.mood ?? 'strange']
   const longDream = dream.transcript.length > 320
 
   /** A reading through one school, at its place in the conversation (a plain function: DreamSky keeps its own state) */
   function schoolCard(school: School, at: number) {
-    const about = t(SCHOOL_LOOKS_AT[school])
+    const { label, looksAt, wait } = skillOf(school)
+    const about = t(looksAt)
     if (school === 'stars') {
       return (
-        <ReadingCard {...card(at)} name={t(SCHOOL_NAME.stars)} about={about} short={dream.astro?.headline}>
+        <ReadingCard {...card(at)} name={t(label)} about={about} short={dream.astro?.headline}>
           <DreamSky
             dream={dream}
             birth={birth}
@@ -285,16 +315,17 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     const interp = interpretations.find(i => i.framework === school)
     const words = live?.lenses[school]
     return (
-      <ReadingCard {...card(at)} name={t(SCHOOL_NAME[school])} about={about} short={(interp?.parts as { gist?: string } | undefined)?.gist}>
+      <ReadingCard {...card(at)} name={t(label)} about={about} short={(interp?.parts as { gist?: string } | undefined)?.gist}>
         {interp ? <LensReading interp={interp} />
           : words ? <p className="dd-school-writing" aria-busy="true">{words}</p>
-          : reading ? <p className="dd-school-wait" role="status"><span /><span /><span /> {t(SCHOOL_WAIT[school])}</p>
+          : reading ? <p className="dd-school-wait" role="status"><span /><span /><span /> {t(wait)}</p>
           : (
             <div className="dd-school-again">
               {readingError && <p role="alert">{readingError}</p>}
               <button onClick={() => startSchool(school)}>{readingError ? t('Try again') : t('Read it')}</button>
             </div>
           )}
+        {interp?.claims && interp.claims.length > 0 && <ReadingClaims claims={interp.claims} onAnswer={(i, answer) => answerClaim(interp.framework, i, answer)} />}
       </ReadingCard>
     )
   }
@@ -461,10 +492,10 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           ))}
 
           {/* A question with a short answer: tap it instead of writing */}
-          {canTalk && told && chat.length > 0 && !waiting && !error && (answers.length > 0 || !analysed) && (
+          {canTalk && told && chat.length > 0 && !waiting && !error && (answers.length > 0 || canSkip) && (
             <div className="dd-answers" role="group" aria-label={t('Answer the reader')}>
               {answers.map(a => <button key={a} className="dd-answer" onClick={() => say(a)}>{a}</button>)}
-              {!analysed && <button className="dd-answer is-skip" onClick={() => say(t('Just read it'))}>{t('Just read it')}</button>}
+              {canSkip && <button className="dd-answer is-skip" onClick={() => say(t(JUST_READ))}>{t(JUST_READ)}</button>}
             </div>
           )}
 
@@ -481,15 +512,23 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           )}
         </div>
 
-        {/* Readings through one school, only when asked for */}
-        {canTalk && told && othersOffered && offered.length > 0 && !waiting && !reading && !skyReading && (
+        {/* Readings through one school, only when asked for: the ones that suit this dream and this person first */}
+        {canTalk && told && othersOffered && offered.length > 0 && !last?.waitsFor && !waiting && !reading && !skyReading && (
           <div className="dd-schools" role="group" aria-label={t('Other possible interpretations')}>
             <p className="dd-schools-label">{t('Other possible interpretations')}</p>
-            <div className="dd-schools-row">
-              {offered.map(s => (
-                <button key={s} className={`dd-school-chip is-${s}`} onClick={() => askSchool(s)}>{t(SCHOOL_CHIP[s])}</button>
-              ))}
-            </div>
+            {allWays
+              ? <div className="dd-schools-all">{offered.map(({ school }) => <button key={school} className={`dd-school-chip is-${school}`} onClick={() => askSchool(school)}>{t(skillOf(school).chip)}</button>)}</div>
+              : (
+                <div className="dd-schools-row">
+                  {offered.slice(0, OFFERED).map(({ school, why }) => (
+                    <button key={school} className={`dd-way is-${school}`} onClick={() => askSchool(school)}>
+                      <span className="dd-way-name">{t(skillOf(school).chip)}</span>
+                      <span className="dd-way-why">{why ?? t(skillOf(school).question)}</span>
+                    </button>
+                  ))}
+                  {offered.length > OFFERED && <button className="dd-school-chip" onClick={() => setAllWays(true)}>{t('All {n} ways', { n: offered.length })}</button>}
+                </div>
+              )}
           </div>
         )}
 

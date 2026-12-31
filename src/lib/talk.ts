@@ -2,7 +2,9 @@
 import { t } from './i18n.ts'
 import { askFirst, idToken, ReadingError, readingMessage } from './analyze'
 import type { DreamerForReading } from './dreamerProfile'
-import type { Dream, DreamAnalysis, DreamChatMessage, DreamInterpretation, DreamMood, ZodiacSign } from '../types/dream'
+import { SCHOOLS, type School } from './schools'
+import type { DreamSeries } from './series'
+import type { Dream, DreamAnalysis, DreamChatMessage, DreamMood, Hold, ZodiacSign } from '../types/dream'
 
 const backend = () => import.meta.env.VITE_BACKEND_URL as string | undefined
 
@@ -61,9 +63,21 @@ export async function askOracle(about: string, sign?: ZodiacSign | null): Promis
   return { remark: said.remark, question: said.question, facts: readFacts(said.facts) }
 }
 
-export type School = DreamInterpretation['framework'] | 'stars'
-const SCHOOLS: School[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative', 'stars']
+export type { School }
 const MOODS: DreamMood[] = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
+const HOLDS: Hold[] = ['watching', 'swept', 'running', 'stuck', 'trying', 'managing']
+
+/** What the reader asked last, for an answer that says nothing without it ("My boss") */
+export const questionIn = (line?: DreamChatMessage) => (line?.role === 'dream' ? /[^.!?…\n]+\?(?=["”’)\s]*$)/.exec(line.text)?.[0].trim() : undefined)
+
+/** Their own answers in a chat, each with the question it answers. `asks`: the line asks for something instead of answering. */
+export function answersIn(chat: DreamChatMessage[], asks: (text: string) => boolean): string[] {
+  return chat.flatMap((m, i) => {
+    if (m.role !== 'user' || asks(m.text)) return []
+    const asked = questionIn(chat[i - 1])
+    return [asked ? `(Asked: ${asked}) ${m.text}` : m.text]
+  })
+}
 
 /** A title for a dream, from all of it. Throws when the server can't: the first guess stays until the next time. */
 export async function askTitle(transcript: string): Promise<string> {
@@ -79,6 +93,8 @@ export interface ReaderTurn {
   reading: School | null
   /** Short facts about them from what they just said, for their portrait */
   learned: string[]
+  /** The question it ended with, when it is one from the bank (backend/schools/questions.js) */
+  question?: string
   /** Short answers to its question, to tap: yes and no, or the things to choose from. Empty for an open question. */
   answers: string[]
   /** The analysis of the dream: comes once, after their first answer */
@@ -87,6 +103,7 @@ export interface ReaderTurn {
   title?: string
   mood?: DreamMood
   tags?: string[]
+  hold?: Hold
   supportNote?: string
 }
 
@@ -103,8 +120,9 @@ function readAnalysis(raw: unknown): DreamAnalysis | undefined {
 
 /**
  * The reader's next line in the dream chat. With no messages it opens the conversation (and names the dream).
+ * `asked`: the questions this person was asked in their other chats.
  */
-export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | undefined, messages: DreamChatMessage[], voice?: 'dream'): Promise<ReaderTurn> {
+export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | undefined, messages: DreamChatMessage[], { series, asked, voice }: { series?: DreamSeries; asked?: string[]; voice?: 'dream' } = {}): Promise<ReaderTurn> {
   // A reading card is the reader's turn too: it is sent as a short line, so the conversation keeps taking turns
   const lines = messages
     .map(m => (m.school && !m.text.trim() ? { ...m, text: `(The ${m.school} reading was shown here.)` } : m))
@@ -120,8 +138,11 @@ export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | 
       reflection: dream.reflection,
     },
     dreamer,
+    series,
+    asked: asked?.length ? asked : undefined,
     messages: lines.slice(-20).map(m => (m.analysis ? { role: m.role, text: analysisText(m), analysis: true } : { role: m.role, text: m.text })),
-    cards: true,
+    // The first dream's page has no room for the analysis card: there the dream says it in its own words
+    cards: !voice,
     ...(lines.length ? {} : { start: true }),
     // The first dream, before there is an account: the dream answers itself, in the first person
     ...(voice && { voice }),
@@ -136,9 +157,11 @@ export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | 
   }
   const analysis = readAnalysis(r.analysis)
   if (analysis) turn.analysis = analysis
+  if (typeof r.question === 'string' && r.question) turn.question = r.question
   if (typeof r.title === 'string' && r.title.trim()) turn.title = r.title.trim()
   if (MOODS.includes(r.mood as DreamMood)) turn.mood = r.mood as DreamMood
   if (Array.isArray(r.tags)) turn.tags = r.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map(t => t.trim().toLowerCase()).slice(0, 7)
+  if (HOLDS.includes(r.hold as Hold)) turn.hold = r.hold as Hold
   if (typeof r.supportNote === 'string' && r.supportNote.trim()) turn.supportNote = r.supportNote.trim()
   return turn
 }

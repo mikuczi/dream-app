@@ -1,30 +1,62 @@
-# Schools of dream reading, and what each needs to know about the dreamer
+# Schools of dream reading: how it works
 
-The fortune-teller onboarding (`src/components/OracleTalk.tsx`) asks one question per school. The answers make the
-dreamer's portrait (`src/lib/dreamerProfile.ts`), which every reading (`backend/dreamer.js`, `<dreamer>` section)
-and "Talk to your dream" (`backend/talk.js`) get. The five meaning styles stay as they are (`backend/lenses.js`);
-the portrait only tells each lens who it is reading for.
+Twelve schools. Each one is a skill: a folder in `backend/schools/` with a `SKILL.md` that holds its method, its
+limits, when it fits, what it has to ask first, how well it is tested, and its sources. `reading-a-dream` is the
+method all of them share. The research behind them is in `docs/dream-research/` (six reports, a to f). The visual
+version is `docs/dream-tunnel.html`.
 
-| School | What it reads a dream by | What it needs from the dreamer | Question in onboarding | Used by |
-|---|---|---|---|---|
-| Artemidorus, *Oneirocritica* (2nd c.), and later dream books (Ibn Sirin, Duke of Zhou, folk dream dictionaries) | Fixed meanings of images, adjusted to the dreamer: the same dream means different things for a sailor, a king, a slave | Who the person is: work, family, situation | "Tell me about yourself." + the AI's own follow-up | Symbolic lens, all lenses |
-| Freud (wish fulfilment, 1900) | Manifest content hides a latent wish; dream-work (condensation, displacement, symbolisation); the **day residue** sets it off | What happened lately, what is on their mind | "What's been on your mind most this month?" | Freudian lens |
-| Jung (analytical psychology) | Archetypes; the dream **compensates** a one-sided waking attitude; recurring dreams repeat until heard; read against the dreamer's life now | Their conscious attitude and life situation; dreams that return | "Tell me about yourself", follow-up, "Is there a dream that keeps coming back?" | Jungian lens |
-| Adler (individual psychology) | Dreams rehearse the person's "style of life"; birth order shapes that style | Place among siblings | "Firstborn, middle, youngest or only?" | All lenses, chat |
-| Gestalt (Perls) | Every part of the dream is a part of the dreamer; work by speaking as each part | Nothing up front: it is a way of working | "Talk to your dream" (the dream answers in the first person) | Dream chat |
-| Hall's cognitive theory and the **continuity hypothesis** (Hall, Domhoff, Schredl) | Dreams show the dreamer's conceptions of self, others and world; waking concerns continue into dreams | Current concerns, the people in their life | "On your mind", "about yourself" | Science and Story lenses |
-| Activation-synthesis / AIM (Hobson, McCarley) | The brain makes a story from activity in REM sleep; meaning is made after | How well they remember dreams | Existing "Do you remember your dreams?" (eye slider) | Science lens |
-| Threat simulation (Revonsuo) and social simulation | Dreams rehearse dangers and social situations; repeated danger dreams are practice | Typical and recurring dreams | "Which of these come to you at night?" (chased, falling, late, teeth…), recurring dream | Science lens |
-| Typical dreams (Nielsen's Typical Dreams Questionnaire) | Some themes are near universal; which ones a person has is telling | Their typical themes | Same as above | All lenses |
-| Emotion regulation / memory consolidation (Walker, Cartwright, Stickgold) | REM sleep processes feelings and files memories | Stress, what they're going through | "On your mind" | Science lens |
-| Astrology | Sun sign traits; the Moon and Neptune for dreams; day or night chart ("sect") | Birthday, time of birth | "When were you born?", "Morning or night?" | Stars tab, all lenses ("as a Gemini…") |
+| Id | Skill | Name in the app | Tested |
+|---|---|---|---|
+| `jungian` | `jungian` | Jungian | hardly |
+| `freudian` | `freudian` | Freudian | partly |
+| `symbolic` | `dream-books` | The old dream books | a tradition |
+| `neuroscience` | `sleep-science` | Sleep science | well |
+| `narrative` | `dream-as-story` | As a story | hardly |
+| `gestalt` | `gestalt` | Every part is you | hardly |
+| `adlerian` | `adlerian` | A rehearsal | hardly |
+| `continuity` | `dream-and-day` | The dream and your days | well |
+| `existential` | `dream-world` | The dream as a place | hardly |
+| `group` | `if-it-were-mine` | If it were my dream | partly |
+| `nightmare` | `new-ending` | Another ending | well |
+| `stars` | `stars` | Your stars | a tradition |
 
-## How it is used
+**After every change to a `SKILL.md`:** `cd backend && npm run -s schools`. It writes `backend/schools/skills.js` and
+`src/data/schoolSkills.ts`. A test fails when they are out of date.
 
-- The reader says something back after each answer (`remarkAfter`): the sign's traditional traits tied to dreams
-  ("Gemini: doubles, mirrors, a second door"), birth-order stereotypes, typical-dream meanings. After
-  "tell me about yourself" the AI writes its own remark and follow-up (`POST /oracle`).
-- A reading gets the sign (never the birthday from the portrait), day or night birth, birth order, their own words
-  (capped), what is on their mind, the recurring dream and typical dreams. Readings are told to tie at least three
-  lenses to it by name, with a fortune teller's confidence, without predicting anything.
-- The chosen reader (one of the five styles) opens first under Meanings.
+## The way of one reading
+
+1. **Which school.** `rankSchools` in `src/lib/schools.ts` works on the phone: what is in the dream, what is known
+   about the person, which schools have been right about them. Three are offered, each with its reason.
+2. **What it has to ask.** Every school can ask one thing first (`askFirst`). A nightmare is always asked about. If it
+   really happened, the app stops and offers no school for that dream (`leftAlone`).
+3. **The reading.** `backend/interpret.js` sends the shared method, that one school, the portrait (`dreamer.js`),
+   counts from earlier dreams (`series.js`), and for dream books only sourced meanings (`schools/lore.js`).
+4. **Is this you?** Under a reading stand up to three sentences that can be wrong (`claims.js`). The person taps
+   “That’s me”, “Not me” or “That’s anybody”. With nothing known about them, one guess is the most.
+   `nightmare` and `group` claim nothing.
+5. **What stays.** Yes goes into the portrait, no is never said again, anybody asks for more exact guesses. The share
+   of yes decides how early a school is offered.
+
+The questions of the dream chat are in `backend/schools/questions.js` (26). Those about the person aren't repeated for
+half a year, what is on their mind for three weeks (`askedLately`).
+
+## What we may say about accuracy
+
+- Never “spot on”. No study shows that a profile makes one reading provably right.
+- Only 14 to 19% of dream text can be tied to waking life. Firm findings about one person take 75 to 100 dreams.
+- A high rating proves little (Barnum effect). That is why “That’s anybody” is counted.
+
+Checked on 29 December 2026 with four made-up people who had the same dream, two schools, Claude as the judge:
+no sentence went against its own person (0 of 24), 68 of 72 went against one of the other three, and with the facts
+taken out 8 of 8 were matched to the right person (chance 2). This shows that readings differ by person, not that they
+are true. The real test needs people: pick your own reading out of three, about 73 of them.
+
+## Where people are on the way
+
+`src/lib/way.ts` works out the steps on the phone for “Your way so far”. `backend/adminFunnel.js` counts nine steps
+for the dashboard: numbers and dates only, never a word somebody said.
+
+## Credit
+
+“How much you could do in the dream” (`Hold` in `src/types/dream.ts`) follows Structural Dream Analysis: Roesler
+2025, https://pmc.ncbi.nlm.nih.gov/articles/PMC12517111/, CC BY 4.0. The six steps are simplified by us.

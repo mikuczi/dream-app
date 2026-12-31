@@ -383,6 +383,19 @@
 .dd-schools-row::-webkit-scrollbar { display: none; }
 .dd-school-chip { flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 15px; color: var(--text-primary); white-space: nowrap; }
 .dd-school-chip:active { background: var(--bg-card); }
+.dd-schools-row { align-items: stretch; }
+.dd-schools-row .dd-school-chip { align-self: center; }
+.dd-schools-all { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 4px; }
+/* A way that suits this dream, with the reason */
+.dd-way { flex: none; width: 208px; min-height: 76px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 12px 16px; border-radius: var(--radius-lg); border: 1px solid var(--border-strong); text-align: left; }
+.dd-way:active { background: var(--bg-card); }
+.dd-way-name { font-size: 16px; font-weight: 500; color: var(--text-primary); }
+.dd-way-why { font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
+
+/* Short answers to tap */
+.dd-quick { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 0 36px; }
+.dd-quick button { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--bg-card); font-size: 15px; color: var(--text-primary); animation: fade-in 0.3s ease both; }
+.dd-quick button:active { background: var(--bg-elevated); }
 
 .dd-bottom { height: 1px; }
 

@@ -68,3 +68,70 @@ export const SAMPLE_READING = {
   reflection: 'What have you been handed lately that you haven’t found the door for yet?',
   support_note: '',
 }
+
+/** The same dream through the schools that are only read when somebody asks for them */
+export const SAMPLE_SCHOOLS = {
+  gestalt: {
+    gist: 'One side of you gives something away, the other side looks elsewhere.',
+    voices: [
+      { part: 'The small key', says: 'I am light and I fit in your fist. I was handed over, and nobody has asked me yet what I open.' },
+      { part: 'The empty shelf', says: 'I have room. I am tired of being looked at as if I were a mistake.' },
+      { part: 'The old gym', says: 'I still smell the same. I kept your place, and you never came to say goodbye.' },
+    ],
+    avoided: 'You turned around just when the key was in your hand, so nobody said what it was for.',
+    finish: 'I have the key, and what I don’t dare to open is…',
+  },
+  adlerian: {
+    gist: 'You may be getting ready to take something on without being shown how.',
+    mood_left: 'It leaves you curious and a bit caught out, and that mood pushes you to wait until somebody explains.',
+    task: 'Saying yes to a task at work before you feel ready for it.',
+    move: { usual: 'You take the key and look for somebody who knows.', instead: 'You ask the cashier what it opens.' },
+    step: 'Ask one plain question this week that you’d usually look up alone.',
+  },
+  continuity: {
+    gist: 'It seems to carry on from the move on your mind, and from a brother who is far away.',
+    links: [
+      { in_dream: 'Your brother as a kid', in_life: 'He moved abroad last year', known: 'told' },
+      { in_dream: 'Empty shelves', in_life: 'A flat being packed up', known: 'guess' },
+      { in_dream: 'The key', in_life: 'The new flat', known: 'guess' },
+    ],
+    usual: 'Your brother is in 3 of your 6 dreams, so he is no surprise here.',
+    unusual: 'It’s the first time he is younger than you remember him.',
+    watch: 'Whether he stays a child in the next dreams, once the move is done.',
+  },
+  existential: {
+    gist: 'It was a wide place with little in it, and it opened when somebody said your name.',
+    places: [
+      { what: 'The empty shelves', stance: 'narrow', how: 'You could look, but there was nothing to take.' },
+      { what: 'The cashier', stance: 'open', how: 'They came close and knew you, and you let them.' },
+      { what: 'Your brother', stance: 'shut', how: 'He was near and too young to talk to about any of it.' },
+    ],
+    closed: 'You could have asked what the key was for, and it didn’t occur to you there.',
+    same_awake: 'Where in your days are you known by name and still don’t ask?',
+  },
+  group: {
+    gist: 'All three stopped at the key.',
+    voices: [
+      { who: 'A retired teacher', says: 'If it were my dream, the gym would be the thing. I’d wonder which pupil I never said the kind word to.' },
+      { who: 'A new father', says: 'If it were my dream, my brother getting small would scare me. I’d be the one who has to hold everybody now.' },
+      { who: 'Somebody between two jobs', says: 'If it were my dream, I’d be cross about the empty shelves. A key is nice, but I’d want something to eat.' },
+    ],
+    missed: 'Nobody said a word about the oranges being blue.',
+    yours: 'Which of the three made you want to say “no, it’s not that”?',
+  },
+  nightmare: {
+    gist: 'That was a lonely one to wake up from.',
+    turn_at: 'You have the key, and you’re about to turn around.',
+    endings: [
+      { change: 'You ask first', scene: 'You ask the cashier what the key opens. They point to a door behind the fruit, and it stands open.' },
+      { change: 'Your brother stays grown up', scene: 'You turn around and he’s there, your age, with a bag of oranges. You leave together.' },
+    ],
+    practice: ['Pick one, or change it until it’s yours, and write it down.', 'Picture the new version for a few minutes, awake, in the day.', 'Do that again on the next days.'],
+    care: 'If bad dreams come every week or you’re afraid to go to sleep, a doctor can help with exactly that.',
+  },
+}
+export const SAMPLE_CLAIMS = [
+  { text: 'You’ve been handed something new and nobody explained it to you.', from: 'guess' },
+  { text: 'You talk to your brother less than you’d like to.', from: 'dream' },
+  { text: 'You’re more worried about the move than you say.', from: 'guess' },
+]

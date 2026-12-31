@@ -5,13 +5,16 @@ import { ownPicture } from './stockPhoto'
 import { auth, signInAnonymously } from './firebase'
 import { endLiveReading, followReading } from './liveReading'
 import { titleFromReading } from './newDream'
-import type { Dream, DreamInterpretation, LensParts } from '../types/dream'
+import type { Dream, DreamInterpretation, LensParts, ReadingClaim } from '../types/dream'
 import type { DreamerForReading } from './dreamerProfile'
+import type { DreamSeries } from './series'
 
 export interface DreamReading {
   title: string
   tags: string[]
   interpretations: { framework: DreamInterpretation['framework']; text: string; parts?: LensParts }[]
+  /** Only with one school: what it took to be true about them, to say yes or no to */
+  claims?: ReadingClaim[]
   reflection: string
   supportNote: string
   remaining: number
@@ -62,9 +65,10 @@ export async function idToken(): Promise<string> {
 
 /**
  * Resolves to the whole reading. While it is written, useLiveReading has the words so far.
- * With `lens`, only that school (asked for in the dream chat); `said` is what they told the reader there.
+ * With `lens`, only that school (asked for in the dream chat); `said` is what they told the reader there,
+ * and `series` counts their earlier dreams.
  */
-export async function requestReading(dream: Dream, dob?: string, dreamer?: DreamerForReading, lens?: DreamInterpretation['framework'], said?: string[]): Promise<DreamReading> {
+export async function requestReading(dream: Dream, dob?: string, dreamer?: DreamerForReading, lens?: DreamInterpretation['framework'], said?: string[], series?: DreamSeries): Promise<DreamReading> {
   const backend = import.meta.env.VITE_BACKEND_URL
   if (!backend) throw new ReadingError('not_connected', readingMessage('not_connected'))
   await askFirst()
@@ -84,6 +88,7 @@ export async function requestReading(dream: Dream, dob?: string, dreamer?: Dream
         dreamer,
         lens,
         said: said?.length ? said.slice(-8) : undefined,
+        series,
       }),
     })
   } catch {
@@ -155,6 +160,7 @@ export function readingToDreamPatch(dream: Dream, reading: DreamReading): Partia
   const fresh = reading.interpretations.map(i => ({
     id: `${dream.id}-${i.framework}`, framework: i.framework, text: i.text, createdAt: now,
     ...(i.parts ? { parts: i.parts } : {}),
+    ...(reading.claims?.length && reading.interpretations.length === 1 ? { claims: reading.claims } : {}),
   }))
   // A reading through one school sits next to the ones the dream already has
   const kept = (dream.interpretations ?? []).filter(i => !fresh.some(f => f.framework === i.framework))

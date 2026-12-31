@@ -4,8 +4,9 @@ import { PL_JOURNAL } from './journal.ts'
 import { PL_ONBOARDING } from './onboarding.ts'
 import { PL_SETTINGS } from './settings.ts'
 import { PL_LIB } from './lib.ts'
+import { PL_SCHOOLS } from './schools.ts'
 
-const ALL = [PL_LIB, PL_APP, PL_SOCIAL, PL_JOURNAL, PL_ONBOARDING, PL_SETTINGS]
+const ALL = [PL_LIB, PL_APP, PL_SOCIAL, PL_JOURNAL, PL_ONBOARDING, PL_SETTINGS, PL_SCHOOLS]
 
 // Where two screens wrote different Polish for the same English, this is the one shown
 const CHOSEN: Record<string, string> = {

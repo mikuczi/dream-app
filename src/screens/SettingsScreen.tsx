@@ -1,4 +1,4 @@
-import { portraitLights } from '../lib/dreamerProfile'
+import { portraitLights, rightSoFar } from '../lib/dreamerProfile'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import './SettingsScreen.css'
@@ -45,6 +45,9 @@ interface SettingsScreenProps {
   /** Opens the fortune-teller conversation again, to change the portrait */
   onPortrait?: () => void
   /** Admins only: show onboarding again, from the first screen */
+  /** The ways a dream can be read, and what each one needs */
+  onSchools?: () => void
+  onWay?: () => void
   onReplayOnboarding?: () => void
   /** Admins only: product analytics */
   onAnalytics?: () => void
@@ -108,7 +111,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onPortrait, onReplayOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onPortrait, onSchools, onWay, onReplayOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [asking, setAsking] = useState(false)
@@ -238,10 +241,13 @@ export function SettingsScreen({
         )}
 
         {onPortrait && (() => {
+          const right = rightSoFar(settings.profile)
           const lit = portraitLights(settings.profile ?? {}, user?.dob || settings.dob).filter(l => l.lit && l.id !== 'about' && l.id !== 'onMind' && l.id !== 'recurring')
           return (
             <Group title={t('Your portrait')} delay={130} note={t('What the reader knows about you. Every dream reading and the dream chat use it. Only you can see it.')}>
               <Row label={lit.length ? lit.map(l => l.value).join(' · ') : t('Not drawn yet')} sub={lit.length ? t('Answer again or change it') : t('A few questions, by voice, like sitting with a fortune teller')} onClick={onPortrait} />
+              {onSchools && <Row label={t('Ways to read a dream')} sub={right.of ? t('Right about you {yes} of {of} times', { yes: right.yes, of: right.of }) : t('Every school, what it asks and what it needs')} onClick={onSchools} />}
+              {onWay && <Row label={t('Your way so far')} sub={t('How well the reader knows you, and how much you could do in your dreams')} onClick={onWay} />}
               {/* What they told the reader in dream chats, newest first, each one can be forgotten */}
               {[...(settings.profile?.notes ?? [])].reverse().map(note => (
                 <Row key={note} label={note} sub={t('From a dream chat')}>
@@ -334,8 +340,8 @@ export function SettingsScreen({
 
         {READINGS && <Group title={t('Readings')} delay={240}
           note={ON_IPHONE
-            ? t("Claude, an AI by Anthropic, gets the dream's words, date and mood, whether it was lucid, what you say in the chat, and your birthday and portrait if you gave them. Higgsfield makes the pictures from the title and words, or OpenAI if Higgsfield can't. Your name and email aren't sent.")
-            : t("As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, and your birthday and portrait if you gave them. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.")}>
+            ? t("Claude, an AI by Anthropic, gets the dream's words, date and mood, whether it was lucid, what you say in the chat, your birthday and portrait if you gave them, and the titles, symbols and moods of earlier dreams. Higgsfield makes the pictures from the title and words, or OpenAI if Higgsfield can't. Your name and email aren't sent.")
+            : t("As set out in the Terms, readings are made by Claude, an AI by Anthropic. It gets the dream's words, date and mood, whether it was lucid, your birthday and portrait if you gave them, and the titles, symbols and moods of earlier dreams. Pictures are made by Higgsfield, which gets the title and words. Your name isn't sent.")}>
           {ASKS_ABOUT_AI && (
             <Row label={t('Let an AI read my dreams')} sub={settings.aiSharing === 'yes' ? t('You said yes') : settings.aiSharing === 'no' ? t('You said no. Nothing is sent') : t('We’ll ask before the first one')}>
               <Toggle label={t('Let an AI read my dreams')} on={settings.aiSharing === 'yes'} onChange={v => onChangeSettings({ ...settings, aiSharing: v ? 'yes' : 'no' })} />

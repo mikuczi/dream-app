@@ -1,0 +1,35 @@
+.way-screen { height: 100%; overflow-y: auto; background: var(--bg); padding-bottom: calc(var(--nav-clearance) + 12px); -webkit-overflow-scrolling: touch; }
+.way-screen::-webkit-scrollbar { display: none; }
+.way-topbar { padding: calc(var(--top) + 4px) 20px 14px; }
+.way-title { font-size: 34px; font-weight: 300; line-height: 1.05; letter-spacing: -0.03em; }
+
+/* The corridor */
+.way-hall { margin: 0 auto; max-width: var(--screen-max); }
+.way-hall svg { display: block; width: 100%; height: auto; }
+.way-part { cursor: pointer; outline: none; }
+.way-floor, .way-wall { fill: var(--lamp); transition: opacity 0.3s ease; }
+.way-frame { fill: transparent; stroke: var(--lamp); stroke-opacity: 0.22; stroke-width: 1; vector-effect: non-scaling-stroke; transition: stroke-opacity 0.2s ease; }
+.way-part.is-unknown .way-frame { stroke-dasharray: 3 4; }
+.way-part.is-here .way-frame, .way-part:focus-visible .way-frame { stroke-opacity: 0.95; stroke-width: 2; }
+.way-end { fill: var(--bg); stroke: none; pointer-events: none; }
+
+.way-here { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 18px 20px 0; text-align: left; }
+.way-here-when { font-size: 14px; color: var(--text-secondary); }
+.way-here-title { font-size: 24px; font-weight: 300; line-height: 1.2; letter-spacing: -0.02em; color: var(--text-primary); }
+.way-here-hold { margin-top: 2px; font-size: 17px; line-height: 1.4; color: var(--text-primary); }
+.way-change { padding: 14px 20px 0; font-size: 15px; line-height: 1.5; color: var(--text-secondary); text-wrap: pretty; }
+.way-empty { padding: 24px 20px; font-size: 17px; line-height: 1.5; color: var(--text-secondary); }
+
+/* How well the reader knows them */
+.way-steps { padding: 40px 20px 0; }
+.way-steps h2 { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; margin-bottom: 14px; }
+.way-steps ol { list-style: none; margin: 0; padding: 0; }
+.way-steps li { display: grid; grid-template-columns: 16px 1fr; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
+.way-door { width: 16px; height: 26px; }
+.way-door rect { fill: none; stroke: var(--text-tertiary); stroke-width: 1.2; }
+.is-done .way-door rect { fill: var(--lamp); stroke: var(--lamp); }
+.is-next .way-door rect { stroke: var(--lamp); }
+.way-step-name { font-size: 17px; line-height: 1.3; color: var(--text-primary); }
+.way-step-name span { color: var(--text-secondary); }
+.way-step-gives { margin-top: 2px; font-size: 15px; line-height: 1.4; color: var(--text-secondary); }
+.way-next { margin-top: 18px; min-height: 50px; padding: 0 24px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 16px; font-weight: 600; }
