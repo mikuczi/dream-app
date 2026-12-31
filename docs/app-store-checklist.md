@@ -29,9 +29,9 @@ Not needed for a free app: the Paid Apps agreement, bank account, tax forms, sub
 
 ## 3. The iPhone build
 
-The iPhone project (`ios/`) isn't in git, because the repository is public. The newest one is in the folder `dream-journal-iphone-3` (branch `iphone-build-3`, made from the live web version a9aa5d8 of 29 December 2026); it exists only on this Mac.
+The iPhone project (`ios/`) isn't in git, because the repository is public. The newest one is in the folder `dream-journal-all` (branch `all-platforms`, the same code as the live web version of 31 December 2026); it exists only on this Mac.
 
-1. The app is in App Store Connect: "Speak with Dreams", Apple ID `6853304200`. Build 1.0 (1), uploaded on 28 December, is too old for today's database rules. Build 1.0 (2), the free version, was uploaded on 29 December; its setup gets stuck on "Ask me at 7:30". Build 1.0 (3), uploaded on 30 December, fixes that and has everything the web had on 29 December. Build 1.0 (4), also uploaded on 30 December: likes count once per person, your reply to a story stays visible, and everything in the setup and a new dream can be typed. The one after it needs number 5.
+1. The app is in App Store Connect: "Speak with Dreams", Apple ID `6853304200`. Build 1.0 (1), uploaded on 28 December, is too old for today's database rules. Build 1.0 (2), the free version, was uploaded on 29 December; its setup gets stuck on "Ask me at 7:30". Build 1.0 (3), uploaded on 30 December, fixes that and has everything the web had on 29 December. Build 1.0 (4), also uploaded on 30 December: likes count once per person, your reply to a story stays visible, and everything in the setup and a new dream can be typed. Build 1.0 (5), made on 31 December: the same as the live web, a recording is kept until its dream is saved, the app asks who is who before reading a dream with many people, Polish readings are better, and nothing sits under the clock or the island. The one after it needs number 6.
 2. Raise `CURRENT_PROJECT_VERSION` for every upload. Then:
 
    ```bash

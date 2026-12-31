@@ -107,7 +107,7 @@ export const LORE = [
     [POLAND, 'Eggs are gossip.'],
   ] },
   { picture: 'a ring', words: ['a ring', 'the ring', 'my ring', 'his ring', 'her ring', 'wedding ring*', 'einen Ring', 'der Ring', 'den Ring', 'mein Ring', 'Ehering*', 'pierścion*', 'obrączk*'], says: [
-    [POLAND, 'A ring is a wedding.'],
+    [POLAND, 'For somebody single, a ring is a wedding. For somebody married it was read as a parting, which is a sign that the reading depends on the person.'],
   ] },
   { picture: 'a mirror', words: ['mirror*', 'Spiegel*', 'lustr*', 'luster*'], says: [
     [EGYPT, 'A man who looks into a mirror gets another wife.'],
