@@ -1,7 +1,7 @@
 # iPhone updates without the App Store
 
 Small updates reach the iPhone app by themselves, a minute after you publish them. Bigger ones still go through Apple.
-Our own server, our own key, no monthly fee. From build 1.0 (6) on; older builds only change through TestFlight.
+Our own server, our own key, no monthly fee. From build 1.0 (7) on (`FIRST_BUILD` in `scripts/iphone-update.mjs`); older builds only change through TestFlight.
 
 ## What may go this way
 

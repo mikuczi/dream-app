@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "id": "20261231-195817-fdb100e",
+    "build": 1798743497,
+    "builds": [
+      "7"
+    ],
+    "signature": "RoAkMryqq53wVaxLq5fydE7Wd4lvgDNupyRiCjTCdQYhkfCU/C0LPJ28eeIoKS+i9GC3XeqFcUx88vk+Z8m/98J21fT37q8dsiAtg/Q11f1/MPrAuIEUqkkAWUKkuZooaf47ICxVh7F5yinM6heWdh0fz8H39PW/ivH31mmuEjVfYOHma3eLUq+NvsDCAAnaRqk/q9bU0+hASsAeuMhp8+smVDtluA6miVxZ72nFyyFKETwvgf/D1U7eN51uoqokqRFPUABbyx1NABVRgoSsTLrpnY3+5XGLlUe3qCr3rIGo5JvwuF/M36YSLmzkrWoKT+a6vMvFxV5DMaejHbpfAQ==",
+    "name": "1.0 update 31 Dec 19.58",
+    "commit": "fdb100e",
+    "at": "2026-12-31T18:58:17.100Z",
+    "megabytes": 4.84
+  }
+]
