@@ -70,6 +70,8 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
   const [pictureShown, setPictureShown] = useState(false)
   const [thinking, setThinking] = useState(false)
   const [problem, setProblem] = useState('')
+  /** The server only talks to accounts here (guest sign-in is off): the dream is kept, and talks in the journal */
+  const [needsAccount, setNeedsAccount] = useState(false)
   const [question, setQuestion] = useState('')
   const [sheet, setSheet] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
@@ -116,6 +118,7 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
         chat: [{ role: 'dream', text: turn.reply, at: new Date().toISOString() }],
       })
     } catch (err) {
+      if (err instanceof ReadingError && err.code === 'sign_in_required') { setNeedsAccount(true); return }
       setProblem(err instanceof ReadingError ? err.message : readingMessage('server_error'))
     } finally { setThinking(false) }
   }
@@ -247,14 +250,19 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
             {pic && <img src={pic} alt={first.title ?? t('Your dream')} onLoad={() => setPictureShown(true)} />}
           </div>
           {picture === 'making' && <p className="fd-making" role="status"><span /><span /><span /> {t('The picture builds itself while we talk.')}</p>}
-          {picture === 'failed' && <p className="fd-making">{t('The picture didn’t come through this time. It will in your journal.')}</p>}
-          <div className={`fd-reveal ${first.title || first.chat.length ? 'is-in' : ''}`}>
+          {picture === 'failed' && !needsAccount && <p className="fd-making">{t('The picture didn’t come through this time. It will in your journal.')}</p>}
+          <div className={`fd-reveal ${first.title || first.chat.length || needsAccount ? 'is-in' : ''}`}>
             {first.title && <h2 className="fd-title">{first.title}</h2>}
             <p className="fd-quote">“{quoteOf(first.transcript)}”</p>
           </div>
           <div className="fd-bottom">
             {problem && <p className="fd-problem" role="alert">{problem}</p>}
-            {problem && !first.chat.length
+            {needsAccount && !first.chat.length
+              ? <>
+                  <p className="fd-problem">{t('Keep it, and your dream gets its picture and talks to you in your journal.')}</p>
+                  <button className="btn-primary fd-wide" onClick={() => { haptic('medium'); setSheet(true) }}>{t('Keep this dream')}</button>
+                </>
+              : problem && !first.chat.length
               ? <button className="btn-primary fd-wide" onClick={() => void openTalk(first)} disabled={thinking}>{t('Try again')}</button>
               : <button className="btn-primary fd-wide" onClick={() => setStage('chat')} disabled={!first.chat.length}>
                   {first.chat.length ? t('Talk to your dream') : t('Your dream is waking up…')}

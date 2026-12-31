@@ -24,6 +24,7 @@ export const PL_ONBOARDING: Record<string, string> = {
   'Your dream is talking': 'Twój sen mówi',
   'Your dream is answering': 'Twój sen odpowiada',
   'Keep this dream': 'Zachowaj ten sen',
+  'Keep it, and your dream gets its picture and talks to you in your journal.': 'Zachowaj go, a twój sen dostanie obraz i porozmawia z tobą w dzienniku.',
   'Keep this dream to carry on talking': 'Zachowaj ten sen, żeby rozmawiać dalej',
   'Ask your dream something': 'Zapytaj o coś swój sen',
   'Why did you come to me tonight?': 'Dlaczego przyszedłeś do mnie tej nocy?',
