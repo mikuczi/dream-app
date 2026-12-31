@@ -69,6 +69,6 @@ New test pictures are shown to the owner before they are published anywhere.
 
 ## In the app
 
-`backend/imagine.js` does this with Claude and then calls the image model; if Claude is slow or declines, the older prompt is used. `IMAGINE_PICTURES` on the server decides who gets it: `off`, `testers` (the default) or `all`. If you change the method here, change `IMAGINE_SYSTEM` there too, and draw at least three made-up dreams in two looks before and after.
+`backend/imagine.js` does this with Claude and then calls the image model; if Claude is slow or declines, the older prompt is used. `IMAGINE_PICTURES` on the server decides who gets it: `off`, `testers` (the default) or `all`. The live server has had `all` since 31 December 2026. If you change the method here, change `IMAGINE_SYSTEM` there too, and draw at least three made-up dreams in two looks before and after.
 
 Where this comes from: our own trials on 31 December 2026 with three made-up dreams and 18 pictures. The first round still showed scenes and objects, and the rules above are what fixed it.
