@@ -21,7 +21,8 @@ let broke = false, waiting = false, looking = false, lookedAt = 0, awayAt = 0
 let calm = false
 export const setCalm = (yes: boolean): void => { calm = yes }
 
-const plugin = async () => (await import('@capawesome/capacitor-live-update')).LiveUpdate
+/** In a box: a Capacitor plugin answers to every name, `then` too, so on its own a promise would wait for it forever */
+const plugin = async () => ({ phone: (await import('@capawesome/capacitor-live-update')).LiveUpdate })
 const writing = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])')]
   .some(field => field === document.activeElement || field.value.trim() !== '')
 
@@ -31,14 +32,14 @@ export function appStarted(): void {
   // A screen can still break in the first moments; then appBroke() comes first and the phone goes back
   setTimeout(() => {
     if (broke) return
-    void plugin().then(p => p.ready()).then(({ rollback, previousBundleId }) => {
+    void plugin().then(({ phone }) => phone.ready()).then(({ rollback, previousBundleId }) => {
       if (rollback) reportError(new Error(`Update ${previousBundleId} did not start, the phone went back`))
       return look()
     }).catch(err => reportError(err, 'promise'))
   }, 1500)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { awayAt = Date.now(); return }
-    if (waiting && awayAt && Date.now() - awayAt >= AWAY_MS && calm && !writing()) void plugin().then(p => p.reload())
+    if (waiting && awayAt && Date.now() - awayAt >= AWAY_MS && calm && !writing()) void plugin().then(({ phone }) => phone.reload())
     else void look()
   })
 }
@@ -51,7 +52,7 @@ export function appBroke(): void {
 
 /** "Start again" after something broke: with the newer version if one is waiting */
 export function startAgain(): void {
-  if (ON && waiting) void plugin().then(p => p.reload()).catch(() => location.reload())
+  if (ON && waiting) void plugin().then(({ phone }) => phone.reload()).catch(() => location.reload())
   else location.reload()
 }
 
@@ -63,7 +64,7 @@ async function look(now = false): Promise<void> {
     const latest = answer?.ok ? readLatest(await answer.json().catch(() => null)) : null
     if (!latest) return
     lookedAt = Date.now()
-    const p = await plugin()
+    const { phone: p } = await plugin()
     const [{ versionCode }, { bundleId: current }, { bundleId: next }, { bundleIds: blocked }, { bundleIds: here }] = await Promise.all([
       p.getVersionCode(), p.getCurrentBundle(), p.getNextBundle(), p.getBlockedBundles(), p.getDownloadedBundles(),
     ])

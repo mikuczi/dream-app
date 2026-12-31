@@ -160,6 +160,9 @@ All reusable components are in `src/components/`. Check before creating new ones
 |-----------|------|---------|
 | `BottomBar` | `BottomBar.tsx` | 5-tab bottom navigation |
 | `VoiceRings` | `VoiceRings.tsx` | Canvas rings that travel outward and bend with the voice, only while recording |
+| `DreamMapSpace` | `DreamMapSpace.tsx` | The 3D dream map (WebGL2, no library). Where things stand: `lib/mapSpace.ts`, shaders: `lib/mapGl.ts`. `DreamMapCanvas` is the flat one for phones that can't |
+| `DreamPictures` | `DreamPictures.tsx` | Several pictures of one dream: swipe, dots, arrows with a mouse |
+| `PullToRefresh` | `PullToRefresh.tsx` | Pulling Home down shows the logo's water while new dreams load |
 | `SpokenWords` | `SpokenWords.tsx` | Words popping in one by one while somebody talks |
 | `EyeSlider` | `EyeSlider.tsx` | Drag the eye, from asleep to wide open (welcome screens) |
 | `SunDial` | `SunDial.tsx` | Drag the sun to the time you wake up (welcome screens) |
@@ -215,6 +218,8 @@ interface User {
 | `dj_notif_time` | time string |
 | `dj_notif_last` | date string |
 | `dream-journal-dreams` | Dream array (fallback) |
+| `dj_wrapped_closed` | the year whose poster was put away into the profile |
+| `dj_pl_form` | `f` or `m`: how Polish speaks to them |
 
 ---
 
@@ -232,7 +237,7 @@ interface User {
 
 ### Analysis & Discovery
 - `InsightsScreen`: mood trends, moon phase correlation
-- `DreamConstellationScreen`: 3D star map visualization of dreams
+- `DreamConstellationScreen`: the dream map in 3D. Newest dreams in front, a thread of light through each theme, tap a theme to read it
 - `AskDreamsScreen`: Q&A about your dream history
 - `MySymbolsScreen`, `MyCharactersScreen`, `MyPlacesScreen`: recurring entities
 - `DashboardScreen`: dream KPIs + stats
