@@ -24,6 +24,7 @@ export interface Dream {
   imageUrl?: string             // the picture made from this dream (Higgsfield), shown instead of the stock photo
   moreImages?: string[]         // a dream told for over three minutes: pictures of its later parts, in order (lib/scenes.ts)
   spokenSeconds?: number        // how long it was told, when it was spoken
+  voiceNote?: boolean           // its recording is kept, on the device it was told on (lib/dreamVoice.ts)
   source?: 'app' | 'whatsapp'   // where the dream was recorded
   /** Where a dream sent from WhatsApp is in processing. Missing means it is ready. */
   status?: 'transcribing' | 'reading' | 'imaging' | 'ready' | 'failed'

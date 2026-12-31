@@ -8,13 +8,15 @@ import { useVoice } from '../hooks/useVoice'
 import { canOpenSettings, openPhoneSettings, type VoiceResult } from '../lib/voice'
 import { canTranscribe, serverWritesDown, transcribe } from '../lib/transcribe'
 import { forgetKept, Keeper, saveSoundFile, type KeptRecording } from '../lib/keptRecording'
+import { voiceParts } from '../lib/dreamVoice'
+import { Capacitor } from '@capacitor/core'
 import { useAwake } from '../hooks/useAwake'
 import { haptic } from '../lib/haptics'
 import { locale, t } from '../lib/i18n'
 
 interface RecordingScreenProps {
   /** With how long it was told, and when, if that was earlier */
-  onDone: (transcript: string, told?: { seconds: number; at?: Date }) => void
+  onDone: (transcript: string, told?: { seconds: number; at?: Date }, voice?: Blob[]) => void
   onCancel: () => void
   /** Whose recording this is, for keeping it on the device */
   owner: string
@@ -31,7 +33,8 @@ type Sheet = { kind: 'discard' } | { kind: 'language'; id: string; label: string
 export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingScreenProps) {
   // Every second of sound also goes onto the device, until the words are in the journal
   const keeper = useRef<Keeper | null>(null)
-  const voice = useVoice({ keepAudio: canTranscribe, onSound: s => keeper.current?.sound(s) })
+  // The sound is also kept with the dream, to listen to later like a voice note: on the web and on the iPhone
+  const voice = useVoice({ keepAudio: canTranscribe || Capacitor.isNativePlatform() || typeof MediaRecorder !== 'undefined', onSound: s => keeper.current?.sound(s) })
   // A phone call or a change of language splits one dream into parts. Each part keeps its own sound.
   const parts = useRef<VoiceResult[]>(stored?.parts ?? [])
   // Words without sound are only waiting to be saved or carried on; sound still has to be written down
@@ -116,15 +119,16 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
     const spokenIn = [voice.language, ...voice.languages.map(l => l.id)].filter(Boolean)
     let gaps = false
     const texts = await Promise.all(parts.current.map(async p => {
-      const careful = p.audio && await transcribe(p.audio, spokenIn)
-      if (p.audio && !careful) gaps = true
+      // Only the web sends sound to be written down; on the iPhone the phone already did it, and the sound stays on it
+      const careful = canTranscribe && p.audio && await transcribe(p.audio, spokenIn)
+      if (canTranscribe && p.audio && !careful) gaps = true
       return careful || p.text
     }))
     const transcript = join(...texts)
     if (transcript && gaps && (late.current || stored)) { await keeper.current?.leave(); keeper.current = null }
     if (transcript) {
       if (!gaps || !(late.current || stored)) forget()
-      return onDone(transcript, { seconds: told.current, ...(stored && { at: new Date(stored.at) }) })
+      return onDone(transcript, { seconds: told.current, ...(stored && { at: new Date(stored.at) }) }, voiceParts(parts.current))
     }
     if (keeper.current) setSafe(await keeper.current.leave())
     setPhase('empty')
@@ -173,7 +177,7 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
   }
 
   // Heard, but the words didn't come through (no connection, for example): the recording is still here
-  const canRetry = phase === 'empty' && soundHeard && parts.current.some(p => p.audio)
+  const canRetry = phase === 'empty' && soundHeard && canTranscribe && parts.current.some(p => p.audio)
 
   // Offered at the start and when nothing was heard, not in the middle of a long dream
   const canType = !writing && !stored && (phase === 'empty' ? !canRetry
@@ -235,7 +239,7 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
             {phase === 'paused' && <p className="recording-note">{voice.problem ? t(PROBLEM_TEXT[voice.problem]) : t('Paused.')} {t('What you said is safe.')}</p>}
             {recording && !writing && voice.stuck && <p className="recording-note" role="status">{t('The words are late, but I’m recording. Keep talking.')}</p>}
             {phase === 'empty' && stored && !writing && <p className="recording-note">{new Date(stored.at).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}, {clock(stored.seconds)}</p>}
-            {recording && !writing && serverCan && !voice.stuck && !said && !voice.waiting && <p className="recording-note">{t('OpenAI writes it down. We don’t keep the recording.')}</p>}
+            {recording && !writing && serverCan && !voice.stuck && !said && !voice.waiting && <p className="recording-note">{t('OpenAI writes it down. The recording stays on this device.')}</p>}
             {canType && <TypeSwitch typing={false} onClick={type} />}
             {recording && !writing && <p className="recording-time">{clock(voice.seconds)}</p>}
             {writing && said && <p className="recording-note" role="status">{t('Writing it down…')}</p>}
