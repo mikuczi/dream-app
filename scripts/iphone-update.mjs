@@ -18,6 +18,8 @@ const KEY = process.env.IPHONE_UPDATES_KEY || join(homedir(), '.config/speakwith
 const SITE = 'updates/site', BUILD = 'updates/build', PROJECT = 'speakwithdreams-updates'
 const ADDRESS = `https://${PROJECT}.vercel.app`
 const KEEP = 3 // versions that stay on the server
+// Build 6 still asks whether an AI may read your dreams. Taking that question away goes through Apple, so updates start at 7.
+const FIRST_BUILD = 7
 const json = path => JSON.parse(readFileSync(path, 'utf8'))
 const save = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n')
 const stop = why => { console.error(`\n${why}\n`); process.exit(1) }
@@ -60,7 +62,7 @@ if (command === 'native') {
 
 async function make() {
   const key = checkedKey(), print = nativePrint()
-  const builds = Object.entries(json('updates/native.json')).filter(([, p]) => p === print).map(([build]) => build)
+  const builds = Object.entries(json('updates/native.json')).filter(([build, p]) => p === print && Number(build) >= FIRST_BUILD).map(([build]) => build)
   if (!builds.length) stop('The phone\'s side changed (a plugin, a permission, Swift code or its settings). This needs a new build through TestFlight:\nraise CURRENT_PROJECT_VERSION, npm run build:ios, npm run iphone:native, then archive and upload.')
   if (!existsSync('.env.local')) stop('.env.local is missing: this version would have no accounts and show no dreams.')
   const dirty = execFileSync('git', ['status', '--porcelain', '--', 'src', 'public', 'index.html', 'package.json'], { encoding: 'utf8' }).trim()
