@@ -1,0 +1,28 @@
+/* The dream in their own voice, like a voice note, above its words */
+.voice-note {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; max-width: 340px; padding: 8px 10px 8px 8px;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
+  background: var(--bg-card);
+}
+.voice-note-play {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--lamp); color: var(--on-lamp);
+}
+.voice-note-play:active { transform: scale(0.94); }
+.voice-note-track {
+  flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; gap: 2px;
+  cursor: pointer; touch-action: none; outline: none;
+}
+.voice-note-track:focus-visible { box-shadow: 0 0 0 2px var(--border-strong); border-radius: var(--radius-sm); }
+.voice-note-track span {
+  flex: 1; min-width: 2px; max-width: 4px; border-radius: 2px;
+  background: var(--border-strong); transition: background 0.15s ease;
+}
+.voice-note-track span.is-heard { background: var(--lamp); }
+.voice-note-time { flex: none; min-width: 34px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-secondary); text-align: right; }
+.voice-note-speed {
+  flex: none; min-width: 36px; height: 28px; padding: 0 8px; border-radius: 14px;
+  border: 1px solid var(--border-strong); font-size: 12px; font-weight: 500; color: var(--text-secondary);
+}
+.voice-note-elsewhere { font-size: 13px; color: var(--text-secondary); padding-right: 4px; text-align: right; }

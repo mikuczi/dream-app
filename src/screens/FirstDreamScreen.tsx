@@ -6,6 +6,7 @@ import { VoiceRings } from '../components/VoiceRings'
 import { RecordingScreen } from './RecordingScreen'
 import { requestDreamImage, ReadingError, readingMessage } from '../lib/analyze'
 import { talkAboutDream } from '../lib/talk'
+import { forgetDreamVoice, keepDreamVoice } from '../lib/dreamVoice'
 import { newDream } from '../lib/newDream'
 import { scenes } from '../lib/scenes'
 import { haptic } from '../lib/haptics'
@@ -130,7 +131,7 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
     if (!first.chat.length) void openTalk(first)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function begin(transcript: string, seconds?: number) {
+  function begin(transcript: string, seconds?: number, voice?: Blob[]) {
     const text = transcript.trim()
     if (!text) { setStage('ask'); return }
     haptic('medium')
@@ -141,6 +142,8 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
     setFirst(d)
     setPictureShown(false)
     setStage('picture')
+    // Their voice waits on the device with the dream, and is there to play once it's in the journal
+    if (voice?.length) void keepDreamVoice(d.id, voice, seconds ?? 0).then(kept => { if (kept && latest.current?.id === d.id) keep({ voiceNote: true }) })
     void makePicture(d)
     void openTalk(d)
   }
@@ -171,6 +174,7 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
   }
 
   function startOver() {
+    if (latest.current) void forgetDreamVoice(latest.current.id)
     forgetFirstDream()
     latest.current = null
     setFirst(null); setSheet(false); setProblem(''); setTyped(''); setPicture('making')
@@ -192,7 +196,7 @@ export function FirstDreamScreen({ onSignIn, signInReady, authError, onHaveAccou
     return (
       <div className="fd-screen">
         <RecordingScreen owner="first-dream" doneLabel={t('Show me my dream')}
-          onDone={(text, told) => begin(text, told?.seconds)} onCancel={() => setStage('ask')} />
+          onDone={(text, told, voice) => begin(text, told?.seconds, voice)} onCancel={() => setStage('ask')} />
       </div>
     )
   }

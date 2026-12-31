@@ -25,6 +25,7 @@ import type { Birth } from '../lib/sky'
 import { quickAnswers } from '../lib/quickAnswers'
 import type { DreamMatch } from '../lib/matches'
 import { DreamPatterns } from '../components/DreamPatterns'
+import { VoiceNote } from '../components/VoiceNote'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { DEMO } from '../data/mockCommunity'
 import { locale, t } from '../lib/i18n'
@@ -455,6 +456,8 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
           {/* The dream, as they told it */}
           <div className="dc-msg is-user is-the-dream">
             <span className="dd-said-label">{t('Your dream')}</span>
+            {/* As they told it: their own voice, kept with the dream */}
+            <VoiceNote dreamId={dream.id} kept={dream.voiceNote} />
             {told ? (
               <>
                 <p className={longDream && !dreamOpen ? 'is-cut' : ''}>{dream.transcript}</p>

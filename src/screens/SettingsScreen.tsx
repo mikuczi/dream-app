@@ -327,7 +327,7 @@ export function SettingsScreen({
 
         {(languages.length > 1 || uiLang() === 'pl') && (
           <Group title={t('Voice')} delay={210}
-            note={canTranscribe ? t('OpenAI writes your recordings down. We keep the words, not the recording.') : null}>
+            note={canTranscribe ? t('OpenAI writes your recordings down. The recording stays on this device.') : null}>
             {languages.length > 1 && <Row label={t('I speak')}>
               <select className="st-select" value={language} aria-label={t('Language you speak')}
                 onChange={e => { setLanguage(e.target.value); saveLanguage(e.target.value) }}>
@@ -429,7 +429,7 @@ export function SettingsScreen({
 
         <Group title={t('This phone')} delay={420}>
           <Row label={clearConfirm ? t('Tap again to clear') : t('Clear dreams on this phone')} danger
-            sub={hasAccount ? t('Dreams saved to your account come back when you sign in') : t('Removes the copy kept on this phone')}
+            sub={hasAccount ? t('Dreams saved to your account come back when you sign in. Recordings of your voice don’t.') : t('Removes the dreams and recordings kept on this phone')}
             onClick={() => { if (!clearConfirm) { setClearConfirm(true); return } onClearDreams() }} />
         </Group>
 

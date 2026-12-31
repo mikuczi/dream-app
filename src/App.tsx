@@ -4,6 +4,7 @@ import { useDreams } from './hooks/useDreams'
 import { pictureCount, scenes } from './lib/scenes'
 import { useWaitingRecording } from './hooks/useWaitingRecording'
 import { GUEST, type KeptRecording } from './lib/keptRecording'
+import { forgetAllDreamVoices, forgetDreamVoice, keepDreamVoice } from './lib/dreamVoice'
 import { getZodiacSign } from './utils/astro'
 import { useFirebaseAuth } from './hooks/useFirebaseAuth'
 import { askWelcomeEmail } from './lib/welcomeEmail'
@@ -1001,9 +1002,11 @@ export function App() {
   }
 
   /** The voice note is enough: the dream is saved, and adding more is up to them. */
-  function handleRecordingDone(transcript: string, told?: { seconds: number; at?: Date }) {
-    const dream: Dream = { ...newDream(transcript, told?.at), ...(told?.seconds && { spokenSeconds: told.seconds }) }
+  function handleRecordingDone(transcript: string, told?: { seconds: number; at?: Date }, voice?: Blob[]) {
+    const dream: Dream = { ...newDream(transcript, told?.at), ...(told?.seconds && { spokenSeconds: told.seconds }), ...(voice?.length && { voiceNote: true }) }
     saveNewDream(dream)
+    // The recording stays with the dream, to listen to like a voice note. If the device can't keep it, the dream says nothing about it.
+    if (voice?.length) void keepDreamVoice(dream.id, voice, told?.seconds ?? 0).then(kept => { if (!kept) updateDream(dream.id, { voiceNote: false }) })
     // Straight to the dream, where its picture and reading arrive
     handleOpenDream(dream)
     setJustTold(dream.id)
@@ -1298,6 +1301,7 @@ export function App() {
     if (fbUser && dreams.find(d => d.id === id)?.visibility !== 'private') removeFeedPost(id).catch(() => {}) // also off the wall
     const picture = dreams.find(d => d.id === id)?.imageUrl
     if (HAS_SERVER && picture) forgetDreamImage(id).catch(err => console.warn('[dream-image] could not delete the picture:', err?.code ?? err))
+    void forgetDreamVoice(id)
     deleteDream(id)
     setOverlay(null)
     setFocusDream(null)
@@ -1760,7 +1764,7 @@ export function App() {
               const uid = fbUser?.uid ?? deviceUid ?? 'guest'
               localStorage.removeItem(`dream-journal-dreams-${uid}`)
               localStorage.removeItem('dream-journal-dreams') // legacy key
-              window.location.reload()
+              void forgetAllDreamVoices().then(() => window.location.reload())
             }}
           />
         </div>

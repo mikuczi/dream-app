@@ -16,6 +16,8 @@ export interface FirstDream {
   createdAt: string
   transcript: string
   spokenSeconds?: number
+  /** Its recording is kept on this device (lib/dreamVoice.ts) */
+  voiceNote?: boolean
   title?: string
   mood?: DreamMood
   tags?: string[]
@@ -64,6 +66,7 @@ export function toJournalDream(first: FirstDream, base: Dream): Dream {
     id: first.id,
     createdAt: first.createdAt,
     ...(first.spokenSeconds && { spokenSeconds: first.spokenSeconds }),
+    ...(first.voiceNote && { voiceNote: true }),
     ...(first.title && { title: first.title, quickTitle: false }),
     ...(first.mood && { mood: first.mood }),
     ...(first.tags?.length && { tags: first.tags }),
