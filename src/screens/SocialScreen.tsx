@@ -276,7 +276,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
 
   // My own likes and the real number of likes, read from the database for every shared dream shown,
   // so a heart I gave is still lit after closing the app and the number is the people who liked it
-  const [dbLikes, setDbLikes] = useState<Record<string, { on: boolean; count: number }>>({})
+  const [dbLikes, setDbLikes] = useState<Record<string, { on: boolean; count?: number }>>({})
   const shownIds = [...new Set([...allFeed, ...allCircleFeed].map(d => d.id).concat(theirPosts.map(p => p.id), storyPosts.map(p => p.id)))].sort().join(',')
   useEffect(() => {
     if (!currentUserId || !shownIds) return
@@ -287,7 +287,8 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     return () => { live = false }
   }, [shownIds, currentUserId])
 
-  const likeOf = (dream: CommunityDream) => liked[dream.id] ?? dbLikes[dream.id] ?? { on: dream.liked, count: dream.likes }
+  const likeOf = (dream: CommunityDream) => liked[dream.id]
+    ?? { on: dbLikes[dream.id]?.on ?? dream.liked, count: dbLikes[dream.id]?.count ?? dream.likes }
   // The story viewer stays open while the wall redraws: it likes through the wall as it is now
   const likeFromStory = useRef((_story: CommunityDream, _on: boolean) => {})
   likeFromStory.current = (story, on) => {

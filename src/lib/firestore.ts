@@ -331,7 +331,16 @@ export async function addComment(postId: string, comment: Comment): Promise<void
  * only when the like really changes: a second tap from another device, or after a reload, can't
  * count twice. firestore.rules checks the same thing on the server.
  */
-export async function setLike(postId: string, uid: string, liked: boolean, who?: { name?: string; photo?: string }): Promise<void> {
+export function setLike(postId: string, uid: string, liked: boolean, who?: { name?: string; photo?: string }): Promise<void> {
+  const saved = (likesInLine.get(postId) ?? Promise.resolve()).catch(() => {}).then(() => saveLike(postId, uid, liked, who))
+  likesInLine.set(postId, saved)
+  return saved
+}
+
+/** Quick taps on one heart are saved one after the other, so the last one wins */
+const likesInLine = new Map<string, Promise<void>>()
+
+async function saveLike(postId: string, uid: string, liked: boolean, who?: { name?: string; photo?: string }): Promise<void> {
   if (!db) return
   const store = db
   const postRef = doc(store, 'feed', postId)
@@ -355,17 +364,20 @@ export async function setLike(postId: string, uid: string, liked: boolean, who?:
   })
 }
 
-/** Did I like these shared dreams, and how many people really did (counted from the likes, not the saved number) */
-export async function fetchLikeStates(postIds: string[], uid: string): Promise<Record<string, { on: boolean; count: number }>> {
+/**
+ * Did I like these shared dreams, and how many people really did (counted from the likes, not the saved number).
+ * No count: a follower may see somebody's circle story, but not who liked it, so there the saved number counts.
+ */
+export async function fetchLikeStates(postIds: string[], uid: string): Promise<Record<string, { on: boolean; count?: number }>> {
   if (!db || !uid || postIds.length === 0) return {}
   const store = db
   const pairs = await Promise.all(postIds.map(async id => {
     try {
       const [mine, total] = await Promise.all([
         getDoc(doc(store, 'feed', id, 'likes', uid)),
-        getCountFromServer(collection(store, 'feed', id, 'likes')),
+        getCountFromServer(collection(store, 'feed', id, 'likes')).then(c => c.data().count, () => undefined),
       ])
-      return [id, { on: mine.exists(), count: total.data().count }] as const
+      return [id, { on: mine.exists(), count: total }] as const
     } catch { return null }
   }))
   return Object.fromEntries(pairs.filter((p): p is NonNullable<typeof p> => p !== null))
