@@ -972,7 +972,7 @@ export function App() {
     addDream(dream)
     markDreamLogged()
     track('dream_saved')
-    if (!dream.imageUrl && mayUseAI(false) && HAS_SERVER) void runImage(dream)
+    if (!dream.imageUrl && aiByItself && HAS_SERVER) void runImage(dream)
     setActiveView('me')
     flashToast(t('Your dream is in your journal.'))
   }, [appState, fbUser]) // eslint-disable-line react-hooks/exhaustive-deps
