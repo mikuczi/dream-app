@@ -122,9 +122,10 @@ async function send(history) {
     if (!old.ok) stop(`${file} is neither here nor on the server.`)
     writeFileSync(`${SITE}/bundles/${file}`, Buffer.from(await old.arrayBuffer()))
   }
-  if (!existsSync(`${SITE}/.vercel/project.json`)) await run('vercel', ['link', '--yes', '--project', PROJECT, '--cwd', SITE])
+  if (!existsSync(`${SITE}/.vercel/project.json`)) await run('vercel', ['link', '--yes', '--project', PROJECT], { cwd: SITE })
   if (json(`${SITE}/.vercel/project.json`).projectName !== PROJECT) stop(`${SITE} belongs to another Vercel project.`)
-  await run('vercel', ['deploy', '--prod', '--yes', '--cwd', SITE], { maxBuffer: 1e8 }).catch(err => stop(`Vercel said no:\n${err.stdout}${err.stderr}`))
+  // Started inside the folder: with --cwd Vercel took the web app's vercel.json from here and tried to build the web app
+  await run('vercel', ['deploy', '--prod', '--yes'], { cwd: SITE, maxBuffer: 1e8 }).catch(err => stop(`Vercel said no:\n${err.stdout}${err.stderr}`))
 
   const wanted = json(`${SITE}/latest.json`)
   for (let i = 0; i < 10; i++) {
