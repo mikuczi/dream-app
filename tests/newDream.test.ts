@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newDream, titleFromReading, generateTitle, tidyTitle, betterQuickTitle } from '../src/lib/newDream.ts'
+import { newDream, titleFromReading, generateTitle, tidyTitle, betterQuickTitle, needsTitle } from '../src/lib/newDream.ts'
 
 const GTA = 'Śniło mi się że grałem w GTA ale zamiast samochodu były samoloty i latałem nad Warszawą'
 
@@ -43,4 +43,13 @@ test('a title somebody chose stays, and so does an older dream\'s', () => {
 
 test('a reading without a title changes nothing', () => {
   assert.equal(titleFromReading({ quickTitle: true }, '  '), null)
+})
+
+test('a dream still called by its opening words asks for a title, a chosen one never does', () => {
+  const dream = newDream(GTA)
+  assert.ok(needsTitle(dream))
+  assert.ok(needsTitle({ ...dream, quickTitle: undefined }), 'older dreams, saved before guesses were marked')
+  assert.ok(!needsTitle({ ...dream, title: 'Samoloty nad Warszawą', quickTitle: false }))
+  assert.ok(!needsTitle({ ...dream, title: 'Mój tytuł', quickTitle: undefined }), 'somebody typed it')
+  assert.ok(!needsTitle(newDream('Morze i niebo')), 'nothing to name in three words')
 })

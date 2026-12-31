@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 
 // Apple wants a yes before anything goes to an AI. Every function that calls one of these addresses has to ask first.
-const AI_PATHS = ['}/analyze`', '}/dream-image`', '}/astro-reading`', '}/intro-split`', "'/oracle'", "'/dream-chat'"]
+const AI_PATHS = ['}/analyze`', '}/dream-image`', '}/astro-reading`', '}/intro-split`', "'/oracle'", "'/dream-chat'", "'/dream-title'"]
 
 test('every call to an AI asks first', () => {
   const files = readdirSync('src/lib').filter(f => f.endsWith('.ts')).map(f => ({ f, text: readFileSync(`src/lib/${f}`, 'utf8') }))

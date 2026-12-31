@@ -28,7 +28,7 @@ export const ORIGINAL = {
     freudian: 'wish-fulfilment, condensation and displacement, the residue of the day, and what the dream might be disguising.',
     symbolic: 'what the main images have meant across cultures and in older dream books such as Artemidorus, then what they might mean for this dreamer.',
     neuroscience: 'what sleep research suggests, such as memory consolidation, emotional processing in REM sleep and threat rehearsal. Say "research suggests"; never claim a single cause.',
-    narrative: 'the dream as a story, with its setting, turn and ending (or lack of one), and what story the dreamer might be telling themselves.',
+    narrative: 'what the dreamer wants in it and what stands in the way, who makes things happen, where it turns, how it stops, and where the same plot may be running in their life. An analysis, not a retelling.',
   },
   voice: `Speak to the dreamer as "you" and build on specific details from their dream. A part that could fit any dream has failed.
 Keep each part as short as asked. No clichés such as "journey" or "tapestry", no mystical certainty.

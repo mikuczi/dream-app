@@ -8,6 +8,7 @@
 //                                           written as "{n} sen|{n} sny|{n} snów")
 
 import { PL, PL_PLURALS } from '../i18n/pl/index.ts'
+import { feminine } from '../i18n/pl/feminine.ts'
 
 export type UiLang = 'en' | 'pl'
 
@@ -39,6 +40,17 @@ export function refreshUiLang(): void {
 export function onUiLang(f: () => void): () => void { listeners.add(f); return () => { listeners.delete(f) } }
 if (typeof document !== 'undefined') document.documentElement.lang = lang
 
+// Whether Polish speaks to a woman ("opowiedziałaś") or a man ("opowiedziałeś"). App.tsx finds out (lib/polishForm.ts);
+// kept on the phone so the first screen is right too. Nothing is drawn anew: the next words simply come in the new form.
+const KEY_FORM = 'dj_pl_form'
+let toWoman = false
+try { toWoman = typeof window !== 'undefined' && localStorage.getItem(KEY_FORM) === 'f' } catch { /* private mode */ }
+export function setPolishForm(form: 'f' | 'm' | null): void {
+  toWoman = form === 'f'
+  try { if (form) localStorage.setItem(KEY_FORM, form); else localStorage.removeItem(KEY_FORM) } catch { /* private mode */ }
+}
+const inForm = (said: string) => (toWoman ? feminine(said) : said)
+
 type Vars = Record<string, string | number | undefined | null>
 function fill(s: string, vars?: Vars): string {
   if (!vars) return s
@@ -48,7 +60,7 @@ function fill(s: string, vars?: Vars): string {
 /** The English words, in the person's language */
 export function t(en: string, vars?: Vars): string {
   const said = lang === 'pl' ? PL[en] : undefined
-  return fill(said ?? en, vars)
+  return fill(said === undefined ? en : inForm(said), vars)
 }
 
 /** Polish has three plural forms: 1 sen, 2–4 sny (but 12–14 snów), 5+ snów */
@@ -65,7 +77,7 @@ export function plural(n: number, one: string, many: string, vars?: Vars): strin
   if (lang === 'pl') {
     const said = PL_PLURALS[many] ?? PL_PLURALS[one] ?? PL[many] ?? PL[one]
     if (said) {
-      const forms = said.split('|')
+      const forms = inForm(said).split('|')
       return fill(forms[Math.min(plFormIndex(n), forms.length - 1)], all)
     }
   }

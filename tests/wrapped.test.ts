@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildWrapped, cardsFor, longestStreak, personalityOf } from '../src/lib/wrapped.ts'
+import { buildWrapped, cardsFor, longestStreak, personalityOf, posterIsUp } from '../src/lib/wrapped.ts'
 import type { Dream } from '../src/types/dream.ts'
 
 const NOW = new Date('2026-12-28T12:00:00')
@@ -116,4 +116,22 @@ test('the lines always hold the longest dream, in the order they were told', () 
   assert.equal(w.lines.length, 11)
   assert.deepEqual(w.lines.map(l => l.longest).indexOf(true), 0)
   assert.equal(w.lines.filter(l => l.longest).length, 1)
+})
+
+test('January still looks back on the year that ended; February starts the new one', () => {
+  const dreams = [dream({ createdAt: '2026-11-02T07:00:00' }), dream({ createdAt: '2026-12-31T07:00:00' }), dream({ createdAt: '2027-01-01T07:00:00' })]
+  assert.equal(buildWrapped(dreams, new Date('2027-01-01T08:00:00')).year, 2026)
+  assert.equal(buildWrapped(dreams, new Date('2027-01-01T08:00:00')).dreams, 2)
+  assert.equal(buildWrapped(dreams, new Date('2027-02-01T08:00:00')).year, 2027)
+  assert.equal(buildWrapped(dreams.slice(2), new Date('2027-01-05T08:00:00')).year, 2027, 'somebody who started in January')
+})
+
+test('the poster: December and January, until it is closed, then again for the next year', () => {
+  const w = { year: 2026, dreams: 4 }
+  assert.ok(posterIsUp(w, null, NOW))
+  assert.ok(posterIsUp(w, null, new Date('2027-01-20T12:00:00')))
+  assert.ok(!posterIsUp(w, '2026', NOW))
+  assert.ok(posterIsUp({ year: 2027, dreams: 4 }, '2026', new Date('2027-12-02T12:00:00')))
+  assert.ok(!posterIsUp(w, null, new Date('2026-06-02T12:00:00')))
+  assert.ok(!posterIsUp({ year: null, dreams: 0 }, null, NOW))
 })

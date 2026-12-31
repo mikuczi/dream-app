@@ -20,6 +20,9 @@ export function feedPicture(dream: Pick<Dream, 'imageUrl' | 'thumbnailUrl'> | un
   return pic && !pic.startsWith('data:') ? pic : undefined
 }
 
+/** The other pictures of a shared dream, in order: links only, like the first. */
+export const morePictures = (more: string[] | undefined): string[] => (more ?? []).filter(u => !u.startsWith('data:') && ownPicture(u)).slice(0, 4)
+
 /** CSS background for a dream card on the wall: the picture, else the feeling's gradient. */
 export function wallBackground(imageUrl: string | undefined, mood: DreamMood | undefined): string {
   const own = ownPicture(imageUrl)

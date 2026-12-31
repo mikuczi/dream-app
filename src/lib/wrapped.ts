@@ -124,8 +124,11 @@ export function personalityOf(w: Pick<Wrapped, 'dreams' | 'lucid' | 'themes'>): 
  */
 export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
   const told = all.filter(counts)
-  const thisYear = told.filter(d => new Date(d.createdAt).getFullYear() === now.getFullYear())
-  const year = thisYear.length ? now.getFullYear() : null
+  const ofYear = (y: number) => told.filter(d => new Date(d.createdAt).getFullYear() === y)
+  // All of January still looks back on the year that just ended
+  const last = now.getMonth() === 0 && ofYear(now.getFullYear() - 1).length ? now.getFullYear() - 1 : now.getFullYear()
+  const thisYear = ofYear(last)
+  const year = thisYear.length ? last : null
   const dreams = year ? thisYear : told
 
   const words = dreams.reduce((s, d) => s + wordCount(d.transcript), 0)
@@ -207,6 +210,17 @@ export function buildWrapped(all: Dream[], now: Date = new Date()): Wrapped {
     personality: personalityOf(base),
   }
 }
+
+// ── The poster over the journal ─────────────────────────────
+
+const KEY_CLOSED = 'dj_wrapped_closed'   // the year whose poster was closed
+
+/** Up in December and January, until it is closed. After that Wrapped is in the profile. */
+export function posterIsUp(w: Pick<Wrapped, 'year' | 'dreams'>, closed: string | null, now: Date = new Date()): boolean {
+  return w.year !== null && w.dreams > 0 && [11, 0].includes(now.getMonth()) && closed !== String(w.year)
+}
+export function closedPoster(): string | null { try { return localStorage.getItem(KEY_CLOSED) } catch { return null } }
+export function closePoster(year: number): void { try { localStorage.setItem(KEY_CLOSED, String(year)) } catch { /* private mode: closed until the app is opened again */ } }
 
 export type CardId = 'intro' | 'count' | 'words' | 'pictures' | 'themes' | 'cast' | 'moods' | 'again' | 'streak' | 'type' | 'summary'
 

@@ -38,6 +38,7 @@ export function cleanDreamer(raw) {
     recurring: words(raw.recurring, 400),
     themes: Array.isArray(raw.themes) ? [...new Set(raw.themes.map(t => one(t, THEMES)).filter(Boolean))] : [],
     lens: one(raw.lens, FRAMEWORKS),
+    form: one(raw.form, ['f', 'm']),
     notes: Array.isArray(raw.notes) ? [...new Set(raw.notes.map(n => words(n, 160)).filter(Boolean))].slice(-16) : [],
   }
   for (const k of Object.keys(d)) if (d[k] === undefined || (Array.isArray(d[k]) && !d[k].length)) delete d[k]
@@ -58,6 +59,7 @@ export function dreamerBlock(d) {
     d.themes?.length && `Dreams they often have: ${d.themes.map(t => THEME_WORDS[t]).join(', ')}`,
     d.lens && `The reading style they chose: ${d.lens}`,
     d.notes?.length && `Things they told you in earlier dream chats: ${d.notes.join('; ')}`,
+    d.form && `In Polish they are spoken to in the ${d.form === 'f' ? 'feminine ("byłaś", "zrobiłaś", "sama")' : 'masculine ("byłeś", "zrobiłeś", "sam")'} form`,
   ].filter(Boolean)
   return lines.length ? `<dreamer>\n${lines.join('\n')}\n</dreamer>` : ''
 }

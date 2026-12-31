@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Ban, Check, Clock, Eye, EyeOff, Flag, Globe, Heart, MessageCircle, MessagesSquare, RefreshCw, Trash, UsersRound } from 'lucide-react'
+import { Ban, Check, Clock, Eye, EyeOff, Flag, Globe, Heart, Images, MessageCircle, MessagesSquare, RefreshCw, Trash, UsersRound } from 'lucide-react'
 import { ApiError, apiGet, apiPost, errorText } from '../lib/api'
 import type { Audience, Me, ReportedPerson, Reports, WallPost } from '../lib/types'
 import { ago, fullDate, plural } from '../lib/format'
@@ -19,6 +19,7 @@ const reportText = (r: Reports) => `Reported ${r.count === 1 ? 'once' : `${r.cou
 
 const REASONS = ['Names a real person', 'Harassment or hate', 'Sexual content', 'Spam', 'Shared by mistake']
 const PAGE = 24
+const MOST_PICTURES = 3
 
 export function Wall({ me }: { me: Me }) {
   const toast = useToast()
@@ -32,6 +33,7 @@ export function Wall({ me }: { me: Me }) {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [making, setMaking] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
 
   const pathFor = useCallback((before?: string) => {
@@ -128,6 +130,29 @@ export function Wall({ me }: { me: Me }) {
       toast(errorText(err), { tone: 'error' })
     } finally {
       setBusy(null)
+    }
+  }
+
+  async function addPictures(post: WallPost) {
+    const count = MOST_PICTURES - Math.max(post.pictures.length, 1)
+    const r = await ask({
+      title: `Add ${plural(count, 'picture')} to this dream?`,
+      body: `They are made from the words of “${post.title ?? 'Untitled dream'}” that ${post.authorName ?? 'the author'} shared, in the style they chose. They show on the wall and in the author's journal. It takes up to two minutes and uses picture credits.`,
+      confirmLabel: `Add ${plural(count, 'picture')}`,
+      tone: 'accent',
+    })
+    if (!r) return
+    setBusy(post.id)
+    setMaking(post.id)
+    try {
+      const res = await apiPost<{ added: number; post: WallPost | null }>(`/wall/${encodeURIComponent(post.id)}/pictures`, { count })
+      if (res.post) place(res.post)
+      toast(res.added ? `${plural(res.added, 'picture')} added` : 'This dream already has all its pictures')
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    } finally {
+      setBusy(null)
+      setMaking(null)
     }
   }
 
@@ -255,6 +280,8 @@ export function Wall({ me }: { me: Me }) {
                 onHide={() => hide(post)}
                 onRestore={() => restore(post)}
                 onRemove={() => remove(post)}
+                onPictures={me.role === 'admin' && post.text && post.pictures.length < MOST_PICTURES ? () => addPictures(post) : undefined}
+                making={making === post.id}
               />
             ))}
           </AnimatePresence>
@@ -270,7 +297,7 @@ export function Wall({ me }: { me: Me }) {
   )
 }
 
-function PostCard({ post, busy, canOpenPeople, onKeep, onHide, onRestore, onRemove }: {
+function PostCard({ post, busy, canOpenPeople, onKeep, onHide, onRestore, onRemove, onPictures, making }: {
   post: WallPost
   busy: boolean
   canOpenPeople: boolean
@@ -278,6 +305,9 @@ function PostCard({ post, busy, canOpenPeople, onKeep, onHide, onRestore, onRemo
   onHide: () => void
   onRestore: () => void
   onRemove: () => void
+  /** Left out when the dream has all its pictures, and for moderators */
+  onPictures?: () => void
+  making: boolean
 }) {
   const [open, setOpen] = useState(false)
   const long = post.text.length > 320
@@ -305,6 +335,10 @@ function PostCard({ post, busy, canOpenPeople, onKeep, onHide, onRestore, onRemo
         </span>
         {post.hidden && <span className="badge badge--hidden"><EyeOff />Hidden</span>}
       </div>
+
+      {post.pictures.length > 0 && (
+        <div className="post__pictures">{post.pictures.map(src => <img key={src} src={src.replace(/\.big\.webp$/, '.small.webp')} alt="" loading="lazy" />)}</div>
+      )}
 
       {post.title && <h3 className="post__title">{post.title}</h3>}
       {post.text && <p className={`post__text${long && !open ? ' post__text--clamped' : ''}`}>{post.text}</p>}
@@ -341,6 +375,7 @@ function PostCard({ post, busy, canOpenPeople, onKeep, onHide, onRestore, onRemo
           {post.hidden
             ? <button type="button" className="btn btn--sm" disabled={busy} onClick={onRestore}><Eye />Put back</button>
             : <button type="button" className="btn btn--sm" disabled={busy} onClick={onHide}><EyeOff />Hide</button>}
+          {onPictures && <button type="button" className="btn btn--sm" disabled={busy} onClick={onPictures}><Images />{making ? 'Making…' : 'Add pictures'}</button>}
           <button type="button" className="btn btn--sm" disabled={busy} onClick={onRemove}><Trash />Remove</button>
         </div>
       </div>

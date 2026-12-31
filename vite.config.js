@@ -21,6 +21,8 @@ function serverAddress(raw) {
 }
 /** Shown in the admin dashboard: the day of the build on the web, the App Store's "1.0 (1)" on the iPhone. */
 function appVersion(mode) {
+    if (process.env.IPHONE_UPDATE)
+        return process.env.IPHONE_UPDATE; // scripts/iphone-update.mjs: "1.0 update 31 Dec 17.12"
     var xcode = 'ios/App/App.xcodeproj/project.pbxproj';
     if (mode === 'ios' && existsSync(xcode)) {
         var read = function (name) { var _a; return (_a = readFileSync(xcode, 'utf8').match(new RegExp("".concat(name, " = \"?([\\w.]+)")))) === null || _a === void 0 ? void 0 : _a[1]; };
@@ -31,6 +33,7 @@ function appVersion(mode) {
     return new Date().toISOString().slice(0, 10);
 }
 export default defineConfig(function (_a) {
+    var _b;
     var mode = _a.mode;
     var env = __assign(__assign({}, loadEnv(mode, process.cwd(), 'VITE_')), process.env);
     return {
@@ -38,6 +41,8 @@ export default defineConfig(function (_a) {
         define: {
             'import.meta.env.VITE_BACKEND_URL': JSON.stringify(serverAddress(env.VITE_BACKEND_URL)),
             'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion(mode)),
+            // The iPhone app only takes an update that is newer than itself. Not on the web, where it would change every file name.
+            'import.meta.env.VITE_BUILT_AT': JSON.stringify(mode === 'ios' ? (_b = process.env.IPHONE_BUILT_AT) !== null && _b !== void 0 ? _b : String(Math.floor(Date.now() / 1000)) : ''),
         },
         build: {
             rollupOptions: {

@@ -73,6 +73,7 @@ export interface WallPost {
   hidden: boolean
   moderation: { hiddenAt: string | null; hiddenBy: string | null; reason: string | null } | null
   inStory: boolean
+  pictures: string[]
   createdAt: string | null
   likeCount: number
   commentCount: number

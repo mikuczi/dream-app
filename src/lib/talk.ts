@@ -2,7 +2,7 @@
 import { t } from './i18n.ts'
 import { askFirst, idToken, ReadingError, readingMessage } from './analyze'
 import type { DreamerForReading } from './dreamerProfile'
-import type { Dream, DreamChatMessage, DreamInterpretation, DreamMood, ZodiacSign } from '../types/dream'
+import type { Dream, DreamAnalysis, DreamChatMessage, DreamInterpretation, DreamMood, ZodiacSign } from '../types/dream'
 
 const backend = () => import.meta.env.VITE_BACKEND_URL as string | undefined
 
@@ -65,6 +65,13 @@ export type School = DreamInterpretation['framework'] | 'stars'
 const SCHOOLS: School[] = ['jungian', 'freudian', 'symbolic', 'neuroscience', 'narrative', 'stars']
 const MOODS: DreamMood[] = ['peaceful', 'joyful', 'anxious', 'scary', 'strange']
 
+/** A title for a dream, from all of it. Throws when the server can't: the first guess stays until the next time. */
+export async function askTitle(transcript: string): Promise<string> {
+  const { title } = await post<{ title?: unknown }>('/dream-title', { transcript })
+  if (typeof title !== 'string' || !title.trim()) throw new ReadingError('server_error', message('server_error'))
+  return title.trim()
+}
+
 /** One turn of the reader in the dream chat */
 export interface ReaderTurn {
   reply: string
@@ -72,11 +79,26 @@ export interface ReaderTurn {
   reading: School | null
   /** Short facts about them from what they just said, for their portrait */
   learned: string[]
+  /** Short answers to its question, to tap: yes and no, or the things to choose from. Empty for an open question. */
+  answers: string[]
+  /** The analysis of the dream: comes once, after their first answer */
+  analysis?: DreamAnalysis
   /** Only when the reader opens the conversation */
   title?: string
   mood?: DreamMood
   tags?: string[]
   supportNote?: string
+}
+
+/** The analysis in one piece, so the reader remembers what it said */
+const analysisText = ({ text, analysis: a }: DreamChatMessage) =>
+  a ? [text, a.gist, ...a.moments.map(m => `${m.detail}: ${m.means}`), a.together, a.today].filter(Boolean).join('\n') : text
+
+function readAnalysis(raw: unknown): DreamAnalysis | undefined {
+  const r = (raw ?? {}) as Record<string, unknown>
+  const moments = (Array.isArray(r.moments) ? r.moments : []).map(m => ({ detail: str(m?.detail) ?? '', means: str(m?.means) ?? '' })).filter(m => m.detail && m.means)
+  const gist = str(r.gist), together = str(r.together)
+  return gist && together && moments.length ? { gist, moments, together, today: str(r.today) ?? '' } : undefined
 }
 
 /**
@@ -98,7 +120,8 @@ export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | 
       reflection: dream.reflection,
     },
     dreamer,
-    messages: lines.slice(-20).map(m => ({ role: m.role, text: m.text })),
+    messages: lines.slice(-20).map(m => (m.analysis ? { role: m.role, text: analysisText(m), analysis: true } : { role: m.role, text: m.text })),
+    cards: true,
     ...(lines.length ? {} : { start: true }),
   }
   const r = await post<Record<string, unknown>>('/dream-chat', body)
@@ -107,7 +130,10 @@ export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | 
     reply: r.reply.trim(),
     reading: SCHOOLS.includes(r.reading as School) ? r.reading as School : null,
     learned: Array.isArray(r.learned) ? r.learned.filter((l): l is string => typeof l === 'string' && l.trim().length > 3).slice(0, 6) : [],
+    answers: Array.isArray(r.answers) ? r.answers.filter((a): a is string => typeof a === 'string' && a.trim().length > 0).map(a => a.trim()).slice(0, 4) : [],
   }
+  const analysis = readAnalysis(r.analysis)
+  if (analysis) turn.analysis = analysis
   if (typeof r.title === 'string' && r.title.trim()) turn.title = r.title.trim()
   if (MOODS.includes(r.mood as DreamMood)) turn.mood = r.mood as DreamMood
   if (Array.isArray(r.tags)) turn.tags = r.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).map(t => t.trim().toLowerCase()).slice(0, 7)

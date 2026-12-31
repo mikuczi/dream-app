@@ -67,6 +67,7 @@
 }
 .cs-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--text-secondary); }
 .cs-key span { display: inline-flex; align-items: center; gap: 8px; }
+.cs-now { font-size: 17px; color: var(--text-primary); }
 .cs-key-star { width: 7px; height: 7px; border-radius: 50%; background: var(--lamp); opacity: 0.45; }
 .cs-key-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--lamp); }
 .cs-whole {
@@ -126,6 +127,19 @@
 }
 .cs-sheet-close:active { transform: scale(0.96); }
 .cs-sheet-shares { margin-top: 12px; font-size: 16px; line-height: 1.4; color: var(--text-primary); text-wrap: pretty; }
+
+/* A theme: how often, what it came with, how it may be read */
+.cs-theme { max-height: 56vh; overflow-y: auto; scrollbar-width: none; }
+.cs-theme::-webkit-scrollbar { display: none; }
+.cs-theme-light { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 10px var(--tone); }
+.is-tone-0 { --tone: var(--dream-teal); }
+.is-tone-1 { --tone: var(--dream-rose); }
+.is-tone-2 { --tone: var(--dream-violet); }
+.is-tone-3 { --tone: var(--dream-pink); }
+.cs-theme-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 15px; color: var(--text-secondary); }
+.cs-theme-facts span { display: inline-flex; align-items: center; gap: 6px; }
+.cs-theme-means { margin-top: 12px; font-size: 16px; line-height: 1.45; color: var(--text-primary); text-wrap: pretty; }
+.cs-theme-ask { margin-top: 8px; font-size: 16px; line-height: 1.45; color: var(--lamp); text-wrap: pretty; }
 
 /* The dreams it is linked to, each with what the two share. Tap one to go there. */
 .cs-sheet-links { display: flex; gap: 8px; margin: 12px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }

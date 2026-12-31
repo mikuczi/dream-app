@@ -44,6 +44,7 @@ export function toJournalDream({ id, transcript, createdAt, reading, status = 'r
     id,
     createdAt,
     title: reading?.title ?? (status === 'ready' ? 'Dream from WhatsApp' : 'New dream'),
+    ...(reading ? {} : { quickTitle: true }), // the app names it when it opens (src/lib/naming.ts)
     transcript,
     mood: reading?.mood ?? 'strange',
     lucid: false,

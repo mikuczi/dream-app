@@ -24,6 +24,7 @@ import { createApple } from './apple.js'
 import { createCosts } from './costs.js'
 import { createGuide } from './readingGuide.js'
 import { createPlans, describePlan, storeRuns } from './plans.js'
+import { MOST_PICTURES, addPostPictures, picturesOf } from './postPictures.js'
 import { addStatsRoutes, costDays, monthDays } from './adminStats.js'
 import { createErrors, summarize } from './errors.js'
 
@@ -191,6 +192,7 @@ function wallPost(snap) {
       reason: text(d.moderation?.reason, 500),
     } : null,
     inStory: Boolean(d.inStory),
+    pictures: picturesOf(d).slice(0, MOST_PICTURES),
     createdAt: toIso(d.createdAt),
     likeCount: num(d.likeCount),
     commentCount: num(d.commentCount),
@@ -377,11 +379,12 @@ const SORTS = {
 /**
  * @param {object} deps
  * @param {(dream: object, guide: object, onSpent: Function) => Promise<object>} [deps.tryReading]
+ * @param {(dream: object, uid: string, id: string) => Promise<string>} [deps.makePicture]  makes and keeps one dream picture
  *        reads one example dream with a draft of the instructions; left out when readings aren't connected
  * `plans`, `guide` and `costs` are the server's own, so a change here is live there at once.
  */
 export function registerAdminRoutes(app, {
-  db, adminAuth, FieldValue, forgetPictures, tryReading,
+  db, adminAuth, FieldValue, forgetPictures, tryReading, makePicture,
   plans = db && createPlans({ db, FieldValue, syncStore: createApple({ db }).sync }),
   guide = db && createGuide({ db }),
   costs = db && createCosts({ db, FieldValue }),
@@ -945,6 +948,21 @@ export function registerAdminRoutes(app, {
     })
     if (post) await audit(req, 'wall.restore', postTarget(ref.id, post), { to: post.to, author: text(post.authorName, 120) })
     res.json({ ok: true, post: wallPost(await ref.get()) })
+  })
+
+  // Up to two more pictures, made from the text the author shared. They cost money, so admins only.
+  router.post('/wall/:id/pictures', adminOnly, async (req, res) => {
+    if (!makePicture) throw new HttpError(503, 'image_not_connected')
+    const add = Math.min(Math.max(Math.trunc(Number(req.body?.count)) || 1, 1), MOST_PICTURES - 1)
+    const now = await db.collection('feed').doc(req.params.id).get()
+    if (!now.exists) throw new HttpError(404, 'not_found')
+    if (!WALL.includes(now.get('visibility'))) throw new HttpError(409, 'not_on_wall')
+    const { added, post } = await addPostPictures({ db, makePicture })(req.params.id, add).catch(err => {
+      console.warn('[admin] no picture for a post:', err.message)
+      throw new HttpError(502, 'image_failed')
+    })
+    if (added) await audit(req, 'wall.pictures', postTarget(req.params.id, post), { added, author: text(post.authorName, 120) })
+    res.json({ ok: true, added, post: wallPost(await db.collection('feed').doc(req.params.id).get()) })
   })
 
   router.post('/wall/:id/remove', async (req, res) => {

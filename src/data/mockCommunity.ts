@@ -22,6 +22,8 @@ export interface CommunityDream {
   timeAgo: string
   /** CSS background value or image URL for the dream visual */
   visual: string
+  /** The dream's other pictures, in order: swipe to see them */
+  morePictures?: string[]
   liked: boolean
   saved: boolean
   /** Story expiry ISO timestamp */
@@ -141,7 +143,7 @@ export const DEMO_WALL: FeedPost[] = !DEMO ? [] : FEED_DREAMS.map((d, i) => {
   return {
     id: d.id, dreamId: d.id, authorId: d.userId, authorName: who?.name ?? 'Dreamer', authorPhoto: who?.avatar,
     title: d.title, transcript: d.text + (DEMO_MORE[d.id] ?? ''), mood: d.mood as FeedPost['mood'], tags: d.tags,
-    imageUrl: d.visual.match(/url\(([^)]+)\)/)?.[1], visibility: 'public', inStory: false,
+    imageUrl: d.visual.match(/url\(([^)]+)\)/)?.[1], ...(i === 0 && { moreImages: ['/photos/night/grain/water.jpg', '/photos/night/grain/horses.jpg'] }), visibility: 'public', inStory: false,
     createdAt: new Date(Date.now() - (i + 1) * 3 * 3600_000).toISOString(),
     likeCount: d.likes, commentCount: d.comments,
   }

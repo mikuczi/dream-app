@@ -45,7 +45,7 @@ test('lists are trimmed to size and unknown kinds are dropped or softened', () =
 })
 
 test('a lens missing a part fails the whole reading', () => {
-  for (const [lens, drop] of [['jungian', 'shadow'], ['freudian', 'wish'], ['symbolic', 'thread'], ['neuroscience', 'fact'], ['narrative', 'other_ending']]) {
+  for (const [lens, drop] of [['jungian', 'shadow'], ['freudian', 'wish'], ['symbolic', 'thread'], ['neuroscience', 'fact'], ['narrative', 'reading']]) {
     const raw = copy()
     delete raw.interpretations[lens][drop]
     assert.throws(() => validateReading(raw), { code: 'bad_output' }, `${lens} without ${drop}`)
@@ -65,4 +65,20 @@ test('Claude is asked for the lens schema', async () => {
   assert.equal(sent.output_config.format.schema.properties.interpretations, LENS_SCHEMA)
   assert.ok(sent.system.includes('the unmasking') && sent.system.includes('the lab notes'))
   assert.equal(r.title, 'The Key at the Checkout')
+})
+
+test('the story is analysed, not retold: every moment says what it means, and older phones still get what they draw', () => {
+  const p = cleanLens('narrative', copy().interpretations.narrative).parts
+  assert.ok(p.reading.split(' ').length > 40)
+  assert.ok(p.beats.every(b => b.means))
+  assert.equal(p.turning_point, 'The cashier says your name and gives you a small key.')
+  // No new ending for a dream about somebody who died, and a moment that only retells is dropped
+  const raw = copy().interpretations.narrative
+  raw.other_ending = ''
+  raw.beats[0].means = ''
+  const r = cleanLens('narrative', raw)
+  assert.equal(r.parts.other_ending, '')
+  assert.equal(r.parts.beats.length, 2)
+  assert.ok(!r.text.includes(raw.beats[1].text), 'the plain text holds the analysis, not the plot')
+  assert.match(LENSES.narrative.prompt, /an analysis, not a retelling/)
 })

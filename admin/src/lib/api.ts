@@ -83,6 +83,8 @@ const MESSAGES: Record<string, string> = {
   not_found: 'Not found. It may have just been deleted.',
   not_linked: "That number isn't linked to this account.",
   not_on_wall: "That post isn't on the wall.",
+  image_not_connected: 'The server has no picture maker connected.',
+  image_failed: "The pictures didn't come out. Nothing changed, so you can try again.",
   needs_index: 'Firestore needs an index for this. See the admin README.',
   bad_id: "That id doesn't look right.",
   bad_until: "That end date doesn't work. Pick one in the next ten years.",

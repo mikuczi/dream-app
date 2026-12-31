@@ -113,6 +113,7 @@
 .story-dot { position: absolute; left: 0; top: 4px; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--text-secondary); background: var(--bg); }
 .story-act { font-size: 13px; color: var(--text-secondary); margin-bottom: 3px !important; }
 .story-text { font-size: 17px; line-height: 1.45; }
+.story-means { margin-top: 6px; font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
 .story-beat--turn .story-dot, .story-beat--climax .story-dot { background: var(--lamp); border-color: var(--lamp); }
 .story-beat--turn .story-act { color: var(--text-primary); font-weight: 500; }
 .story-beat--cut-off .story-dot { border-style: dashed; }

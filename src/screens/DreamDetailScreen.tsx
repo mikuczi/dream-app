@@ -10,6 +10,7 @@ import { WORD_STEP } from '../lib/conversation'
 import type { Dream, DreamChatMessage, DreamMood, DreamInterpretation, DreamVisibility } from '../types/dream'
 import { ShareDreamSheet } from './ShareDreamSheet'
 import { LensReading } from '../components/LensReading'
+import { AnalysisText, ReadingCard } from '../components/ReadingCard'
 import { useLiveReading } from '../lib/liveReading'
 import { DreamSky } from '../components/DreamSky'
 import { haptic } from '../lib/haptics'
@@ -17,6 +18,7 @@ import { talkAboutDream, type ReaderTurn, type School } from '../lib/talk'
 import { ReadingError, readingMessage } from '../lib/analyze'
 import type { DreamerForReading } from '../lib/dreamerProfile'
 import type { Birth } from '../lib/sky'
+import { quickAnswers } from '../lib/quickAnswers'
 import { matchLine, type DreamMatch } from '../lib/matches'
 import './DreamMatchesScreen.css'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
@@ -45,6 +47,8 @@ interface DreamDetailScreenProps {
   canTalk?: boolean
   /** Open the conversation by itself when the dream has none yet (off for people who turned AI off) */
   autoStart?: boolean
+  /** Its title is being written: the first guess (the dream's opening words) isn't shown meanwhile */
+  naming?: boolean
   /** Whatever a reader's turn brought besides its words: a title, a feeling, symbols, facts about them */
   onTalked?: (dream: Dream, turn: ReaderTurn) => void
   /** A reading through one school is in progress for this dream, and why the last one didn't come */
@@ -105,7 +109,7 @@ const SCHOOL_LOOKS_AT: Record<School, string> = {
   freudian:     'Wishes, disguises and what was left over from the day',
   symbolic:     'What these pictures have meant across cultures',
   neuroscience: 'What sleep research suggests',
-  narrative:    'Where the dream starts, turns and ends',
+  narrative:    'What you want in it, who decides and where it turns',
   stars:        'The dream against the sky you were born under',
 }
 /** While its reading is written */
@@ -139,7 +143,7 @@ const opening = new Set<string>()
  * fortune teller gets to know you; whatever you answer goes into your portrait. A reading through one school
  * is only made when you ask for it: tap a school, or just ask.
  */
-export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, preferredLens, me, myName, onOpenProfile }: DreamDetailScreenProps) {
+export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, onBookmark, onShareToStory, onUpdate, dreamer, canTalk = false, autoStart = true, naming = false, onTalked, reading = false, readingError = null, onRequestLens, imaging = false, imageError = null, onRequestImage, onAddMore, onAnother, birth = null, skyReading = false, skyError = null, onRequestSky, onBirthday, onOpenSettings, matches = null, onOpenMatches, preferredLens, me, myName, onOpenProfile }: DreamDetailScreenProps) {
   const [chat, setChatState] = useState<DreamChatMessage[]>(dream.chat ?? [])
   const chatNow = useRef(chat)
   const [waiting, setWaiting] = useState(false)
@@ -183,7 +187,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
     setWaiting(true)
     try {
       const turn = await talkAboutDream(dream, dreamer, before)
-      const line: DreamChatMessage = { role: 'dream', text: turn.reply, at: new Date().toISOString(), ...(turn.reading ? { school: turn.reading } : {}) }
+      const line: DreamChatMessage = { role: 'dream', text: turn.reply, at: new Date().toISOString(), ...(turn.reading ? { school: turn.reading } : {}), ...(turn.answers.length ? { answers: turn.answers } : {}), ...(turn.analysis ? { analysis: turn.analysis } : {}) }
       setChat([...chatNow.current, line])
       setFresh(chatNow.current.length - 1)
       onTalked?.(dream, turn)
@@ -243,14 +247,23 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
   const shown = new Set(chat.map(m => m.school).filter(Boolean))
   const offered = [...SCHOOLS].sort((a, b) => Number(b === preferredLens) - Number(a === preferredLens)).filter(s => !shown.has(s))
   const last = chat[chat.length - 1]
+  const analysed = chat.some(m => m.analysis)
+  // Only the newest analysis is open, so the conversation stays short; what they open or close themselves stays that way
+  const [folded, setFolded] = useState<Record<number, boolean>>({})
+  const newestCard = chat.reduce((at, m, i) => (m.analysis || m.school ? i : at), -1)
+  const card = (i: number) => ({ open: folded[i] ?? i === newestCard, onToggle: () => { haptic('selection'); setFolded(f => ({ ...f, [i]: !(f[i] ?? i === newestCard) })) } })
+  // First the plain analysis, only then the other ways to read it (Miki, 31 Dec 2026)
+  const othersOffered = analysed || interpretations.length > 0 || chat.some(m => m.school) || Boolean(error)
+  const answers = canTalk && told && !waiting && !error && last?.role === 'dream' && !last.school ? quickAnswers(last) : []
   const artwork = dream.artwork ?? MOOD_ARTWORK[dream.mood ?? 'strange']
   const longDream = dream.transcript.length > 320
 
   /** A reading through one school, at its place in the conversation (a plain function: DreamSky keeps its own state) */
-  function schoolCard(school: School) {
+  function schoolCard(school: School, at: number) {
+    const about = t(SCHOOL_LOOKS_AT[school])
     if (school === 'stars') {
       return (
-        <div className="dd-school is-stars">
+        <ReadingCard {...card(at)} name={t(SCHOOL_NAME.stars)} about={about} short={dream.astro?.headline}>
           <DreamSky
             dream={dream}
             birth={birth}
@@ -261,15 +274,13 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
             onBirthday={dob => onBirthday?.(dob)}
             onOpenSettings={() => onOpenSettings?.()}
           />
-        </div>
+        </ReadingCard>
       )
     }
     const interp = interpretations.find(i => i.framework === school)
     const words = live?.lenses[school]
     return (
-      <div className="dd-school">
-        <p className="dd-school-name">{t(SCHOOL_NAME[school])}</p>
-        <p className="dd-school-looks">{t(SCHOOL_LOOKS_AT[school])}</p>
+      <ReadingCard {...card(at)} name={t(SCHOOL_NAME[school])} about={about} short={(interp?.parts as { gist?: string } | undefined)?.gist}>
         {interp ? <LensReading interp={interp} />
           : words ? <p className="dd-school-writing" aria-busy="true">{words}</p>
           : reading ? <p className="dd-school-wait" role="status"><span /><span /><span /> {t(SCHOOL_WAIT[school])}</p>
@@ -279,7 +290,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
               <button onClick={() => startSchool(school)}>{readingError ? t('Try again') : t('Read it')}</button>
             </div>
           )}
-      </div>
+      </ReadingCard>
     )
   }
 
@@ -378,7 +389,7 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
 
         {/* ── Title ───────────────────────────────────── */}
         <div className="dd-title-section">
-          <h1 className="dd-title">{dream.title}</h1>
+          <h1 className={`dd-title ${naming ? 'is-naming' : ''}`} aria-busy={naming}>{naming ? t('Finding a title…') : dream.title}</h1>
           <div className="dd-facts">
             <span className="dd-fact">{longDate(dream.createdAt)}</span>
             <button className="dd-fact" onClick={() => setShowMenu(true)} aria-label={t('Who can see it: {who}', { who: t(VIS_LABELS[currentVisibility]) })}>
@@ -425,10 +436,23 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
                       {i === fresh ? <p aria-label={m.text}><span aria-hidden="true"><Words text={m.text} step={WORD_STEP} /></span></p> : <p>{m.text}</p>}
                     </div>
                   )}
-                  {m.school && schoolCard(m.school)}
+                  {m.analysis && (
+                    <ReadingCard {...card(i)} name={t('Dream analysis')} short={m.analysis.gist}>
+                      <AnalysisText analysis={m.analysis} />
+                    </ReadingCard>
+                  )}
+                  {m.school && schoolCard(m.school, i)}
                 </div>
               )
           ))}
+
+          {/* A question with a short answer: tap it instead of writing */}
+          {canTalk && told && chat.length > 0 && !waiting && !error && (answers.length > 0 || !analysed) && (
+            <div className="dd-answers" role="group" aria-label={t('Answer the reader')}>
+              {answers.map(a => <button key={a} className="dd-answer" onClick={() => say(a)}>{a}</button>)}
+              {!analysed && <button className="dd-answer is-skip" onClick={() => say(t('Just read it'))}>{t('Just read it')}</button>}
+            </div>
+          )}
 
           {waiting && <div className="dc-msg is-dream is-waiting" role="status" aria-label={t('The reader is writing')}><p><span /><span /><span /></p></div>}
           {error && (
@@ -444,9 +468,9 @@ export function DreamDetailScreen({ dream, onBack, onSetVisibility, onDelete, on
         </div>
 
         {/* Readings through one school, only when asked for */}
-        {canTalk && told && offered.length > 0 && (chat.length > 0 || !autoStart) && !waiting && !reading && !skyReading && (
-          <div className="dd-schools" role="group" aria-label={t('Read it through one school')}>
-            <p className="dd-schools-label">{last?.role === 'dream' && !last.school ? t('Answer, or read it through one school') : t('Read it through one school')}</p>
+        {canTalk && told && othersOffered && offered.length > 0 && !waiting && !reading && !skyReading && (
+          <div className="dd-schools" role="group" aria-label={t('Other possible interpretations')}>
+            <p className="dd-schools-label">{t('Other possible interpretations')}</p>
             <div className="dd-schools-row">
               {offered.map(s => (
                 <button key={s} className={`dd-school-chip is-${s}`} onClick={() => askSchool(s)}>{t(SCHOOL_CHIP[s])}</button>

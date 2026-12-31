@@ -8,6 +8,8 @@ const CX = 30
 
 /** Tight box around the door and the water, with room for the drift. */
 export const DOOR_LOGO_VIEWBOX = { x: 17.5, y: 5, w: 25, h: 70.5 }
+/** The water alone */
+export const DOOR_LOGO_WATERBOX = { x: 17.5, y: 56, w: 25, h: 19.5 }
 export const DOOR_LOGO_DOOR = { x: 20, y: 6, w: 20, h: 46, r: 0.8 }
 
 /** The slow loop: seconds per loop and how far each part moves. */

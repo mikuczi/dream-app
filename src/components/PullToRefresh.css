@@ -1,0 +1,5 @@
+/* The gap opens above the list. The water sits in the middle of it and fades in with the pull. */
+.pull { flex: none; height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--lamp); }
+.pull.is-eased { transition: height 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+.pull .door-logo { opacity: var(--pull, 0); transform: scale(calc(0.7 + 0.3 * var(--pull, 0))); }
+@media (prefers-reduced-motion: reduce) { .pull.is-eased { transition: none; } }

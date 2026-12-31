@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { cleanDreamer, dreamerBlock } from '../dreamer.js'
 import { buildUserMessage } from '../interpret.js'
 import { instructions, ORIGINAL } from '../readingGuide.js'
-import { cleanFacts, cleanChat, chatMessages, validateOracle, validateTurn, oracleHandler, dreamChatHandler, askOracle, talkToDream, chatPerDay } from '../talk.js'
+import { cleanFacts, cleanChat, chatMessages, validateOracle, validateTurn, oracleHandler, dreamChatHandler, askOracle, talkToDream, chatPerDay, questionsAsked, questionRule, withoutLastQuestion, MAX_QUESTIONS } from '../talk.js'
 import { interpretDream, outputSchema } from '../interpret.js'
 import { cleanSaid } from '../analyzeRoute.js'
 
@@ -90,13 +90,13 @@ test('the reader opens the conversation: nothing said yet, the dream is the only
 })
 
 test('a turn: one reply, a school only when asked, what was learned; the opening also names the dream', () => {
-  assert.deepEqual(validateTurn({ reply: ' Who is he? ', reading: 'none', learned: ['Has a brother', 'x', 1] }), { reply: 'Who is he?', reading: null, learned: ['Has a brother'] })
+  assert.deepEqual(validateTurn({ reply: ' Who is he? ', reading: 'none', learned: ['Has a brother', 'x', 1] }), { reply: 'Who is he?', reading: null, learned: ['Has a brother'], answers: [] })
   assert.equal(validateTurn({ reply: 'Jung, then.', reading: 'jungian', learned: [] }).reading, 'jungian')
   assert.equal(validateTurn({ reply: 'Stars.', reading: 'stars', learned: [] }).reading, 'stars')
   assert.equal(validateTurn({ reply: 'x', reading: 'tarot' }).reading, null)
   assert.throws(() => validateTurn({ reply: '' }), { code: 'bad_output' })
   const open = validateTurn({ reply: 'Hi.', reading: 'none', learned: [], title: '“The Key”', mood: 'strange', tags: ['Key', 'key', 'brother'], support_note: '' }, true)
-  assert.deepEqual(open, { reply: 'Hi.', reading: null, learned: [], title: 'The Key', mood: 'strange', tags: ['key', 'brother'], supportNote: '' })
+  assert.deepEqual(open, { reply: 'Hi.', reading: null, learned: [], answers: [], title: 'The Key', mood: 'strange', tags: ['key', 'brother'], supportNote: '' })
 })
 
 test('a long conversation keeps the last 20 turns', () => {
@@ -131,7 +131,7 @@ test('the real calls go to Claude with the right system and shape', async () => 
   assert.match(turn.reply, /^The firstborn/)
   assert.deepEqual(turn.learned, ['Has a younger brother'])
   assert.equal(turn.title, undefined, 'only the opening names the dream')
-  assert.match(seen[1].system, /Do not give a full reading/)
+  assert.match(seen[1].system, /Do not give a long reading in parts/)
   assert.equal(seen[1].output_config.format.schema.properties.title, undefined)
   const open = await talkToDream(cleanChat({ dream: DREAM, messages: [], start: true }), client)
   assert.equal(open.title, 'The Key')
@@ -175,4 +175,67 @@ test('a long dream: the reader is told to ask who the people are, a short one is
   assert.doesNotMatch(seen[2], /This is a long dream/)
   const many = ['Ola is their sister', 'Marek is their former boss', 'Bartek is a friend from school', 'Ania is their cousin', 'Tomek is a neighbour']
   assert.deepEqual(validateTurn({ reply: 'So your sister let the boss in.', reading: 'none', learned: many }).learned, many)
+})
+
+// Miki, 31 December 2026: one question, then the plain analysis, and never more than three questions
+const ANALYSIS = { gist: 'You are looking for a way back.', moments: [{ detail: 'the key does not fit', means: 'Something you relied on has changed.' }, { detail: '', means: 'dropped' }], together: 'You said he moved out. The house in the dream is the one you shared.', today: 'Write to him.' }
+const reader = (seen, said = {}) => ({ beta: { messages: { create: async r => { seen.push(r); return { stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify({ reply: 'Here is what I see. Does it fit?', reading: 'none', learned: [], answers: ['Yes', 'No', 'Not sure'], ...said }) }] } } } } })
+const talked = (...lines) => lines.map(([role, text, analysis]) => ({ role, text, ...(analysis ? { analysis: true } : {}) }))
+
+test('after the first answer comes the plain analysis, without another question', async () => {
+  const seen = []
+  const messages = talked(['dream', 'A key again. Whose house is it?'], ['user', 'My brother’s'])
+  const turn = await talkToDream(cleanChat({ dream: DREAM, messages, cards: true }), reader(seen, { analysis: ANALYSIS }))
+  assert.match(seen[0].system, /<analysis_now>/)
+  assert.doesNotMatch(seen[0].system, /<questions>\nYou/)
+  assert.ok(seen[0].output_config.format.schema.properties.analysis)
+  assert.equal(turn.reply, 'Here is what I see.')
+  assert.deepEqual(turn.answers, [])
+  assert.deepEqual(turn.analysis.moments.map(m => m.detail), ['the key does not fit'])
+  // Incomplete: an error the app can show, not an empty card
+  await assert.rejects(talkToDream(cleanChat({ dream: DREAM, messages, cards: true }), reader([], { analysis: { ...ANALYSIS, together: '' } })), /incomplete/)
+  // They asked for a school instead
+  const jung = await talkToDream(cleanChat({ dream: DREAM, messages, cards: true }), reader([], { reading: 'jungian', reply: 'Here is how Jung would read it.', analysis: { gist: '', moments: [], together: '', today: '' } }))
+  assert.equal(jung.reading, 'jungian'); assert.equal(jung.analysis, undefined)
+})
+
+test('it is given once, and an app that cannot show it gets it in words', async () => {
+  const seen = []
+  const after = talked(['dream', 'Whose house is it?'], ['user', 'My brother’s'], ['dream', 'You are looking for a way back.', true], ['user', 'He moved out in May'])
+  await talkToDream(cleanChat({ dream: DREAM, messages: after, cards: true }), reader(seen))
+  await talkToDream(cleanChat({ dream: DREAM, messages: after.slice(0, 2) }), reader(seen))
+  assert.doesNotMatch(seen[0].system, /<analysis_now>/)
+  assert.match(seen[0].system, /They have your analysis already/)
+  assert.equal(seen[0].output_config.format.schema.properties.analysis, undefined)
+  assert.doesNotMatch(seen[1].system, /<analysis_now>/)
+  assert.match(seen[1].system, /Stop asking and give something back/)
+})
+
+test('never more than three questions, even when the reader forgets', async () => {
+  assert.equal(questionsAsked(talked(['dream', 'Who is he?'], ['user', 'Why?'], ['dream', 'He holds the key.'], ['dream', '„Czyj to dom?”'])), 2)
+  assert.match(questionRule(0), /Ask one question now/)
+  assert.match(questionRule(1), /asked one question/)
+  assert.match(questionRule(MAX_QUESTIONS), /Do not ask anything more/)
+  const three = talked(['dream', 'One?'], ['user', 'a'], ['dream', 'Two?'], ['user', 'b'], ['dream', 'Three?'], ['user', 'c'])
+  const turn = await talkToDream(cleanChat({ dream: DREAM, messages: three }), reader([]))
+  assert.equal(turn.reply, 'Here is what I see.')
+  assert.deepEqual(turn.answers, [])
+  assert.equal(withoutLastQuestion('You hold on. You let go. Which one is it? Or both?'), 'You hold on. You let go.')
+  assert.equal(withoutLastQuestion('Which one is it?'), 'Which one is it?', 'better a question than silence')
+})
+
+test('answers to tap: two to four short ones, only when something was asked', async () => {
+  const said = answers => talkToDream(cleanChat({ dream: DREAM, messages: [], start: true }), reader([], { answers, title: 'The key', mood: 'strange', tags: [], support_note: '' })).then(t => t.answers)
+  assert.deepEqual(await said(['Tak.', 'Nie', 'Nie wiem', 'Tak.']), ['Tak', 'Nie', 'Nie wiem'])
+  assert.deepEqual(await said(['Tak']), [])
+  assert.deepEqual(await said(undefined), [])
+  assert.deepEqual(await said(['Mine', 'A very long answer that tells somebody else’s whole story']), [])
+})
+
+test('the form Polish speaks to them in reaches the reader, and nothing else gets through', async () => {
+  const seen = []
+  await talkToDream(cleanChat({ dream: { transcript: 'Śniło mi się, że zgubiłam klucz do domu.' }, dreamer: { form: 'f' }, start: true }), reader(seen, { title: 'Klucz', mood: 'strange', tags: [], support_note: '' }))
+  assert.match(seen[0].messages[0].content, /feminine \("byłaś"/)
+  assert.match(seen[0].system, /trzymaj się jej w każdym zdaniu/)
+  assert.equal(cleanDreamer({ form: 'woman' }), null)
 })

@@ -176,6 +176,16 @@ function OLD_GUESS(title: string, transcript: string): boolean {
   return words.length >= 2 && title === words.slice(0, 4).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ')
 }
 
+/**
+ * Is this still the app's own guess, so the dream should be named (App.tsx asks the server)? Dreams from before
+ * guesses were marked count too, but only when the title is exactly a guess: a title somebody typed always stays.
+ */
+export function needsTitle(dream: Pick<Dream, 'title' | 'quickTitle' | 'transcript'>): boolean {
+  const said = dream.transcript?.trim() ?? ''
+  if (dream.quickTitle === false || said.split(/\s+/).length < 4) return false
+  return dream.quickTitle === true || dream.title === generateTitle(said) || OLD_GUESS(dream.title, said)
+}
+
 /** The title a reading gives a dream. Only a first guess is replaced: a title somebody chose, or an older dream's, stays. */
 export function titleFromReading(dream: Pick<Dream, 'quickTitle'> & { transcript?: string }, written: string): Pick<Dream, 'title' | 'quickTitle'> | null {
   const title = written.trim() ? tidyTitle(written, dream.transcript) : ''

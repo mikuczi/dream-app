@@ -27,3 +27,11 @@ test('speech without full stops is cut between words', () => {
 test('a few words over a long silence stay one picture', () => {
   assert.deepEqual(scenes('Byłam w lesie.', 3), ['Byłam w lesie.'])
 })
+
+test('the server cuts a shared dream the same way as the app', async () => {
+  const server = await import('../backend/postPictures.js' as string) as { scenes: typeof scenes }
+  const long = 'I stood in a kitchen that was full of water up to my knees and it was warm. Then my grandmother opened the door and the water ran down the stairs! At the end I was outside and the whole house was floating away over the fields.'
+  for (const text of [long, long.replace(/[.!]/g, ''), 'Short.', `${long} ${long}`]) {
+    for (const n of [1, 2, 3]) assert.deepEqual(server.scenes(text, n), scenes(text, n))
+  }
+})

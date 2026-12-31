@@ -7,6 +7,7 @@ import { analyzeHandler } from '../analyzeRoute.js'
 import { interpretDream } from '../interpret.js'
 import { SAMPLE_READING } from './sampleReading.js'
 import { oracleHandler, dreamChatHandler, askOracle, talkToDream } from '../talk.js'
+import { dreamTitleHandler } from '../dreamTitle.js'
 
 const app = express()
 app.use((req, res, next) => {
@@ -29,6 +30,17 @@ const CHAT_TURNS = [
   { reply: 'That’s the Gemini in you: two doors, and you want both open. When did you last let someone else hold the keys at work?', learned: ['Runs a small design studio'] },
   { reply: 'Then this dream is less about him than about the move on your mind. Want me to read it through one school? Jung would have a lot to say about that key.', learned: [] },
 ]
+// The plain analysis, which comes after the first answer
+const CHAT_ANALYSIS = {
+  gist: 'You are waiting for permission that nobody but you can give.',
+  moments: [
+    { detail: 'You queue at the checkout', means: 'You do what is expected and wait your turn, even where nobody asked you to.' },
+    { detail: 'Your brother has the key', means: 'He left, and in your eyes that made him the one who decides. The key is that choice, and he holds it without effort.' },
+    { detail: 'You don’t reach for it', means: 'You saw a way out and stayed where you were. That is the part of the dream that is about now.' },
+  ],
+  together: 'You said he moved away and you stayed. The dream puts you both in the same queue again, but only one of you came to leave. I lean towards envy rather than worry: not of him, but of how easily he went.',
+  today: 'Ask him what it was like in the week before he left.',
+}
 const SCHOOL_WORDS = [[/jung/i, 'jungian'], [/freud/i, 'freudian'], [/dream ?book|symbol/i, 'symbolic'], [/scien|brain/i, 'neuroscience'], [/story|film/i, 'narrative'], [/star|astro|horoscope|sign/i, 'stars']]
 const HAND_OVER = { jungian: 'Here is how Jung would read it.', freudian: 'Freud, then. He’d go straight for what it hides.', symbolic: 'The old dream books, picture by picture.', neuroscience: 'What sleep science would say.', narrative: 'As a film, then: where it turns.', stars: 'Your stars, then.' }
 let said = 0
@@ -42,13 +54,15 @@ const talkClaude = {
       const last = req.messages[req.messages.length - 1].content
       const school = SCHOOL_WORDS.find(([re]) => re.test(last))?.[1]
       if (school && /read|way|through|what would|how would/i.test(last)) return { reply: HAND_OVER[school], reading: school, learned: [] }
-      return { reading: 'none', ...CHAT_TURNS[said++ % CHAT_TURNS.length] }
+      if (req.output_config.format.schema.properties.analysis) return { reply: 'Here is how I read it.', reading: 'none', learned: CHAT_TURNS[0].learned, answers: [], analysis: CHAT_ANALYSIS }
+      return { reading: 'none', answers: [], ...CHAT_TURNS[said++ % CHAT_TURNS.length] }
     })()
     return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }] }
   } } },
 }
 const local = { verifyToken: async () => ({ uid: 'local-preview' }), getTier: async () => 'premium', getUsage: async () => 0, addUsage: async () => {} }
 app.post('/oracle', oracleHandler({ ...local, ask: input => askOracle(input, talkClaude) }))
+app.post('/dream-title', dreamTitleHandler({ ...local, name: async () => 'The key he holds' }))
 app.post('/dream-chat', dreamChatHandler({ ...local, talk: clean => talkToDream(clean, talkClaude) }))
 
 const fakeClaude = {

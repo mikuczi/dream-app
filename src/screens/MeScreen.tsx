@@ -8,6 +8,8 @@ import { BADGES, getEarnedBadgeIds, type BadgeFlags } from '../data/badges'
 import { Journal } from './JournalScreen'
 import { SavedList } from './BookmarksScreen'
 import type { SavedPost } from '../lib/savedPosts'
+import { WrappedPoster } from '../components/WrappedPoster'
+import { buildWrapped, closedPoster, closePoster, posterIsUp } from '../lib/wrapped'
 import { DoorMark } from '../components/DoorMark'
 import { WakeNudge, shouldAskWakeTime } from '../components/WakeNudge'
 import { t } from '../lib/i18n'
@@ -23,9 +25,11 @@ interface MeScreenProps {
   imageErrors?: Record<string, string>
   followingCount: number
   followerCount: number
-  onPeople: (tab: 'find' | 'following' | 'followers') => void
+  onPeople: (tab: 'following' | 'followers') => void
   /** Opens Dreams wrapped */
   onWrapped: () => void
+  /** The look they chose for their dream pictures */
+  pictureStyle?: string
   onOpenDream: (dream: Dream) => void
   onRecord: () => void
   onSearch: () => void
@@ -100,7 +104,7 @@ function Row({ label, detail, onClick }: { label: string; detail?: string; onCli
   )
 }
 
-export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, waitingRecording, onWaitingRecording, onPaywall, badgeFlags, onAvatarUpload, saved = [], onOpenSaved, onUnsave, reminderFrequency = 'off', onWakeTime }: MeScreenProps) {
+export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, imageErrors, followingCount, followerCount, onPeople, onWrapped, pictureStyle, onOpenDream, onRecord, onSearch, onWhatsApp, onSignIn, onSettings, onInvite, onAddSeveral, waitingRecording, onWaitingRecording, onPaywall, badgeFlags, onAvatarUpload, saved = [], onOpenSaved, onUnsave, reminderFrequency = 'off', onWakeTime }: MeScreenProps) {
   // Stays up after "Ask me at" (to say it worked) until Done, even though it no longer qualifies
   const wakeEligible = shouldAskWakeTime(dreams.length, reminderFrequency)
   const [wakePinned, setWakePinned] = useState(false)
@@ -108,6 +112,11 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
   useEffect(() => { if (wakeEligible) setWakePinned(true) }, [wakeEligible])
   const [tab, setTab] = useState<'journal' | 'saved' | 'profile'>('journal')
   const journal = useRef<HTMLElement>(null)
+  // The year's poster is over the journal until it is closed; then it is in the profile
+  const wrapped = useMemo(() => buildWrapped(dreams), [dreams])
+  const [closed, setClosed] = useState(closedPoster)
+  const [justClosed, setJustClosed] = useState(false)
+  const posterUp = posterIsUp(wrapped, closed)
 
   const earned = useMemo(
     () => getEarnedBadgeIds(dreams, badgeFlags ?? { viewedConstellation: false, createdCircle: false }),
@@ -153,20 +162,10 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
           <button onClick={() => onPeople('following')}><b>{followingCount}</b>{t('Following')}</button>
           <button onClick={() => onPeople('followers')}><b>{followerCount}</b>{followerCount === 1 ? t('Follower') : t('Followers')}</button>
         </div>
-        {hasAccount && (
-          <button className="me-find" onClick={() => onPeople('find')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-            {t('Find people')}
-          </button>
-        )}
 
-        {dreams.length > 0 && (
-          <button className="me-wrapped" onClick={onWrapped}>
-            <DoorMark size={34} />
-            <span><b>{t('Your {year} in dreams', { year: new Date().getFullYear() })}</b><small>{t('Dreams wrapped, from your own journal')}</small></span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg>
-          </button>
-        )}
+        {posterUp && <WrappedPoster w={wrapped} pictureStyle={pictureStyle} onOpen={onWrapped}
+          onClose={() => { closePoster(wrapped.year!); setClosed(String(wrapped.year)); setJustClosed(true) }} />}
+        {justClosed && tab !== 'profile' && <p className="wp-moved" role="status">{t('It’s in your profile now.')}</p>}
 
         {onWakeTime && !wakeClosed && (wakeEligible || wakePinned) && (
           <WakeNudge onSave={onWakeTime} onClose={() => setWakeClosed(true)} />
@@ -192,6 +191,8 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
 
         {tab === 'profile' && (
           <div className="me-profile">
+            {dreams.length > 0 && !posterUp && <WrappedPoster w={wrapped} pictureStyle={pictureStyle} onOpen={onWrapped} />}
+
             {!hasAccount && (
               <section className="me-signin">
                 <h2>{t('Keep your dreams safe')}</h2>
@@ -231,7 +232,6 @@ export function MeScreen({ user, hasAccount, dreams, readingIds, imagingIds, ima
 
             <section className="me-rows">
               {onWhatsApp && <Row label="WhatsApp" detail={t('Send your dreams as voice notes')} onClick={onWhatsApp} />}
-              <Row label={t('Dreams wrapped')} detail={t('Your year in dreams, to look back on and share')} onClick={onWrapped} />
               <Row label={t('Invite a friend')} detail={t('10 more readings and pictures for you both')} onClick={onInvite} />
               {onPaywall && <Row label="Premium" detail={t('A reading for every dream, all your patterns')} onClick={onPaywall} />}
               {dreams.length > 0 && <Row label={t('Export my dreams')} onClick={() => exportDreams(dreams, user.name)} />}

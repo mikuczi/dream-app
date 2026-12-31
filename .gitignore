@@ -11,3 +11,7 @@ backend/node_modules/
 
 # Written by the Firebase emulator (scripts/test-stories.mjs)
 firestore-debug.log
+
+# iPhone updates that were built here (scripts/iphone-update.mjs)
+updates/build/
+updates/site/

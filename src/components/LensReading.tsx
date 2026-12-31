@@ -220,34 +220,51 @@ function Story({ p }: { p: NarrativeParts }) {
   return (
     <div className="lens lens--story">
       <section>
-        <h3 className="lens-label">{t('In one line')}</h3>
+        <h3 className="lens-label">{p.reading ? t('What it’s about, without the props') : t('In one line')}</h3>
         <p className="lens-lead">{p.gist}</p>
       </section>
 
-      <ol className="story-line">
-        {p.beats.map((b, i) => (
-          <li key={i} className={`story-beat story-beat--${b.act.replace(' ', '-')}`}>
-            <span className="story-dot" aria-hidden />
-            <p className="story-act">{t(ACT[b.act])}</p>
-            <p className="story-text">{b.text}</p>
-          </li>
-        ))}
-      </ol>
-
-      <section className="story-turn">
-        <h3 className="lens-label">{t('Where it turns')}</h3>
-        <p>“{p.turning_point.replace(/^[“"]|[”"]$/g, '')}”</p>
-      </section>
-
-      <section className="story-other">
-        <h3 className="lens-label">{t('Another ending')}</h3>
-        <p className="lens-body">{p.other_ending}</p>
-      </section>
+      {p.reading && <p className="lens-body story-reading">{p.reading}</p>}
 
       <section>
-        <h3 className="lens-label">{t('The story you might be telling yourself')}</h3>
+        {p.reading && <h3 className="lens-label">{t('The moments that give it away')}</h3>}
+        <ol className="story-line">
+          {p.beats.map((b, i) => (
+            <li key={i} className={`story-beat story-beat--${b.act.replace(' ', '-')}`}>
+              <span className="story-dot" aria-hidden />
+              <p className="story-act">{t(ACT[b.act])}</p>
+              <p className="story-text">{b.text}</p>
+              {b.means && <p className="story-means">{b.means}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {!p.reading && (
+        <section className="story-turn">
+          <h3 className="lens-label">{t('Where it turns')}</h3>
+          <p>“{p.turning_point.replace(/^[“"]|[”"]$/g, '')}”</p>
+        </section>
+      )}
+
+      {p.left_open && (
+        <section>
+          <h3 className="lens-label">{t('What stays open')}</h3>
+          <p className="lens-body">{p.left_open}</p>
+        </section>
+      )}
+
+      <section>
+        <h3 className="lens-label">{p.reading ? t('Where you may know it from') : t('The story you might be telling yourself')}</h3>
         <p className="lens-body">{p.your_story}</p>
       </section>
+
+      {p.other_ending && (
+        <section className="story-other">
+          <h3 className="lens-label">{p.reading ? t('One more minute of it') : t('Another ending')}</h3>
+          <p className="lens-body">{p.other_ending}</p>
+        </section>
+      )}
     </div>
   )
 }

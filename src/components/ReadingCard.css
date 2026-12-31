@@ -1,0 +1,28 @@
+/* An analysis in the dream chat: one line when closed */
+.reading-card { border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); animation: fade-in 0.3s ease both; }
+.reading-card h3 { font: inherit; }
+.reading-card-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 14px 14px 14px 18px; text-align: left; color: var(--text-primary); }
+.reading-card-words { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.reading-card-name { font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+.reading-card-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
+.reading-card.is-open .reading-card-line { -webkit-line-clamp: none; }
+.reading-card-chevron { flex: none; color: var(--text-secondary); transition: transform 0.2s ease; }
+.reading-card.is-open .reading-card-chevron { transform: rotate(180deg); }
+.reading-card-body { padding: 6px 18px 22px; }
+.reading-card-body[hidden] { display: none; }
+
+.analysis { display: grid; gap: 22px; }
+.analysis-gist { font-size: 22px; font-weight: 300; line-height: 1.3; letter-spacing: -0.015em; }
+.analysis-moments { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.analysis-moments li { padding-left: 14px; border-left: 1px solid var(--border-strong); }
+.analysis-detail { margin-bottom: 4px; font-size: 16px; font-weight: 500; line-height: 1.4; }
+.analysis-means { font-size: 16px; line-height: 1.5; color: var(--text-secondary); }
+.analysis-together { font-size: 17px; line-height: 1.5; }
+.analysis-today { padding-top: 18px; border-top: 1px solid var(--border); }
+.analysis-today h4 { margin-bottom: 4px; font-size: 14px; font-weight: 400; color: var(--text-secondary); }
+.analysis-today p { font-size: 17px; line-height: 1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-card { animation: none; }
+  .reading-card-chevron { transition: none; }
+}

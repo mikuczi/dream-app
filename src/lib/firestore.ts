@@ -72,10 +72,10 @@ export async function saveFeedPost(post: FeedPost): Promise<void> {
   await setDoc(doc(db, 'feed', post.id), { ...post, storyExpiresAt, _updatedAt: serverTimestamp() }, { merge: true })
 }
 
-/** Puts a dream's picture on its feed post. Only updates: a post that doesn't exist is never created here. */
-export async function setFeedPostPicture(dreamId: string, imageUrl: string): Promise<void> {
+/** Puts a dream's pictures on its feed post. Only updates: a post that doesn't exist is never created here. */
+export async function setFeedPostPicture(dreamId: string, imageUrl: string, moreImages: string[] = []): Promise<void> {
   if (!db) return
-  await updateDoc(doc(db, 'feed', dreamId), { imageUrl })
+  await updateDoc(doc(db, 'feed', dreamId), { imageUrl, moreImages })
 }
 
 /** The same for the title its reading gave it. */
@@ -144,7 +144,7 @@ export async function removeFeedPost(dreamId: string): Promise<void> {
 }
 
 export async function fetchPublicFeed(count = 30): Promise<FeedPost[]> {
-  if (!db) return []
+  if (!db) return DEMO_WALL.slice(0, count)
   const q = query(
     collection(db, 'feed'),
     where('visibility', '==', 'public'),

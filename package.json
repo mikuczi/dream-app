@@ -8,6 +8,8 @@
     "build": "tsc && vite build",
     "build:ios": "tsc && vite build --mode ios && cap sync ios",
     "build:web": "npm run build && node scripts/web.mjs",
+    "iphone:native": "node scripts/iphone-update.mjs native",
+    "iphone:update": "node scripts/iphone-update.mjs",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts tests/*.test.mjs",
     "test:api": "node --test tests/api.test.mjs",
@@ -19,6 +21,7 @@
     "@capacitor/ios": "^8.7.1",
     "@capacitor/keyboard": "^8.0.6",
     "@capacitor/local-notifications": "^8.3.2",
+    "@capawesome/capacitor-live-update": "8.10.0",
     "firebase": "^12.10.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

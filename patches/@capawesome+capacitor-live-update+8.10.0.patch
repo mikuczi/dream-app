@@ -1,0 +1,13 @@
+diff --git a/node_modules/@capawesome/capacitor-live-update/ios/Plugin/LiveUpdate.swift b/node_modules/@capawesome/capacitor-live-update/ios/Plugin/LiveUpdate.swift
+index e9867eb..e7b0951 100644
+--- a/node_modules/@capawesome/capacitor-live-update/ios/Plugin/LiveUpdate.swift
++++ b/node_modules/@capawesome/capacitor-live-update/ios/Plugin/LiveUpdate.swift
+@@ -526,7 +526,7 @@ import CommonCrypto
+     }
+ 
+     private func downloadAndVerifyFile(url: URL, file: URL, checksum: String?, signature: String?, callback: ((Progress) -> Void)?) async throws {
+-        let result = await httpClient.downloadWithDeviceId(url: url, destination: buildDownloadDestination(file: file), callback: callback)
++        let result = await httpClient.download(url: url, destination: buildDownloadDestination(file: file), callback: callback) // patched: no device id
+         let response = try requireSuccessfulDownloadResponse(result)
+         let checksum = checksum ?? LiveUpdateHttpClient.getChecksumFromResponse(response: response)
+         let signature = signature ?? LiveUpdateHttpClient.getSignatureFromResponse(response: response)

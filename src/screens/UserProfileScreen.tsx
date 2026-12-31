@@ -6,8 +6,8 @@ import { canFollow, followerLabel } from '../lib/followGraph'
 import type { FeedPost } from '../types/dream'
 import { MoodMark } from '../components/MoodMark'
 import { SafetyMenu } from '../components/SafetyMenu'
-import { behindPicture, hasPicture, pictureIn, wallBackground } from '../lib/feedPicture'
-import { LazyPicture } from '../components/LazyPicture'
+import { hasPicture, morePictures, wallBackground } from '../lib/feedPicture'
+import { PostPicture } from '../components/PostPicture'
 import '../components/DreamPost.css'
 import { PeopleScreen, type PeopleTab } from './PeopleScreen'
 import { t, plural, locale } from '../lib/i18n'
@@ -154,7 +154,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
       {openDream && profile && (() => {
         const d = openDream
         const visual = wallBackground(d.imageUrl, d.mood)
-        const picture = pictureIn(visual)
+        const picture = hasPicture(visual)
         return (
           <div className="userprofile-screen overlay-screen screen-enter">
             <div className="userprofile-header">
@@ -166,7 +166,7 @@ export function UserProfileScreen({ targetUid, currentUserId, followingSet, onFo
             </div>
             <div className="userprofile-scroll">
               <article className={`userprofile-dream ${picture ? '' : 'is-words'}`}>
-                {picture && <div className="post-picture" style={{ background: behindPicture(visual) }}><LazyPicture src={picture} /></div>}
+                <PostPicture visual={visual} more={morePictures(d.moreImages)} />
                 <div className="userprofile-dream-body">
                   <h3 className="post-title">{d.title}</h3>
                   <span className="userprofile-dream-mood"><MoodMark mood={d.mood} size={20} /></span>

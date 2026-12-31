@@ -39,7 +39,7 @@ export const PL_APP: Record<string, string> = {
   "Not today": "Nie dziś",
   "Main": "Główne",
   "Record a dream": "Nagraj sen",
-  "Home": "Start",
+  "Home": "Home",
   "Patterns": "Wzorce",
   "Something went wrong on this screen.": "Coś poszło nie tak na tym ekranie.",
   "We have been told. Your dreams are safe.": "Już o tym wiemy. Twoje sny są bezpieczne.",

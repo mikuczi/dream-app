@@ -20,7 +20,7 @@ import type { DeleteResult } from '../lib/deleteAccount'
 import { SITE } from '../lib/site'
 import { ASKS_ABOUT_AI } from '../lib/aiPermission'
 import { BIRTH_PLACES } from '../data/birthPlaces'
-import { t } from '../lib/i18n'
+import { t, uiLang } from '../lib/i18n'
 
 type ProfileResult = 'ok' | 'taken' | 'invalid' | 'offline'
 
@@ -41,8 +41,6 @@ interface SettingsScreenProps {
   /** People they blocked */
   blocked?: string[]
   onUnblock?: (uid: string) => void
-  /** People search, like on Instagram */
-  onFindPeople?: () => void
   /** Opens the fortune-teller conversation again, to change the portrait */
   onPortrait?: () => void
   /** Admins only: show onboarding again, from the first screen */
@@ -109,7 +107,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onFindPeople, onPortrait, onReplayOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onPortrait, onReplayOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -183,7 +181,6 @@ export function SettingsScreen({
 
       <div className="st-scroll">
         <h1 className="st-title rise">{t('Settings')}</h1>
-        <p className="st-lede rise" style={{ '--d': '60ms' } as React.CSSProperties}>{t('Yours alone. These follow your account to any phone you sign in on.')}</p>
 
         {user && (
           <Group delay={120}>
@@ -276,15 +273,30 @@ export function SettingsScreen({
           )}
         </Group>
 
-        {languages.length > 1 && (
+        {(languages.length > 1 || uiLang() === 'pl') && (
           <Group title={t('Voice')} delay={210}
             note={canTranscribe ? t('OpenAI writes your recordings down. We keep the words, not the recording.') : null}>
-            <Row label={t('I speak')}>
+            {languages.length > 1 && <Row label={t('I speak')}>
               <select className="st-select" value={language} aria-label={t('Language you speak')}
                 onChange={e => { setLanguage(e.target.value); saveLanguage(e.target.value) }}>
                 {languages.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
               </select>
-            </Row>
+            </Row>}
+            {/* Only Polish says "you did" differently to a woman and to a man */}
+            {uiLang() === 'pl' && (
+              <Row label="Mów do mnie" sub={settings.profile?.form ? undefined : 'Z tego, jak mówisz o sobie'}>
+                <select className="st-select" value={settings.profile?.form ?? ''} aria-label="Mów do mnie"
+                  onChange={e => {
+                    const form = e.target.value === 'f' || e.target.value === 'm' ? e.target.value : undefined
+                    const { form: _, ...profile } = settings.profile ?? {}
+                    onChangeSettings({ ...settings, profile: { ...profile, ...(form && { form }), updatedAt: Date.now() } })
+                  }}>
+                  <option value="">samo się dopasuje</option>
+                  <option value="f">„zrobiłaś”</option>
+                  <option value="m">„zrobiłeś”</option>
+                </select>
+              </Row>
+            )}
           </Group>
         )}
 
@@ -345,7 +357,6 @@ export function SettingsScreen({
         </Group>
 
         <Group title={t('Friends')} delay={360}>
-          {onFindPeople && <Row label={t('Find people')} sub={t('Search by name, or meet people who dream like you')} onClick={onFindPeople} />}
           <Row label={t('Invite a friend')} sub={t('10 more readings and pictures for you both')} onClick={onInvite} />
           {onWhatsApp && <Row label="WhatsApp" sub={t('Send dreams as voice notes')} onClick={onWhatsApp} />}
           {onWrapped && <Row label={t('Dreams wrapped')} sub={t('Your year in dreams')} onClick={onWrapped} />}
@@ -385,7 +396,7 @@ export function SettingsScreen({
           <Row label={t('Delete my account')} danger onClick={() => setDeleting('ask')} />
         </Group>
 
-        <p className="st-foot eyebrow">Speak with Dreams 1.0</p>
+        <p className="st-foot eyebrow">Speak with Dreams {NATIVE ? import.meta.env.VITE_APP_VERSION : '1.0'}</p>
       </div>
 
       {deleting !== 'closed' && (

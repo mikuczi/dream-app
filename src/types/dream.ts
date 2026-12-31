@@ -39,12 +39,24 @@ export interface Dream {
 }
 
 /** The dream page is a conversation with the reader. 'dream' is the reader's side (kept for older saved chats). */
+/** The plain analysis of a dream, before any school (backend/talk.js) */
+export interface DreamAnalysis {
+  gist: string
+  moments: { detail: string; means: string }[]
+  together: string
+  today: string
+}
+
 export interface DreamChatMessage {
   role: 'user' | 'dream'
   text: string
   at: string
   /** A reading through one school, asked for in the chat: shown as a card at this point of the conversation */
   school?: DreamInterpretation['framework'] | 'stars'
+  /** The analysis of the dream, shown as a card */
+  analysis?: DreamAnalysis
+  /** Short answers to the reader's question, to tap instead of writing */
+  answers?: string[]
 }
 
 export interface AstroDreamReading {
@@ -98,7 +110,10 @@ export interface NeuroscienceParts {
 }
 export interface NarrativeParts {
   gist: string
-  beats: { act: 'opening' | 'turn' | 'rising' | 'climax' | 'ending' | 'cut off'; text: string }[]
+  /** The analysis itself. Readings from before 31 December 2026 only retold the plot and don't have it. */
+  reading?: string
+  beats: { act: 'opening' | 'turn' | 'rising' | 'climax' | 'ending' | 'cut off'; text: string; means?: string }[]
+  left_open?: string
   turning_point: string
   other_ending: string
   your_story: string
@@ -165,6 +180,8 @@ export interface FeedPost {
   tags: string[]
   /** The dream's picture (made from the dream, else its stock photo), so others see it on the wall. A URL, never a data: URL. */
   imageUrl?: string
+  /** The pictures of its later parts, in order. The wall shows them all, one swipe apart. */
+  moreImages?: string[]
   visibility: 'circle' | 'public'
   circleId?: string
   /** Who may see a circle dream: the people in the author's circle. Checked by firestore.rules. */

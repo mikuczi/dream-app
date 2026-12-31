@@ -15,15 +15,18 @@ import {
   fetchMyStories, addComment, setLike, setSavedPost, subscribeSavedPosts,
 } from './lib/firestore'
 import { newestFirst, toSaved, type SavedPost, type SaveablePost } from './lib/savedPosts'
-import { dreamBackground, feedPicture } from './lib/feedPicture'
+import { dreamBackground, feedPicture, morePictures } from './lib/feedPicture'
 import { getFcmToken } from './lib/firebase'
 import { forgetPatterns, noticeFrom, patternNotices, rememberPatterns, type Notice } from './lib/notices'
-import { newDream, titleFromReading, betterQuickTitle } from './lib/newDream'
+import { newDream, titleFromReading, betterQuickTitle, needsTitle, tidyTitle } from './lib/newDream'
 import { splitIntro, introDreamKey } from './lib/introSplit'
 import { takeFromSite, waitingFromSite } from './lib/fromSite'
 import { dreamsForPatterns, isPaid, isTester, PAYMENTS_OPEN } from './lib/plan'
 import { twinPictures } from './lib/reading'
 import { PEOPLE_PREVIEW, removePublicCard, savePublicCard } from './lib/peopleSearch'
+import { setCalm } from './lib/liveUpdate'
+import { formIn } from './lib/polishForm'
+import { setPolishForm } from './lib/i18n'
 import { findTwin, forgetTwin, keptTwin, oldEnough, setFindable, stillTwin, TWIN_PREVIEW, type Twin } from './lib/twin'
 import { useDeviceAccount } from './hooks/useDeviceAccount'
 import { dreamStage } from './utils/dreamStatus'
@@ -51,7 +54,7 @@ import { OracleTalk } from './components/OracleTalk'
 import { AskAI } from './components/AskAI'
 import { ASKS_ABOUT_AI, onAskAboutAI } from './lib/aiPermission'
 import { forReading, addNotes, type DreamerProfile } from './lib/dreamerProfile'
-import type { ReaderTurn } from './lib/talk'
+import { askTitle, type ReaderTurn } from './lib/talk'
 
 // Eagerly loaded (needed for auth flow)
 import { LoginScreen }          from './screens/LoginScreen'
@@ -155,11 +158,12 @@ export function App() {
     for (const d of dreams) {
       const pic = d.visibility !== 'private' ? feedPicture(d) : undefined
       if (!pic) continue
-      const key = `${fbUser.uid}:${d.id}:${pic}`
+      const more = morePictures(d.moreImages)
+      const key = [fbUser.uid, d.id, pic, ...more].join(':')
       if (done.has(key) || feedPicsTried.current.has(key)) continue
       feedPicsTried.current.add(key)
       // Fails quietly when the dream has no post (shared but never posted): nothing to show then
-      setFeedPostPicture(d.id, pic).then(() => {
+      setFeedPostPicture(d.id, pic, more).then(() => {
         done.add(key)
         localStorage.setItem(KEY_FEED_PICS, JSON.stringify([...done].slice(-500)))
       }).catch(() => {})
@@ -809,6 +813,7 @@ export function App() {
   const quiet = appState === 'app' && !overlay && !checkInOpen && !paywallOpen && !wrappedOpen && !twinOpen
     && !searchOpen && !notifOpen && !peopleTab && !profiles.length
   useEffect(() => { if (gift && quiet) setGiftOpen(gift) }, [gift, quiet])
+  useEffect(() => { setCalm(quiet) }, [quiet]) // a waiting iPhone update may only start when nothing is open
 
   // ── Dream twin ────────────────────────────────────────
   const twinUid = fbUser?.uid ?? (TWIN_PREVIEW ? 'preview' : null)
@@ -821,7 +826,15 @@ export function App() {
     [dob, settings.birthTime, settings.birthPlace])
 
   // The portrait from onboarding, as readings and the dream chat get it (the sign, never the birthday)
-  const dreamer = useMemo(() => forReading(settings.profile, dob), [settings.profile, dob])
+  // "Opowiedziałaś" or "opowiedziałeś": what they chose, or else how they speak about themselves
+  const polishForm = useMemo(() => {
+    const p = settings.profile
+    return p?.form ?? formIn([p?.about, p?.more?.a, p?.onMind, p?.recurring,
+      ...dreams.flatMap(d => [d.transcript, d.notes, ...(d.chat ?? []).filter(m => m.role === 'user').map(m => m.text)])])
+  }, [settings.profile, dreams])
+  // Set while drawing, so this very screen is right. Not forgotten while the dreams are still loading.
+  if (polishForm) setPolishForm(polishForm)
+  const dreamer = useMemo(() => forReading(settings.profile, dob, polishForm), [settings.profile, dob, polishForm])
   function savePortrait(profile: DreamerProfile, born?: string) {
     const next = { ...settings, profile: { ...profile, updatedAt: Date.now() }, ...(born ? { dob: born } : {}) }
     updateSettings(next)
@@ -1019,6 +1032,30 @@ export function App() {
     }
   }
 
+  /**
+   * Every dream gets a title written from all of it: right after it is saved, and older ones that still have the
+   * app's first guess (their opening words) one by one, newest first. It doesn't wait for the chat to be opened.
+   * When the server can't, the guess stays and the next visit asks again.
+   */
+  const [namingId, setNamingId] = useState<string | null>(null)
+  const namingAsked = useRef(new Set<string>())
+  const mayName = HAS_SERVER && aiByItself && Boolean(fbUser || deviceUid) && !(ASKS_ABOUT_AI && settings.aiSharing !== 'yes')
+  useEffect(() => {
+    if (!mayName || namingId || namingAsked.current.size >= 25) return
+    const next = dreams.find(d => !namingAsked.current.has(d.id) && !dreamStage(d) && needsTitle(d))
+    if (!next) return
+    namingAsked.current.add(next.id)
+    setNamingId(next.id)
+    askTitle(next.transcript).then(written => {
+      const now = dreamsNow.current.find(d => d.id === next.id)
+      const title = tidyTitle(written, next.transcript)
+      if (!now || !title || !needsTitle(now)) return // deleted, or named by them or by the reader meanwhile
+      updateDream(now.id, { title, quickTitle: false })
+      showNewTitle(now, title)
+    }).catch(err => console.warn('[title] not named:', err instanceof ReadingError ? err.code : err))
+      .finally(() => setNamingId(null))
+  }, [mayName, namingId, dreams]) // eslint-disable-line react-hooks/exhaustive-deps
+
   /** A dream just got its title from its reading: say it wherever the first guess already shows */
   function showNewTitle(dream: Dream, title: string) {
     setNotifications(prev => prev.map(n => (n.kind === 'saved' && n.dreamId === dream.id ? { ...n, text: savedText(title) } : n)))
@@ -1144,6 +1181,7 @@ export function App() {
       mood: dream.mood,
       tags: dream.tags,
       imageUrl,
+      moreImages: morePictures(dream.moreImages ?? dreams.find(d => d.id === dream.id)?.moreImages),
       visibility,
       circleId: dream.circleId,
       audience: circle?.memberIds ?? [],
@@ -1461,6 +1499,7 @@ export function App() {
             followerCount={followers.length}
             onPeople={setPeopleTab}
             onWrapped={() => setWrappedOpen(true)}
+            pictureStyle={settings.imageStyle}
             onOpenDream={handleOpenDream}
             onRecord={openRecording}
             onSearch={() => setSearchOpen(true)}
@@ -1552,6 +1591,7 @@ export function App() {
             dreamer={dreamer}
             canTalk={HAS_SERVER}
             autoStart={aiByItself}
+            naming={namingId === focusDream.id}
             onTalked={handleTalked}
             reading={readingIds.has(focusDream.id)}
             readingError={readingErrors[focusDream.id] ?? null}
@@ -1616,7 +1656,6 @@ export function App() {
             storePlan={storePlan.active}
             blocked={[...blocked]}
             onUnblock={handleUnblock}
-            onFindPeople={() => { setOverlay(null); setPeopleSearchOpen(true) }}
             onPortrait={() => setPortraitOpen(true)}
             onReplayOnboarding={isAdmin ? handleReplayOnboarding : undefined}
             onAnalytics={isAdmin ? () => setAnalyticsOpen(true) : undefined}
@@ -1664,7 +1703,6 @@ export function App() {
             tab={peopleTab}
             onTab={setPeopleTab}
             hasAccount={Boolean(fbUser)}
-            blocked={blocked}
             following={[...followingSet]}
             followers={followers.filter(uid => !blocked.has(uid))}
             me={fbUser?.uid}

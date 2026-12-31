@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import {
-  Activity, BookOpen, CalendarX, Crown, Eye, EyeOff, KeyRound, Lock, LockOpen, LogOut, Phone, Shield, ShieldOff, Trash, WalletCards,
+  Activity, BookOpen, CalendarX, Crown, Eye, EyeOff, Images, KeyRound, Lock, LockOpen, LogOut, Phone, Shield, ShieldOff, Trash, WalletCards,
   UserCheck, UserX, type LucideIcon,
 } from 'lucide-react'
 import type { LogEntry } from '../lib/types'
@@ -106,6 +106,8 @@ export function describe(e: LogEntry, meUid: string | null, linkPeople: boolean)
         text: <>{who} hid {post}{author ? <> by {author}</> : null} from the wall</>,
         chips: str(d.reason) ? [str(d.reason)!] : [],
       }
+    case 'wall.pictures':
+      return { Icon: Images, tone: 'tone-neutral', text: <>{who} added {plural(num(d.added), 'picture')} to {post}{author ? <> by {author}</> : null}</>, chips: [] }
     case 'wall.keep':
       return {
         Icon: Eye, tone: 'tone-neutral',

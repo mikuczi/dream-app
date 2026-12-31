@@ -16,9 +16,6 @@
 .post-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 /* The server makes pictures 4:5, the shape of an Instagram post, so the whole picture shows */
-.post-picture { width: 100%; aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-card); }
-.post-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.post-picture img[hidden] { display: none; }
 
 .post-actions { display: flex; align-items: center; gap: 4px; padding: 4px 6px 0; }
 .post-action {

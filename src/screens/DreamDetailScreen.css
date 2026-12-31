@@ -65,6 +65,7 @@
   font-size: 38px; font-weight: 300; line-height: 1.04; letter-spacing: -0.03em;
   color: var(--text-primary); overflow-wrap: anywhere; text-wrap: balance;
 }
+.dd-title.is-naming { color: var(--text-secondary); }
 .dd-facts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; }
 .dd-fact { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 15px; color: var(--text-secondary); }
 .dd-fact-mood { text-transform: capitalize; }
@@ -358,16 +359,18 @@
 
 .dd-reader-turn { display: flex; flex-direction: column; gap: 14px; }
 
+/* Answers to tap: on the dreamer's side, because they become their next line */
+.dd-answers { align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 92%; animation: fade-in 0.3s ease both; }
+.dd-answer { min-height: 44px; padding: 8px 20px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-strong); font-size: 16px; font-weight: 500; line-height: 1.3; color: var(--text-primary); }
+.dd-answer.is-skip { background: none; color: var(--text-secondary); font-weight: 400; }
+.dd-answer:active { background: var(--lamp); color: var(--on-lamp); }
+
 .dc-error { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-secondary); }
 .dc-error button { min-height: 36px; font-size: 14px; font-weight: 600; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; flex: none; }
 
 .dd-start { align-self: flex-start; min-height: 44px; padding: 0 22px; border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 15px; font-weight: 600; }
 
 /* A reading through one school, asked for in the chat */
-.dd-school { padding: 18px 18px 22px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border); animation: fade-in 0.3s ease both; }
-.dd-school.is-stars { padding: 18px; }
-.dd-school-name { font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
-.dd-school-looks { margin: 4px 0 20px; font-size: 14px; color: var(--text-secondary); }
 .dd-school-writing { font-size: 16px; line-height: 1.55; color: var(--text-secondary); white-space: pre-wrap; }
 .dd-school-wait { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: 15px; color: var(--text-secondary); }
 .dd-school-wait span:last-of-type { margin-right: 6px; }
@@ -389,7 +392,7 @@
 .dc-bar .sot-switch { min-height: 34px; font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .dc-msg, .dd-school { animation: none; }
+  .dc-msg, .dd-answers { animation: none; }
 }
 /* Once the picture is scrolled away, the floating buttons get the night behind them */
 .dd-chat .dd-header { transition: background 0.2s; }

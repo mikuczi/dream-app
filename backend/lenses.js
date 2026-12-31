@@ -88,20 +88,25 @@ export const LENSES = {
     text: p => [p.gist, ...p.processes.map(x => x.text), p.stage.why, p.fact],
   },
 
+  // Miki, 31 December 2026: it retold the dream and analysed nothing. Now every part says what something means;
+  // the method is in skills/dream-story. Phones with an older version still draw turning_point and other_ending.
   narrative: {
-    prompt: `narrative: the story. Voice: a storyteller, present tense, vivid and spare.
-  - gist: a one-sentence logline of the dream as a film would pitch it.
-  - beats: the plot in 3 to 5 beats, in the order they happen, each with act (opening, turn, rising, climax, ending, or "cut off" when the dream stops before an ending) and text (1 sentence).
-  - turning_point: the exact moment everything changes, in under 15 words, using the dream's own detail.
-  - other_ending: an ending the dream didn't reach that the dreamer could imagine, 1 to 2 sentences.
-  - your_story: 1 sentence on the story the dreamer might be telling themselves right now.`,
-    schema: obj({ gist: str, beats: list(obj({ act: { type: 'string', enum: ACTS }, text: str })), turning_point: str, other_ending: str, your_story: str }),
-    clean: p => ({
-      gist: s(p.gist), turning_point: s(p.turning_point), other_ending: s(p.other_ending), your_story: s(p.your_story),
-      beats: (Array.isArray(p.beats) ? p.beats : []).map(b => ({ act: ACTS.includes(b?.act) ? b.act : 'rising', text: s(b?.text) })).filter(b => b.text).slice(0, 5),
-    }),
-    ok: p => p.gist && p.turning_point && p.other_ending && p.your_story && p.beats.length >= 2,
-    text: p => [p.gist, ...p.beats.map(b => b.text), p.other_ending, p.your_story],
+    prompt: `narrative: the story. Read the dream the way a good editor reads a story: what is wanted, what stands in the way, who makes things happen, where it can't go back any more, and what is left open. This is an analysis, not a retelling: they know what happened, so every part has to tell them something they had not noticed. Voice: someone telling it at the table, present tense, short sentences, no film-school words.
+  - gist: the bare plot, one sentence, once the props are taken away ("I've brought something and nobody has made room for it"). Not a summary of what happened.
+  - reading: the analysis, 4 to 6 sentences. What do they want in this dream, and what or who stands in the way? Who makes things happen at the start, and who at the end: they themselves, somebody else, or nobody? What changes, and what does that say about how they may be living something right now? Tie every claim to a moment of the dream. Less than a quarter may retell it.
+  - beats: the 2 to 4 moments that carry the story, in order. act: opening, turn, rising, climax, ending, or "cut off" when the dream stops before an ending. text: the moment in under 12 words, with the dream's own things. means: 1 or 2 sentences on what that moment gives away (what is wanted, who holds the reins, what is won or lost), never the same thing said again.
+  - left_open: the very last picture and what stays unsettled in it, 1 to 2 sentences.
+  - your_story: 1 to 2 sentences on where this plot may be running in their waking life, as a possibility. If they told you something about their life, use it.
+  - other_ending: 1 to 2 sentences on something they, or somebody who helps them, could do in the next minute of the dream. An empty string when the dream replays something that really happened, is about somebody who died, or is a nightmare that keeps coming back.
+  Don't fill gaps the dream leaves: a jump is a jump. Say what happens in the dream, never "you are someone who", and no news about real people: "in the dream, he ...".`,
+    schema: obj({ gist: str, reading: str, beats: list(obj({ act: { type: 'string', enum: ACTS }, text: str, means: str })), left_open: str, your_story: str, other_ending: str }),
+    clean: p => {
+      const beats = (Array.isArray(p.beats) ? p.beats : []).map(b => ({ act: ACTS.includes(b?.act) ? b.act : 'rising', text: s(b?.text), means: s(b?.means) })).filter(b => b.text && b.means).slice(0, 5)
+      const turn = beats.find(b => b.act === 'turn') ?? beats.find(b => b.act === 'climax') ?? beats[beats.length - 1]
+      return { gist: s(p.gist), reading: s(p.reading), beats, left_open: s(p.left_open), your_story: s(p.your_story), other_ending: s(p.other_ending), turning_point: turn?.text ?? '' }
+    },
+    ok: p => p.gist && p.reading && p.left_open && p.your_story && p.beats.length,
+    text: p => [p.gist, p.reading, ...p.beats.map(b => b.means), p.left_open, p.your_story],
   },
 }
 

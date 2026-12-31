@@ -89,12 +89,12 @@ async function seed(db, auth) {
   ])
 }
 
-async function world({ indexes = PROJECT_INDEXES, firebase = true } = {}) {
+async function world({ indexes = PROJECT_INDEXES, firebase = true, makePicture } = {}) {
   const db = new FakeFirestore({ indexes })
   const auth = new FakeAuth()
   await seed(db, auth)
   const app = express()
-  registerAdminRoutes(app, firebase ? { db, adminAuth: auth, FieldValue: FakeFieldValue } : { db: null, adminAuth: null, FieldValue: FakeFieldValue })
+  registerAdminRoutes(app, firebase ? { db, adminAuth: auth, FieldValue: FakeFieldValue, makePicture } : { db: null, adminAuth: null, FieldValue: FakeFieldValue })
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
   const base = `http://127.0.0.1:${server.address().port}/admin/api`
   const call = async (method, path, { token, body } = {}) => {
@@ -584,6 +584,35 @@ describe('wall moderation', () => {
         ['wall.restore', 'mo@example.com', 'Flying'],
         ['wall.hide', 'mo@example.com', 'Flying'],
       ])
+    } finally { await w.close() }
+  })
+
+  test('adds pictures to a shared dream, from the shared words only', async () => {
+    const asked = []
+    const w = await world({ makePicture: async (dream, uid, id) => { asked.push({ ...dream, uid, id }); return `https://pictures.example/${id}.big.webp` } })
+    try {
+      const shared = 'I stood in a kitchen that was full of water up to my knees and it was warm. Then my grandmother opened the door and the water ran down the stairs. At the end I was outside and the whole house was floating away over the fields.'
+      await w.db.doc('feed/d3').update({ transcript: shared, imageUrl: 'https://pictures.example/first.webp' })
+      await w.db.doc('users/u_ada/private/settings').set({ imageStyle: 'collage', dob: `${SECRET}-dob` })
+      assert.equal((await w.post('/wall/d3/pictures', { count: 2 }, w.tokens.mod)).status, 403)
+      const r = await w.post('/wall/d3/pictures', { count: 2 })
+      assert.equal(r.status, 200)
+      assert.equal(r.body.added, 2)
+      const all = ['https://pictures.example/first.webp', 'https://pictures.example/d3-2.big.webp', 'https://pictures.example/d3-3.big.webp']
+      assert.deepEqual(r.body.post.pictures, all)
+      for (const path of ['feed/d3', 'users/u_ada/dreams/d3']) {
+        assert.equal(w.db.peek(path).imageUrl, all[0])
+        assert.deepEqual(w.db.peek(path).moreImages, all.slice(1))
+      }
+      assert.equal(asked.length, 2)
+      assert.ok(asked.every(a => shared.includes(a.transcript) && a.transcript.length < shared.length), 'each picture gets its own part')
+      assert.notEqual(asked[0].transcript, asked[1].transcript)
+      assert.ok(!JSON.stringify(asked).includes(SECRET) && !r.raw.includes(SECRET))
+      // Three is the most, and a post that isn't on the wall gets none
+      assert.equal((await w.post('/wall/d3/pictures', { count: 2 })).body.added, 0)
+      assert.equal((await w.post('/wall/stale/pictures', {})).status, 409)
+      assert.equal(asked.length, 2)
+      assert.equal((await w.get('/log')).body.entries[0].action, 'wall.pictures')
     } finally { await w.close() }
   })
 

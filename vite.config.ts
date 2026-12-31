@@ -11,6 +11,7 @@ function serverAddress(raw: string | undefined): string {
 
 /** Shown in the admin dashboard: the day of the build on the web, the App Store's "1.0 (1)" on the iPhone. */
 function appVersion(mode: string): string {
+  if (process.env.IPHONE_UPDATE) return process.env.IPHONE_UPDATE // scripts/iphone-update.mjs: "1.0 update 31 Dec 17.12"
   const xcode = 'ios/App/App.xcodeproj/project.pbxproj'
   if (mode === 'ios' && existsSync(xcode)) {
     const read = (name: string) => readFileSync(xcode, 'utf8').match(new RegExp(`${name} = "?([\\w.]+)`))?.[1]
@@ -27,6 +28,8 @@ export default defineConfig(({ mode }) => {
     define: {
       'import.meta.env.VITE_BACKEND_URL': JSON.stringify(serverAddress(env.VITE_BACKEND_URL)),
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion(mode)),
+      // The iPhone app only takes an update that is newer than itself. Not on the web, where it would change every file name.
+      'import.meta.env.VITE_BUILT_AT': JSON.stringify(mode === 'ios' ? process.env.IPHONE_BUILT_AT ?? String(Math.floor(Date.now() / 1000)) : ''),
     },
     build: {
       rollupOptions: {

@@ -1,0 +1,28 @@
+/* The 3D dream map (DreamMapSpace.tsx). It takes every finger itself; the page behind never scrolls or zooms. */
+.dspace { position: absolute; inset: 0; overflow: hidden; background: var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dspace-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
+.dspace-canvas:active { cursor: grabbing; }
+
+/* The space goes dark under the tab bar */
+.dspace::after { content: ''; position: absolute; inset: auto 0 0; height: 150px; background: linear-gradient(180deg, transparent, var(--bg) 62%); pointer-events: none; }
+
+/* The name of a thread, on glass. It is moved by the map on every frame. */
+.dspace-name {
+  position: absolute; top: 0; left: 0; visibility: hidden;
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px;
+  border-radius: 17px; border: 0.5px solid var(--glass-stroke);
+  background: color-mix(in srgb, var(--bg) 58%, transparent); -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.28);
+  font-size: 15px; font-weight: 500; white-space: nowrap; color: var(--text-primary);
+  will-change: transform, opacity; -webkit-tap-highlight-color: transparent;
+}
+/* A finger needs more room than the glass shows */
+.dspace-name::after { content: ''; position: absolute; inset: -5px 0; }
+.dspace-name i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 10px var(--tone); }
+.dspace-name small { font-size: 14px; font-weight: 400; color: var(--text-primary); opacity: 0.72; }
+.dspace-name.is-tone-0 { --tone: var(--dream-teal); }
+.dspace-name.is-tone-1 { --tone: var(--dream-rose); }
+.dspace-name.is-tone-2 { --tone: var(--dream-violet); }
+.dspace-name.is-tone-3 { --tone: var(--dream-pink); }
+
+.dspace-date { position: absolute; top: 0; left: 0; opacity: 0; font-size: 14px; white-space: nowrap; color: var(--text-secondary); pointer-events: none; will-change: transform, opacity; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg); }

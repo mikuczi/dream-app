@@ -11,6 +11,7 @@
 //   lens       the five meaning styles already in the app (jungian, freudian, symbolic, neuroscience, narrative)
 //
 // Everything stays private, in the person's own settings. A reading gets a short, cleaned version (forReading).
+import type { PolishForm } from './polishForm.ts'
 import type { DreamInterpretation, ZodiacSign } from '../types/dream'
 import { t as tr, uiLang } from './i18n.ts'
 
@@ -37,6 +38,8 @@ export interface DreamerProfile {
   lens?: Lens
   /** What they told the reader in dream chats, as short facts ("Has a younger brother abroad"), oldest first */
   notes?: string[]
+  /** How Polish speaks to them, when they chose it in Settings: "zrobiłaś" or "zrobiłeś" */
+  form?: PolishForm
   updatedAt?: number
 }
 
@@ -673,9 +676,10 @@ export interface DreamerForReading {
   themes?: DreamTheme[]
   lens?: Lens
   notes?: string[]
+  form?: PolishForm
 }
 
-export function forReading(p: DreamerProfile | undefined, dob?: string): DreamerForReading | undefined {
+export function forReading(p: DreamerProfile | undefined, dob?: string, form?: PolishForm | null): DreamerForReading | undefined {
   const sign = signOf(dob)
   const out: DreamerForReading = {}
   if (sign) out.sign = sign
@@ -691,6 +695,7 @@ export function forReading(p: DreamerProfile | undefined, dob?: string): Dreamer
   // The newest things they told the reader count most
   const notes = (p?.notes ?? []).filter(n => typeof n === 'string' && n.trim()).slice(-16)
   if (notes.length) out.notes = notes
+  if (form) out.form = form
   return Object.keys(out).length ? out : undefined
 }
 
@@ -711,6 +716,7 @@ export function cleanProfile(raw: unknown): DreamerProfile {
   if (Array.isArray(r.themes)) { const t = r.themes.filter((x): x is DreamTheme => THEMES.includes(x as DreamTheme)); if (t.length) p.themes = [...new Set(t)] }
   if (LENSES.includes(r.lens as Lens)) p.lens = r.lens as Lens
   if (Array.isArray(r.notes)) { const n = r.notes.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => clip(x, 160)).slice(-MAX_NOTES); if (n.length) p.notes = n }
+  if (r.form === 'f' || r.form === 'm') p.form = r.form
   if (typeof r.updatedAt === 'number') p.updatedAt = r.updatedAt
   return p
 }

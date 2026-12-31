@@ -1,4 +1,4 @@
-import { StrictMode, useSyncExternalStore } from 'react'
+import { StrictMode, useEffect, useSyncExternalStore } from 'react'
 import { onUiLang, uiLang } from './lib/i18n'
 import { createRoot } from 'react-dom/client'
 import './styles/global.css'
@@ -6,6 +6,7 @@ import './styles/system.css'
 import { App } from './App'
 import { Crash } from './components/Crash'
 import { watchErrors } from './lib/errorReport'
+import { appStarted } from './lib/liveUpdate'
 
 // What breaks is sent to our own server and shows in the admin dashboard (src/lib/errorReport.ts).
 watchErrors()
@@ -43,6 +44,7 @@ if (!rootElement) throw new Error('Root element not found')
 // The whole app draws again in the new language when the person changes it (lib/i18n.ts)
 function InLanguage() {
   const lang = useSyncExternalStore(onUiLang, uiLang)
+  useEffect(appStarted, []) // only the iPhone app: this version works, and is there a newer one?
   return <App key={lang} />
 }
 

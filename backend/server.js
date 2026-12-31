@@ -22,6 +22,7 @@ import { analyzeHandler, readingsLeft } from './analyzeRoute.js'
 import { astroHandler, readAgainstSky } from './astroReading.js'
 import { oracleHandler, dreamChatHandler, askOracle, talkToDream } from './talk.js'
 import { introSplitHandler, splitIntro } from './introSplit.js'
+import { dreamTitleHandler, nameDream } from './dreamTitle.js'
 import { transcribeHandler, audioBody } from './transcribeRoute.js'
 import { forgetImageHandler, imageHandler } from './imageRoute.js'
 import { imagineDream } from './imagine.js'
@@ -344,6 +345,12 @@ app.post('/intro-split', needs(accounts, () => Boolean(process.env.ANTHROPIC_API
   ...talkUsage('intro'),
   split: input => splitIntro(input, undefined, { onSpent: spent => costs.talk(spent) }),
 }))
+// Every dream gets its own title right after it is saved, whether or not its chat is opened
+app.post('/dream-title', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), dreamTitleHandler({
+  verifyToken: token => adminAuth.verifyIdToken(token),
+  ...talkUsage('title'),
+  name: input => nameDream(input, undefined, { onSpent: spent => costs.talk(spent) }),
+}))
 app.post('/dream-chat', needs(accounts, () => Boolean(process.env.ANTHROPIC_API_KEY)), dreamChatHandler({
   verifyToken: token => adminAuth.verifyIdToken(token),
   getTier: tierOf,
@@ -428,6 +435,11 @@ registerAdminRoutes(app, {
   ...(db && { plans, guide, costs, errors }),
   keep,
   tryReading: process.env.ANTHROPIC_API_KEY ? (dream, how, onSpent) => interpretDream(dream, undefined, { guide: how, onSpent }) : undefined,
+  // The dashboard's "Add 2 pictures" for a shared dream: made and kept like the app's own
+  makePicture: !anyMakerReady() ? undefined : async (dream, uid, id) => {
+    const { url } = await makeDreamImage({ ...dream, dreamId: `${uid}:${id}` }, { imagine: d => imagineDream(d, undefined, { onSpent: spent => costs.talk(spent) }) })
+    return keepDreamImage(url, uid, id)
+  },
 })
 
 // Anything thrown that no route caught: kept with its stack, and a plain answer.

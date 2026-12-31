@@ -5,6 +5,7 @@
   background: var(--bg);
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   padding-bottom: 90px;
 }

@@ -4,7 +4,11 @@
 .dream-pictures > img { object-fit: cover; }
 .dream-pictures-making { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; font-size: 17px; color: var(--text-secondary); }
 .dream-pictures-making svg { color: var(--lamp); }
-.dream-pictures-dots { position: absolute; z-index: 1; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
-.dream-pictures-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary); transition: background 0.2s ease; }
+.dream-pictures-dots { position: absolute; z-index: 1; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 7px; padding: 6px 9px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 50%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); pointer-events: none; }
+.dream-pictures-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-secondary); transition: background 0.2s ease; }
 .dream-pictures-dots .is-on { background: var(--lamp); }
 @media (prefers-reduced-motion: reduce) { .dream-pictures { animation: none; } }
+.dream-pictures-arrow { display: none; position: absolute; z-index: 1; top: 50%; right: 12px; width: 44px; height: 44px; margin-top: -22px; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bg) 55%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--text-primary); }
+.dream-pictures-arrow.is-back { right: auto; left: 12px; transform: scaleX(-1); }
+.dream-pictures-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) and (pointer: fine) { .dream-pictures-arrow { display: grid; } }

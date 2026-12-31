@@ -6,16 +6,18 @@ import { COMMUNITY_USERS, DEMO, STORY_DREAMS } from '../data/mockCommunity'
 import type { Dream, Comment, AppNotification, FeedPost } from '../types/dream'
 import { getSharedPatterns } from '../utils/dreamConnections'
 import type { DreamCircle } from './DreamCircleScreen'
-import { setLike, fetchLikeStates, addComment, createNotification, subscribePublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed, fetchFeedPost } from '../lib/firestore'
+import { setLike, fetchLikeStates, addComment, createNotification, subscribePublicFeed, fetchPublicFeed, fetchActiveStories, fetchFollowedStories, fetchFollowingFeed, fetchPublicProfile, fetchCircleFeed, fetchFeedPost } from '../lib/firestore'
 import type { SavedPost, SaveablePost } from '../lib/savedPosts'
 import { buildStoryStrip } from '../lib/storyStrip'
 import { DreamPost, PostActions, PostAvatar, moodWord } from '../components/DreamPost'
 import { DoorMark } from '../components/DoorMark'
 import { MoodMark } from '../components/MoodMark'
+import { PostPicture } from '../components/PostPicture'
+import { PullToRefresh } from '../components/PullToRefresh'
 import { SafetyMenu } from '../components/SafetyMenu'
 import { CommentList, LikedBy, LikersSheet, usePostResponses } from '../components/PostResponses'
 import { okToShare } from '../lib/safety'
-import { dreamBackground, hasPicture, wallBackground } from '../lib/feedPicture'
+import { dreamBackground, hasPicture, morePictures, wallBackground } from '../lib/feedPicture'
 import { t, locale } from '../lib/i18n'
 
 interface SocialScreenProps {
@@ -74,6 +76,7 @@ function feedPostToCommunityDream(p: FeedPost): CommunityDream {
     title: p.title,
     text: p.transcript.slice(0, 180) + (p.transcript.length > 180 ? '…' : ''),
     visual: wallBackground(p.imageUrl, p.mood),
+    morePictures: morePictures(p.moreImages),
     mood: p.mood,
     tags: p.tags.slice(0, 3),
     likes: p.likeCount ?? 0, comments: p.commentCount ?? 0, saves: 0,
@@ -118,32 +121,34 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   const liveFeed = allFeed.filter(d => !blocked.has(d.userId))
   const circleLiveFeed = allCircleFeed.filter(d => !blocked.has(d.userId))
 
-  useEffect(() => {
-    return subscribePublicFeed(30, posts => {
-      // Real posts only; an empty feed shows the "No dreams shared yet" message
-      setLiveFeed(posts.map(feedPostToCommunityDream))
-      setWallPosts(posts)
-      setFeedLoading(false)
-    })
-  }, [])
+  // Real posts only; an empty feed shows the "No dreams shared yet" message
+  function showWall(posts: FeedPost[]) {
+    setLiveFeed(posts.map(feedPostToCommunityDream))
+    setWallPosts(posts)
+    setFeedLoading(false)
+  }
+  useEffect(() => subscribePublicFeed(30, showWall), [])
 
   // Real story strip from Firestore only (mock users shown separately). Everybody you follow
   // is asked for on their own, so their stories show however many other stories are out.
   const followingKey = [...(followingSet ?? [])].sort().join(',')
   const followersKey = [...followers].sort().join(',')
   const circleKey    = (circle?.memberIds ?? []).join(',')
-  useEffect(() => {
-    let cancelled = false
+  function loadStories(wanted = () => true) {
     const known = [...new Set([...(followingSet ?? []), ...followers])]
-    Promise.all([
+    return Promise.all([
       fetchActiveStories(currentUserId, 40).catch(() => [] as FeedPost[]),
       fetchFollowedStories(known.slice(0, 90)).catch(() => [] as FeedPost[]),
       fetchFollowingFeed(known, 60).catch(() => [] as FeedPost[]),
     ]).then(([everyone, stories, shared]) => {
-      if (cancelled) return
+      if (!wanted()) return
       setStoryPosts([...stories, ...everyone])
       setTheirPosts(shared)
     })
+  }
+  useEffect(() => {
+    let cancelled = false
+    void loadStories(() => !cancelled)
     return () => { cancelled = true }
   }, [currentUserId, followingKey, followersKey, circleKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -180,12 +185,15 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   }
 
   // Circle feed from Firestore
-  useEffect(() => {
+  async function loadCircle() {
     if (!currentUserId) return
-    fetchCircleFeed(currentUserId).then(posts => {
-      setCircleLiveFeed(posts.map(feedPostToCommunityDream))
-    }).catch(() => {})
-  }, [currentUserId])
+    await fetchCircleFeed(currentUserId).then(posts => setCircleLiveFeed(posts.map(feedPostToCommunityDream))).catch(() => {})
+  }
+  useEffect(() => { void loadCircle() }, [currentUserId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pulled down from the top: everything on this screen is asked for again
+  const screen = useRef<HTMLDivElement>(null)
+  const loadNew = () => Promise.all([fetchPublicFeed(30).then(showWall).catch(() => {}), loadStories(), loadCircle()])
 
   function submitComment() {
     const text = commentInput.trim()
@@ -230,6 +238,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
     title: d.title,
     text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
     visual: dreamBackground(d),
+    morePictures: morePictures(d.moreImages),
     mood: d.mood,
     tags: d.tags.slice(0, 3),
     likes: 0, comments: 0, saves: 0,
@@ -250,6 +259,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
       id: d.id, userId: 'me', title: d.title,
       text: d.transcript.slice(0, 120) + (d.transcript.length > 120 ? '…' : ''),
       visual: dreamBackground(d),
+      morePictures: morePictures(d.moreImages),
       mood: d.mood, tags: d.tags.slice(0, 3),
       likes: 0, comments: 0, saves: 0,
       timeAgo: t('Just now'), liked: false, saved: false,
@@ -361,7 +371,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
   }
 
   return (
-    <div className="social-screen">
+    <div className="social-screen" ref={screen}>
 
       {/* ── Main tab switch: Community / Circle ─────────── */}
       <div className="social-main-tabs">
@@ -386,6 +396,8 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
           </button>
         )}
       </div>
+
+      <PullToRefresh scroller={screen} onRefresh={loadNew} />
 
       {/* ══ COMMUNITY TAB ══════════════════════════════════ */}
       {socialTab === 'community' && (
@@ -641,7 +653,7 @@ export function SocialScreen({ onOpenStory, onOpenMyStory, onAddStory, myName, m
               const picture = el.firstElementChild!, bar = el.previousElementSibling!
               setPastPicture(picture.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom)
             }}>
-              <div className={`feed-detail-image ${picture ? 'has-picture' : ''}`} style={picture ? { background: focusDream.visual } : undefined} />
+              <div className={`feed-detail-image ${picture ? 'has-picture' : ''}`}><PostPicture key={focusDream.id} visual={focusDream.visual} more={focusDream.morePictures} /></div>
               {picture && actions}
               {picture && likedBy}
               <h2 className="feed-detail-title">{focusDream.title}</h2>
