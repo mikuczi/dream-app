@@ -1,0 +1,33 @@
+/* Two quick questions after the first dream was kept (FirstQuestionsScreen.tsx) */
+.fq-screen { position: absolute; inset: 0; background: var(--bg); color: var(--text-primary); }
+.fq-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--top) 24px calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+.fq-top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.fq-steps { display: flex; gap: 6px; }
+.fq-steps i { width: 22px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+.fq-steps i.is-on { background: var(--lamp); }
+.fq-skip { padding: 10px 0 10px 10px; font-size: 15px; font-weight: 500; color: var(--text-secondary); }
+.fq-label { margin-top: 28px; font-size: 15px; color: var(--text-secondary); }
+.fq-headline { margin-top: 10px; font-size: 38px; font-weight: 300; line-height: 1.05; letter-spacing: -0.035em; }
+.fq-opts { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+.fq-opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  text-align: left;
+  font-size: 17px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.2s ease;
+}
+.fq-opt small { display: block; margin-top: 2px; font-size: 14px; color: var(--text-secondary); }
+.fq-opt.is-on { border-color: var(--border-strong); }
+.fq-done { margin-top: auto; width: 100%; }

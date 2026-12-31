@@ -59,6 +59,9 @@ import { askTitle, type ReaderTurn } from './lib/talk'
 // Eagerly loaded (needed for auth flow)
 import { LoginScreen }          from './screens/LoginScreen'
 import { OnboardingScreen }     from './screens/OnboardingScreen'
+import { FirstDreamScreen }     from './screens/FirstDreamScreen'
+import { FirstQuestionsScreen } from './screens/FirstQuestionsScreen'
+import { forgetFirstDream, loadFirstDream, toJournalDream } from './lib/firstDream'
 import type { DreamCircle }     from './screens/DreamCircleScreen'
 
 // Screens loaded when first opened (split off from the main bundle): screens/lazyScreens.ts
@@ -124,7 +127,7 @@ function readInviteFrom(): string | null {
 
 const savedText = (title: string) => `“${title}” was saved.`
 
-type AppState = 'login' | 'onboarding' | 'app' | 'blocked'
+type AppState = 'login' | 'onboarding' | 'firstq' | 'app' | 'blocked'
 type Overlay  = 'recording' | 'several' | 'invite' | 'log' | 'settings' | 'whatsapp' | 'dreamdetail' | null
 
 
@@ -193,6 +196,8 @@ export function App() {
   })
   const [deferredInstall, setDeferredInstall]   = useState<any>(null)
   const [installSkipped,  setInstallSkipped]    = useState(false)
+  /** "I have an account" on the first-dream screen: the usual sign-in */
+  const [haveAccount, setHaveAccount] = useState(false)
 
   const [user,              setUser]              = useState<User | null>(loadUser)
   const userNameRef = useRef<string | undefined>(undefined)
@@ -521,7 +526,8 @@ export function App() {
         // Onboarded on this device, on an older build (legacy key), or on another device
         const hasOnboarded = localStorage.getItem(onboardedKey(fbUser.uid)) || localStorage.getItem(KEY_ONBOARDED) || mergedSettings.onboardedAt
         if (!hasOnboarded) {
-          setAppState('onboarding')
+          // Kept their first dream before signing up: two quick questions instead of the whole onboarding
+          setAppState(loadFirstDream() ? 'firstq' : 'onboarding')
         } else {
           localStorage.setItem(onboardedKey(fbUser.uid), '1')
           setAppState('app')
@@ -943,6 +949,22 @@ export function App() {
       handleOpenDream(dream)
     }
   }, [appState, fbUser, guest])
+
+  // The dream told before signing up (FirstDreamScreen) goes into the journal with its picture and conversation
+  useEffect(() => {
+    if (appState !== 'app' || !fbUser) return
+    const first = loadFirstDream()
+    if (!first) return
+    forgetFirstDream()
+    if (dreamsNow.current.some(d => d.id === first.id)) return
+    const dream = toJournalDream(first, newDream(first.transcript, new Date(first.createdAt)))
+    addDream(dream)
+    markDreamLogged()
+    track('dream_saved')
+    if (!dream.imageUrl && mayUseAI(false) && HAS_SERVER) void runImage(dream)
+    setActiveView('me')
+    flashToast(t('Your dream is in your journal.'))
+  }, [appState, fbUser]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function openRecording() {
     setStoredRecording(null)
@@ -1384,6 +1406,24 @@ export function App() {
         >
           {t('Sign out')}
         </button>
+      </div>
+    )
+  }
+
+  // A new visitor on the web starts with their dream, not a sign-in (the wow first, Dec 2026).
+  // Invitations, a dream from the website and the phone apps keep the sign-in screen.
+  if (appState === 'login' && !IS_NATIVE && !haveAccount && !inviteFrom && !waitingFromSite()) {
+    return (
+      <div className="app-shell">
+        <FirstDreamScreen onSignIn={fbSignIn} signInReady={configured} authError={authError} onHaveAccount={() => setHaveAccount(true)} />
+      </div>
+    )
+  }
+
+  if (appState === 'firstq') {
+    return (
+      <div className="app-shell">
+        <FirstQuestionsScreen onDone={handleOnboardingDone} />
       </div>
     )
   }

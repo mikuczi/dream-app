@@ -20,6 +20,8 @@ interface RecordingScreenProps {
   owner: string
   /** A recording from before that still waits for its words */
   stored?: KeptRecording | null
+  /** The main button, when it isn't "Save dream" (the first dream, before there is a journal) */
+  doneLabel?: string
 }
 
 const join = (...parts: string[]) => parts.map(p => p.trim()).filter(Boolean).join(' ')
@@ -28,7 +30,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 /** What is being asked over the recording, if anything */
 type Sheet = { kind: 'discard' } | { kind: 'language'; id: string; label: string } | null
 
-export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingScreenProps) {
+export function RecordingScreen({ onDone, onCancel, owner, stored, doneLabel }: RecordingScreenProps) {
   // Every second of sound also goes onto the device, until the words are in the journal
   const keeper = useRef<Keeper | null>(null)
   const voice = useVoice({ keepAudio: canTranscribe, onSound: s => keeper.current?.sound(s) })
@@ -251,7 +253,7 @@ export function RecordingScreen({ onDone, onCancel, owner, stored }: RecordingSc
             ) : !writing && (
               <>
                 {phase === 'paused' && <button className="btn-quiet" onClick={() => void carryOn()}>{t('Continue')}</button>}
-                <button className="btn-primary" onClick={() => void save()} disabled={!(said || (recording && soundHeard))}>{t('Save dream')}</button>
+                <button className="btn-primary" onClick={() => void save()} disabled={!(said || (recording && soundHeard))}>{doneLabel ?? t('Save dream')}</button>
               </>
             )}
           </footer>

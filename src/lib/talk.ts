@@ -104,7 +104,7 @@ function readAnalysis(raw: unknown): DreamAnalysis | undefined {
 /**
  * The reader's next line in the dream chat. With no messages it opens the conversation (and names the dream).
  */
-export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | undefined, messages: DreamChatMessage[]): Promise<ReaderTurn> {
+export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | undefined, messages: DreamChatMessage[], voice?: 'dream'): Promise<ReaderTurn> {
   // A reading card is the reader's turn too: it is sent as a short line, so the conversation keeps taking turns
   const lines = messages
     .map(m => (m.school && !m.text.trim() ? { ...m, text: `(The ${m.school} reading was shown here.)` } : m))
@@ -123,6 +123,8 @@ export async function talkAboutDream(dream: Dream, dreamer: DreamerForReading | 
     messages: lines.slice(-20).map(m => (m.analysis ? { role: m.role, text: analysisText(m), analysis: true } : { role: m.role, text: m.text })),
     cards: true,
     ...(lines.length ? {} : { start: true }),
+    // The first dream, before there is an account: the dream answers itself, in the first person
+    ...(voice && { voice }),
   }
   const r = await post<Record<string, unknown>>('/dream-chat', body)
   if (typeof r.reply !== 'string' || !r.reply.trim()) throw new ReadingError('server_error', message('server_error'))

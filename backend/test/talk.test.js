@@ -137,6 +137,14 @@ test('the real calls go to Claude with the right system and shape', async () => 
   assert.equal(open.title, 'The Key')
   assert.ok(seen[2].output_config.format.schema.properties.title)
   assert.match(seen[2].system, /Open the conversation/)
+  assert.doesNotMatch(seen[2].system, /you ARE the dream/, 'the reader speaks unless the dream is asked to')
+  await talkToDream(cleanChat({ dream: DREAM, messages: [], start: true, voice: 'dream' }), client)
+  assert.match(seen[3].system, /you ARE the dream[\s\S]*Open the conversation/)
+})
+
+test('only "dream" is a voice: anything else leaves the reader as it is', () => {
+  assert.equal(cleanChat({ dream: DREAM, messages: [], start: true, voice: 'dream' }).voice, 'dream')
+  assert.equal(cleanChat({ dream: DREAM, messages: [], start: true, voice: 'pirate' }).voice, undefined)
 })
 
 test('a reading through one school asks for that lens only, and uses what they said in the chat', async () => {
