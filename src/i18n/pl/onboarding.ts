@@ -454,4 +454,14 @@ export const PL_ONBOARDING: Record<string, string> = {
   'Record your first dream to see your weekly digest.': 'Nagraj pierwszy sen, żeby zobaczyć tygodniowy przegląd.',
   "Say it out loud or write it down, before it fades. Every dream stays private until you share it.": "Powiedz to na głos albo zapisz, zanim zblednie. Każdy sen zostaje prywatny, dopóki go nie udostępnisz.",
   "Dreams fade within minutes. For a notification, add this app to your Home Screen first (Share, then Add to Home Screen). Until then your calendar can ask you.": "Sny bledną w kilka minut. Żeby dostać powiadomienie, najpierw dodaj aplikację do ekranu początkowego (Udostępnij, potem Do ekranu początkowego). Do tego czasu może pytać cię kalendarz.",
+  // ── Onboarding fixes, 31 Dec 2026 ──
+  'You told me already: {facts}.': 'Już mi to mówiłeś: {facts}.',
+  'the dream that comes back': 'sen, który wraca',
+  'what’s on your mind': 'co cię zajmuje',
+  'Step {n} of {all}': 'Krok {n} z {all}',
+  'Set-up': 'Konfiguracja',
+  'Continue setting up': 'Dokończ konfigurację',
+  'Go through set-up again': 'Przejdź konfigurację jeszcze raz',
+  'Pick up where you left off. What you already answered is kept.': 'Zacznij tam, gdzie skończyłeś. To, na co już odpowiedziałeś, zostaje.',
+  'Your answers are kept. Change any of them.': 'Twoje odpowiedzi zostają. Możesz zmienić każdą.',
 }

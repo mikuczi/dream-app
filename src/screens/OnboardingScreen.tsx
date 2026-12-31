@@ -28,6 +28,19 @@ export interface OnboardingResult {
   imageStyle?: string
   /** The portrait from the fortune-teller conversation (lib/dreamerProfile) */
   profile?: DreamerProfile
+  /** Left with "Skip" on this step: Settings offers to go on from here. Null = finished. */
+  left?: StepId | null
+}
+
+/** What was answered before, to go on with a set-up that was skipped halfway */
+export interface OnboardingResume {
+  username?: string
+  dob?: string
+  profile?: DreamerProfile
+  recall?: number
+  imageStyle?: string
+  /** The step it was left at */
+  at?: StepId | null
 }
 
 interface OnboardingScreenProps {
@@ -41,9 +54,11 @@ interface OnboardingScreenProps {
   offerWhatsApp?: boolean
   /** Reserves the username; returns 'ok', 'taken', 'invalid' or 'offline' */
   claimUsername?: (name: string) => Promise<'ok' | 'taken' | 'invalid' | 'offline'>
+  /** Going on from Settings: starts after the welcome, at the first step still open, with the answers given before */
+  resume?: OnboardingResume
 }
 
-type StepId = 'welcome' | 'name' | 'oracle' | 'recall' | 'style' | 'whatsapp' | 'ready'
+export type StepId = 'welcome' | 'name' | 'oracle' | 'recall' | 'style' | 'whatsapp' | 'ready'
 
 /** From an eye that sleeps to one that is wide open */
 const RECALL = [
@@ -70,7 +85,7 @@ function Option({ on, onClick, label, sub, multi, delay }: { on: boolean; onClic
   )
 }
 
-export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, offerWhatsApp = true, claimUsername }: OnboardingScreenProps) {
+export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAccount, suggestedUsername, offerWhatsApp = true, claimUsername, resume }: OnboardingScreenProps) {
   const steps = useMemo<StepId[]>(
     () => ['welcome', ...(hasAccount ? ['name' as const] : []), 'oracle', 'recall', ...(canChooseStyle ? ['style' as const] : []),
       // The wake-up time is no longer asked here: on the web its calendar file opened an empty tab mid-setup.
@@ -78,17 +93,28 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
       ...(offerWhatsApp ? ['whatsapp' as const] : []), 'ready'],
     [hasAccount, offerWhatsApp],
   )
-  const [index, setIndex] = useState(0)
+  // Going on from Settings: the first step not answered yet, from where it was left (never the welcome again)
+  const [index, setIndexNow] = useState(() => {
+    if (!resume) return 0
+    const open = (s: StepId) => s === 'name' ? !(resume.username ?? suggestedUsername) : s === 'oracle' ? !resume.profile?.lens
+      : s === 'recall' ? resume.recall === undefined : s === 'style' ? !resume.imageStyle : s === 'whatsapp' || s === 'ready'
+    const from = Math.max(1, resume.at ? steps.indexOf(resume.at) : 1)
+    const firstOpen = steps.findIndex((s, i) => i >= 1 && open(s))
+    return Math.max(1, Math.min(from, firstOpen < 0 ? steps.length - 1 : firstOpen))
+  })
+  /** The furthest step reached: the dots up to it take you back (people tap them to go back) */
+  const [furthest, setFurthest] = useState(index)
+  const setIndex = (i: number) => { setIndexNow(i); setFurthest(f => Math.max(f, i)) }
   const [leaving, setLeaving] = useState<{ step: StepId; key: number } | null>(null)
   const step = steps[index]
 
-  const [username, setUsername] = useState(suggestedUsername ?? '')
+  const [username, setUsername] = useState(resume?.username ?? suggestedUsername ?? '')
   const [nameError, setNameError] = useState('')
   const [checking, setChecking] = useState(false)
-  const [recall, setRecall] = useState<number | null>(null)
-  const [profile, setProfile] = useState<DreamerProfile | undefined>()
-  const [imageStyle, setImageStyle] = useState<string | undefined>()
-  const [dob, setDob] = useState('')
+  const [recall, setRecall] = useState<number | null>(resume?.recall ?? null)
+  const [profile, setProfile] = useState<DreamerProfile | undefined>(resume?.profile)
+  const [imageStyle, setImageStyle] = useState<string | undefined>(resume?.imageStyle)
+  const [dob, setDob] = useState(resume?.dob ?? '')
   const [whatsapp, setWhatsapp] = useState<boolean | null>(null)
   const [installing, setInstalling] = useState(false)
 
@@ -105,9 +131,11 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
     setIndex(to)
   }
 
-  function finish() {
+  /** Done, or left with Skip on a step (`left`), keeping every answer given so far */
+  function finish(left: StepId | null = null) {
     haptic('success')
     onDone({
+      left,
       username: hasAccount && /^[a-z0-9_]{2,20}$/.test(username) ? username : undefined,
       recall: recall ?? undefined,
       imageStyle,
@@ -137,7 +165,8 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   const cta: { label: string; primary: boolean } = (() => {
     switch (step) {
       case 'welcome':   return { label: t('Set up my journal'), primary: true }
-      case 'name':      return username ? { label: checking ? t('Checking') : t('Continue'), primary: true } : { label: t('Skip for now'), primary: false }
+      // No "Skip for now": people tapped it to accept their name (Miki, 31 Dec 2026)
+      case 'name':      return { label: checking ? t('Checking') : t('Continue'), primary: Boolean(username) }
       case 'recall':    return recall === null ? { label: t('Not sure'), primary: false } : { label: t('Continue'), primary: true }
       case 'oracle':    return { label: t('Continue'), primary: true }
       case 'style':     return imageStyle ? { label: t('Continue'), primary: true } : { label: t('Decide later'), primary: false }
@@ -255,7 +284,7 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
   if (step === 'oracle') {
     return (
       <div className="ob">
-        <OracleTalk initial={profile} dob={dob} onExit={() => go(index + 1)} onBack={() => go(index - 1)}
+        <OracleTalk initial={profile} dob={dob} resume={Boolean(resume)} onExit={() => go(index + 1)} onBack={() => go(index - 1)}
           onSkip={keepPortrait} onDone={keepPortrait} />
       </div>
     )
@@ -269,10 +298,18 @@ export function OnboardingScreen({ onDone, deferredPrompt, installSkipped, hasAc
         <button className="ob-back" onClick={() => go(index - 1)} style={{ visibility: index > 0 ? 'visible' : 'hidden' }} aria-label={t('Back')}>
           <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><path d="M13.5 4L6.5 11l7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <span className="ob-progress" role="progressbar" aria-label={t('Setup')} aria-valuemin={0} aria-valuemax={steps.length - 1} aria-valuenow={index}>
-          <i style={{ transform: `scaleX(${Math.max(0.04, index / (steps.length - 1))})` }} />
-        </span>
-        <button className="ob-skip" onClick={finish} style={{ visibility: step !== 'ready' ? 'visible' : 'hidden' }}>{t('Skip')}</button>
+        {/* One dot per step: the ones already reached take you back there */}
+        <ol className="ob-dots" aria-label={t('Setup')}>
+          {steps.map((s, i) => (
+            <li key={s}>
+              <button type="button" className={`ob-dot ${i < index ? 'is-done' : ''} ${i === index ? 'is-here' : ''}`} disabled={i > furthest || i === index}
+                aria-current={i === index ? 'step' : undefined} aria-label={t('Step {n} of {all}', { n: i + 1, all: steps.length })}
+                onClick={() => { haptic('selection'); go(i) }} />
+            </li>
+          ))}
+        </ol>
+        {/* No Skip on the name: people tapped it to accept, and left the whole set-up (Miki, 31 Dec 2026) */}
+        <button className="ob-skip" onClick={() => finish(step)} style={{ visibility: step !== 'ready' && step !== 'name' ? 'visible' : 'hidden' }}>{t('Skip')}</button>
       </header>
 
       <div className="ob-stage-wrap">
