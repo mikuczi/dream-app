@@ -84,31 +84,45 @@ async function cacheFirst(request, cacheName) {
   return res
 }
 
-// ── Push notifications ───────────────────────────────────────
+// ── Push notifications (backend/webPush.js) ──────────────────
+// The server sends { title, body, url, tag }. Tapping opens the app at that screen:
+// /?reminder=1 opens recording. An app that is already open is focused and told instead.
 self.addEventListener('push', e => {
-  const data = e.data?.json() ?? {
-    title: 'Speak with Dreams',
-    body: 'Did you dream last night? Log it now.',
-  }
+  let data = {}
+  try { data = e.data ? e.data.json() : {} } catch { data = { body: e.data && e.data.text() } }
+  const title = data.title || 'Speak with Dreams'
   e.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
+    self.registration.showNotification(title, {
+      body: data.body || 'Did you dream last night? Say it before it fades.',
       icon: '/pwa-192x192.png',
       badge: '/pwa-64x64.png',
-      tag: 'dream-reminder',
+      tag: data.tag || 'dream-reminder',
       renotify: true,
+      data: { url: data.url || '/?reminder=1', tag: data.tag || 'dream-reminder' },
     })
   )
 })
 
 self.addEventListener('notificationclick', e => {
   e.notification.close()
+  const scope = new URL(self.registration.scope)
+  // The app lives at / on app.speakwithdreams.com and at /app on the older address
+  const home = self.location.hostname === 'app.speakwithdreams.com' ? '/' : '/app'
+  const wanted = new URL((e.notification.data && e.notification.data.url) || '/?reminder=1', scope.origin)
+  const target = new URL(home + wanted.search, scope.origin).href
+  const reminder = wanted.searchParams.get('reminder') === '1'
   e.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then(clients => {
-        if (clients.length) return clients[0].focus()
-        return self.clients.openWindow('/')
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
+      const app = clients.find(c => {
+        const p = new URL(c.url).pathname
+        return home === '/' ? !/^\/(site|learn|blog|dreams|academy|reading|course|privacy|terms|support)(\/|$)/.test(p) : p.startsWith('/app')
       })
+      if (app) {
+        await app.focus()
+        if (reminder) app.postMessage({ type: 'dream-reminder-open' })
+        return
+      }
+      return self.clients.openWindow(target)
+    })
   )
 })

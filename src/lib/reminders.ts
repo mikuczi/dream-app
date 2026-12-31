@@ -3,13 +3,15 @@ import { Capacitor } from '@capacitor/core'
 import {
   DEFAULT_REMINDERS, REMINDER_LINES, upcomingReminderDates, type ReminderPrefs,
 } from '../utils/reminderSchedule'
+import { enableWebPush, onWebReminderOpened, openedFromReminder, syncWebPush, webPushState } from './webPush'
 
 const KEY = 'dj_reminders'
 const KEY_LAST = 'dj_last_logged'
 const BASE_ID = 7000 // our reminders use ids 7000–7099
 const NATIVE = Capacitor.isNativePlatform()
 
-export type NotifPermission = 'granted' | 'denied' | 'prompt' | 'unsupported'
+/** needs-home-screen: an iPhone in Safari, where notifications only exist once the app is on the Home Screen */
+export type NotifPermission = 'granted' | 'denied' | 'prompt' | 'unsupported' | 'needs-home-screen'
 
 export function loadReminderPrefs(): ReminderPrefs {
   try {
@@ -45,7 +47,7 @@ async function plugin() {
 }
 
 export async function notificationPermission(): Promise<NotifPermission> {
-  if (!NATIVE) return 'unsupported'
+  if (!NATIVE) return webPushState()
   try {
     const { display } = await (await plugin()).ln.checkPermissions()
     return display === 'granted' ? 'granted' : display === 'denied' ? 'denied' : 'prompt'
@@ -53,8 +55,9 @@ export async function notificationPermission(): Promise<NotifPermission> {
 }
 
 /** Shows iOS's "Allow notifications?" prompt. Only call this from a tap. */
-export async function askNotificationPermission(): Promise<boolean> {
-  if (!NATIVE) return false
+export async function askNotificationPermission(prefs: ReminderPrefs = loadReminderPrefs()): Promise<boolean> {
+  // On the web: the browser's prompt, then this browser is subscribed for push (lib/webPush.ts)
+  if (!NATIVE) return enableWebPush(prefs.frequency === 'off' ? { ...prefs, frequency: 'daily' } : prefs, lastLoggedAt())
   try {
     const { display } = await (await plugin()).ln.requestPermissions()
     return display === 'granted'
@@ -66,7 +69,8 @@ export async function askNotificationPermission(): Promise<boolean> {
  * Never asks for permission itself.
  */
 export async function applyReminders(prefs: ReminderPrefs = loadReminderPrefs()): Promise<'scheduled' | 'off' | 'no-permission' | 'unsupported'> {
-  if (!NATIVE) return 'unsupported'
+  // On the web the server sends them; it only needs the choice and the last recorded day
+  if (!NATIVE) return syncWebPush(prefs, lastLoggedAt()).catch(() => 'unsupported' as const)
   try {
     const { ln } = await plugin()
     const pending = await ln.getPending()
@@ -93,7 +97,11 @@ export async function applyReminders(prefs: ReminderPrefs = loadReminderPrefs())
 
 /** Runs the callback when someone opens the app from a reminder. Returns an unsubscribe. */
 export function onReminderOpened(cb: () => void): () => void {
-  if (!NATIVE) return () => {}
+  if (!NATIVE) {
+    // Opened from a web push: either a fresh window (?reminder=1) or a message to the open app
+    if (openedFromReminder()) setTimeout(cb, 0)
+    return onWebReminderOpened(cb)
+  }
   let remove: (() => void) | null = null
   let cancelled = false
   plugin().then(({ ln }) => ln.addListener('localNotificationActionPerformed', e => {

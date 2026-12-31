@@ -453,4 +453,5 @@ export const PL_ONBOARDING: Record<string, string> = {
   'Dream tip': 'Rada na sen',
   'Record your first dream to see your weekly digest.': 'Nagraj pierwszy sen, żeby zobaczyć tygodniowy przegląd.',
   "Say it out loud or write it down, before it fades. Every dream stays private until you share it.": "Powiedz to na głos albo zapisz, zanim zblednie. Każdy sen zostaje prywatny, dopóki go nie udostępnisz.",
+  "Dreams fade within minutes. For a notification, add this app to your Home Screen first (Share, then Add to Home Screen). Until then your calendar can ask you.": "Sny bledną w kilka minut. Żeby dostać powiadomienie, najpierw dodaj aplikację do ekranu początkowego (Udostępnij, potem Do ekranu początkowego). Do tego czasu może pytać cię kalendarz.",
 }

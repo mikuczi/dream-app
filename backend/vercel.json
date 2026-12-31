@@ -1,4 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "schedules": {
+    "web-push-reminders": {
+      "schedule": "*/15 * * * *",
+      "path": "/push/cron",
+      "requestMethod": "POST"
+    }
+  }
 }

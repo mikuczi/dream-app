@@ -292,7 +292,7 @@ export async function deleteAccount({ db, adminAuth, FieldValue, forgetPictures 
 
   await forgetInvites(db, uid)
   const pictures = await forgetPictures(uid)
-  for (const counter of ['image_usage', 'transcribe_usage', 'app_activity', 'app_errors', 'analytics_batches']) {
+  for (const counter of ['image_usage', 'transcribe_usage', 'app_activity', 'app_errors', 'analytics_batches', 'web_push']) {
     await deleteRefs(db, (await db.collection(counter).where('uid', '==', uid).select().get()).docs.map(d => d.ref))
   }
   await deleteRefs(db, [db.collection('app_seen').doc(uid), db.collection('plan_grants').doc(uid)])

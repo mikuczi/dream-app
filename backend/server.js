@@ -31,7 +31,7 @@ import { forgetDreamImages, keepDreamImage } from './keepImage.js'
 import { createPipeline, makeLinkCode, CODE_TTL_MS } from './whatsappPipeline.js'
 import { getAllDreams } from './db.js'
 import { sendMessage } from './whatsapp.js'
-import { registerAdminRoutes, deleteAccount } from './adminRoutes.js'
+import { registerAdminRoutes, deleteAccount, roleFromClaims } from './adminRoutes.js'
 import { createInvites } from './invites.js'
 import { closeOwnAccount } from './ownAccount.js'
 import { appleVerifiers, createApple } from './apple.js'
@@ -42,6 +42,8 @@ import { createGuide } from './readingGuide.js'
 import { createPlans } from './plans.js'
 import { createPlanRoute } from './planRoute.js'
 import { createErrors, watchAnswers } from './errors.js'
+import { createWebPush } from './webPush.js'
+import webpushLib from 'web-push'
 
 const {
   WHATSAPP_VERIFY_TOKEN,
@@ -134,6 +136,27 @@ const apple = db && createApple({
   verifiers: appleVerifiers({ appAppleId: process.env.APPLE_APP_ID }),
   verifyToken: async token => verifyToken(token),
 })
+// ── Web push (backend/webPush.js): reminders for the web app on desktop, Android and Home Screen iPhones ──
+const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY?.trim()
+const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY?.trim()
+if (VAPID_PUBLIC && VAPID_PRIVATE) webpushLib.setVapidDetails(process.env.VAPID_SUBJECT?.trim() || 'https://speakwithdreams.com', VAPID_PUBLIC, VAPID_PRIVATE)
+const push = db && createWebPush({
+  db,
+  verifyToken: token => verifyToken(token),
+  isAdmin: decoded => roleFromClaims(decoded) === 'admin',
+  send: (subscription, payload) => webpushLib.sendNotification(subscription, payload, { TTL: 4 * 60 * 60, urgency: 'high' }),
+  publicKey: VAPID_PUBLIC && VAPID_PRIVATE ? VAPID_PUBLIC : null,
+  cronSecret: process.env.CRON_SECRET?.trim(),
+})
+const pushReady = (req, res, next) => (push && VAPID_PRIVATE ? next() : res.status(503).json({ error: 'try_again' }))
+app.get('/push/key', pushReady, (req, res) => push.key(req, res))
+app.post('/push/subscribe', pushReady, (req, res) => push.subscribe(req, res))
+app.post('/push/unsubscribe', pushReady, (req, res) => push.unsubscribe(req, res))
+app.post('/push/test', pushReady, (req, res) => push.test(req, res))
+// Vercel Schedules calls this every 15 minutes (vercel.json), with CRON_SECRET
+app.post('/push/cron', pushReady, (req, res) => push.cron(req, res))
+app.get('/push/cron', pushReady, (req, res) => push.cron(req, res))
+
 app.post('/apple/purchase', (req, res) => apple ? apple.purchase(req, res) : res.status(503).json({ error: 'try_again' }))
 app.post('/apple/notifications', (req, res) => apple ? apple.notifications(req, res) : res.status(503).json({ error: 'try_again' }))
 

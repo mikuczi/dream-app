@@ -5,6 +5,7 @@ import './SettingsScreen.css'
 import type { User } from '../types/dream'
 import type { UserSettings } from '../lib/userSettings'
 import { askNotificationPermission, notificationPermission, type NotifPermission } from '../lib/reminders'
+import { isIOS, sendTestPush } from '../lib/webPush'
 import type { ReminderFrequency } from '../utils/reminderSchedule'
 import { calendarLink, CALENDAR_FILE, clock } from '../lib/wakeCalendar'
 import { getZodiacSign } from '../utils/astro'
@@ -110,6 +111,8 @@ export function SettingsScreen({
   user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onPortrait, onReplayOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
+  const [asking, setAsking] = useState(false)
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent' | 'none' | 'failed'>('idle')
   const [username, setUsername] = useState(user?.username ?? '')
   const [nameState, setNameState] = useState<'idle' | 'saving' | 'saved' | ProfileResult>('idle')
   const [dob, setDob] = useState(user?.dob ?? settings.dob ?? '')
@@ -134,9 +137,17 @@ export function SettingsScreen({
   }
 
   async function allowNotifications() {
-    const ok = await askNotificationPermission()
-    setPermission(ok ? 'granted' : 'denied')
+    setAsking(true)
+    const ok = await askNotificationPermission(reminders)
+    setAsking(false)
+    // On the web a "no" can also be a closed prompt; ask the browser what it really is now
+    setPermission(ok ? 'granted' : NATIVE ? 'denied' : await notificationPermission())
     if (ok) onChangeSettings({ ...settings, reminders: { ...reminders } })
+  }
+
+  async function testNotification() {
+    setTestState('sending')
+    setTestState(await sendTestPush())
   }
 
   async function saveUsername() {
@@ -159,19 +170,27 @@ export function SettingsScreen({
     void onChangeProfile({ dob: value })
   }
 
-  const reminderNote = !NATIVE
-    ? (reminders.frequency === 'off'
-      ? t('Reminders arrive through the iPhone app. Your choice is saved to your account.')
-      : t('On the web your phone’s calendar asks you. Add it once, and again if you change the time.'))
-    : reminders.frequency === 'off'
-      ? t('No reminders. Open the app whenever you like.')
-      : permission === 'granted'
-        ? (reminders.frequency === 'daily'
-          ? t('Every morning at this time, except on days you have already recorded.')
-          : t('Every third morning, counted from the last dream you recorded.'))
-        : permission === 'denied'
-          ? t('Notifications are turned off for this app. Turn them on in iPhone Settings → {app} → Notifications.', { app: NATIVE ? 'Dreams' : 'Speak with Dreams' })
-          : null
+  // The web app has push now; only browsers without it (and iPhones outside the Home Screen) still use the calendar
+  const webPush = !NATIVE && permission !== 'unsupported' && permission !== 'needs-home-screen'
+  const reminderNote = reminders.frequency === 'off'
+    ? (permission === 'needs-home-screen'
+      ? t('On iPhone, reminders come once the app is on your Home Screen: tap Share, then Add to Home Screen, and open it from there.')
+      : t('No reminders. Open the app whenever you like.'))
+    : permission === 'granted'
+      ? (reminders.frequency === 'daily'
+        ? t('Every morning at this time, except on days you have already recorded.')
+        : t('Every third morning, counted from the last dream you recorded.'))
+      : permission === 'denied'
+        ? (NATIVE
+          ? t('Notifications are turned off for this app. Turn them on in iPhone Settings → {app} → Notifications.', { app: 'Dreams' })
+          : isIOS()
+            ? t('Notifications are turned off for this app. Turn them on in iPhone Settings → {app} → Notifications.', { app: 'Speak with Dreams' })
+            : t('Notifications are blocked for this site. Allow them in your browser’s site settings, then come back here.'))
+        : permission === 'needs-home-screen'
+          ? t('On iPhone, notifications work once the app is on your Home Screen (iOS 16.4 or newer): tap Share, then Add to Home Screen, and open it from there. Until then your calendar can ask you.')
+          : permission === 'unsupported' && !NATIVE
+            ? t('On the web your phone’s calendar asks you. Add it once, and again if you change the time.')
+            : null
 
   return (
     <div className="settings-screen screen">
@@ -265,13 +284,24 @@ export function SettingsScreen({
               <input className="st-time" type="time" value={reminders.time} onChange={e => e.target.value && setReminders({ time: e.target.value })} aria-label={t('Reminder time')} />
             </Row>
           )}
-          {!NATIVE && reminders.frequency !== 'off' && (
+          {!webPush && !NATIVE && reminders.frequency !== 'off' && (
             <Row label={t('Add it to my calendar')} sub={t('Ask me at {time}', { time: clock(reminders.time) })}>
               <a className="st-forget st-calendar" href={calendarLink(reminders.time, reminders.frequency)} download={CALENDAR_FILE}>{t('Add')}</a>
             </Row>
           )}
-          {NATIVE && reminders.frequency !== 'off' && permission === 'prompt' && (
-            <Row label={t('Allow notifications')} sub={t('iPhone asks once')} onClick={() => void allowNotifications()} />
+          {reminders.frequency !== 'off' && permission === 'prompt' && (
+            <Row label={t('Allow notifications')}
+              sub={asking ? t('Waiting for your answer…') : NATIVE || isIOS() ? t('iPhone asks once') : t('Your browser asks once')}
+              onClick={() => { if (!asking) void allowNotifications() }} />
+          )}
+          {webPush && reminders.frequency !== 'off' && permission === 'granted' && (
+            <Row label={t('Send a test notification')}
+              sub={testState === 'sending' ? t('Sending…')
+                : testState === 'sent' ? t('Sent. It should arrive in a few seconds.')
+                : testState === 'none' ? t('This browser isn’t signed up yet. Pick the time again.')
+                : testState === 'failed' ? t('Could not send right now. Try again in a moment.')
+                : t('To see how the morning question arrives')}
+              onClick={() => { if (testState !== 'sending') void testNotification() }} />
           )}
         </Group>
 
