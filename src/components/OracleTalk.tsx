@@ -10,9 +10,9 @@ import { mayUseAI } from '../lib/aiPermission'
 import { t } from '../lib/i18n'
 import {
   ORACLE_STEPS, BORN_READS, ORDER_READS, THEME_LABELS, LENS_LABELS, LENSES, THEMES,
-  signOf, parseBirthday, parseBornWhen, parseBirthOrder, parseThemes, localFollowUp, factsFromWords, fillFacts, confirmLine,
+  signOf, parseBirthday, parseBornWhen, parseBirthOrder, parseThemes, localFollowUp, factsFromWords, fillFacts, confirmLine, firstOpenStep, sayDate,
   portraitLights, portraitReading, remarkAfter, SIGN_GLYPH, signName,
-  type DreamerProfile, type BornWhen, type BirthOrder, type WordsFacts, type DreamTheme,
+  type DreamerProfile, type BornWhen, type BirthOrder, type WordsFacts, type DreamTheme, type OracleStepId,
 } from '../lib/dreamerProfile'
 import type { OracleFacts } from '../lib/talk'
 
@@ -29,6 +29,8 @@ interface Props {
   onBack?: () => void
   /** The AI follow-up after "tell me about yourself"; without a server a reader's question from the app is used */
   canAsk?: boolean
+  /** Start at the first question not answered yet (going on with a set-up left halfway) */
+  resume?: boolean
 }
 
 const d = (ms: number) => ({ '--d': `${ms}ms` } as CSSProperties)
@@ -38,15 +40,40 @@ const BORN_SHORT: Record<BornWhen, string> = { morning: 'Morning', afternoon: 'A
 const today = () => new Date().toISOString().slice(0, 10)
 /** How long a spoken answer stays on screen before the next question comes */
 const AFTER_VOICE = 1100
+/** Which question each light of the portrait opens (the lights at the top are tappable: people use them to go back) */
+const LIGHT_STEP: Record<string, OracleStepId> = { sign: 'birthday', bornWhen: 'bornWhen', birthOrder: 'birthOrder', about: 'about', onMind: 'onMind', recurring: 'recurring', lens: 'lens' }
+const stepAt = (id: OracleStepId) => ORACLE_STEPS.findIndex(x => x.id === id)
+/** The facts in a profile, to fill another with */
+const factsOf = (p: DreamerProfile): WordsFacts => ({ bornWhen: p.bornWhen, bornAt: p.bornAt, bornPlace: p.bornPlace, birthOrder: p.birthOrder, themes: p.themes, recurring: p.recurring, onMind: p.onMind })
+/** A question answered before it came, said back in a few words: "12 March 1990", "the firstborn" */
+function toldLine(id: OracleStepId, p: DreamerProfile, dob: string): string {
+  switch (id) {
+    case 'birthday':   return signOf(dob) ? sayDate(dob) : ''
+    case 'bornWhen':   return p.bornWhen && p.bornWhen !== 'unknown' ? t(BORN_READS[p.bornWhen].label).toLowerCase() : ''
+    case 'birthOrder': return p.birthOrder ? t(ORDER_READS[p.birthOrder].label).toLowerCase() : ''
+    case 'recurring':  return p.recurring ? t('the dream that comes back') : ''
+    case 'themes':     return p.themes?.length ? p.themes.map(x => t(THEME_LABELS[x]).toLowerCase()).join(', ') : ''
+    case 'onMind':     return p.onMind ? t('what’s on your mind') : ''
+    default:           return ''
+  }
+}
 
 /**
  * The fortune teller: one question at a time, answered by voice (or typed), with a portrait of you
  * that lights up as you answer. After "tell me about yourself" the AI asks its own follow-up.
  */
-export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit, onSkip, onBack = onExit, canAsk = Boolean(import.meta.env.VITE_BACKEND_URL) }: Props) {
+export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit, onSkip, onBack = onExit, canAsk = Boolean(import.meta.env.VITE_BACKEND_URL), resume = false }: Props) {
   const [p, setP] = useState<DreamerProfile>(initial)
   const [dob, setDob] = useState(initialDob)
-  const [index, setIndex] = useState(0)
+  // Going on with a set-up left halfway: the questions answered then are not asked again
+  const [index, setIndexNow] = useState(() => {
+    if (!resume || !initial.about) return 0
+    const open = firstOpenStep(2, initial, initialDob)
+    return open < 0 ? ORACLE_STEPS.length - 1 : open
+  })
+  /** The furthest question reached: its light, and every one before it, can be tapped to go back */
+  const [furthest, setFurthest] = useState(index)
+  const setIndex = (i: number) => { setIndexNow(i); setFurthest(f => Math.max(f, i)) }
   const [remark, setRemark] = useState('')
   const [followUp, setFollowUp] = useState(initial.more?.q ?? '')
   const [thinking, setThinking] = useState(false)
@@ -105,20 +132,32 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
 
   /** What an open answer already said about later questions (a birthday, born at night, the firstborn, a dream that
    * comes back) fills them in, never over an answer */
-  function withFacts(now: DreamerProfile, ai?: OracleFacts): DreamerProfile {
-    if (step.kind !== 'open') return now
+  function withFacts(now: DreamerProfile, ai?: OracleFacts): { profile: DreamerProfile; born: string } {
+    if (step.kind !== 'open') return { profile: now, born: dob }
     const said = factsFromWords([draft, liveWords].join(' '))
     // The AI read the whole answer: where it heard something, it knows better than the word rules
     const heard: WordsFacts = ai ? { ...said, ...ai, themes: ai.themes?.filter((x): x is DreamTheme => THEMES.includes(x as DreamTheme)) ?? said.themes } : said
     const born = heard.dob && signOf(heard.dob) && heard.dob <= today() ? heard.dob : undefined
-    if (born && !signOf(initialDob) && (ai || !signOf(dob))) setDob(born)
-    return fillFacts(now, heard)
+    const newDob = born && !signOf(initialDob) && (ai || !signOf(dob)) ? born : dob
+    if (newDob !== dob) setDob(newDob)
+    return { profile: fillFacts(now, heard), born: newDob }
+  }
+
+  /** Moves on to the next question that still has to be asked. What was already said is not asked again:
+   * the reader says what it heard instead, and its light is lit (tap it to change the answer). */
+  function moveTo(from: number, now: DreamerProfile, born: string, remarkNow: string) {
+    const open = firstOpenStep(from, now, born)
+    const to = open < 0 ? ORACLE_STEPS.length : open
+    const skipped = ORACLE_STEPS.slice(from, to).map(x => toldLine(x.id, now, born)).filter(Boolean)
+    setRemark([remarkNow, skipped.length ? t('You told me already: {facts}.', { facts: skipped.join(', ') }) : ''].filter(Boolean).join(' '))
+    if (to >= ORACLE_STEPS.length) { setIndex(ORACLE_STEPS.length - 1); setRevealed(true); haptic('success'); return }
+    setIndex(to)
   }
 
   async function next() {
     haptic(answered ? 'light' : 'selection')
     const before = withDraft()
-    const now = withFacts(before)
+    const { profile: now, born } = withFacts(before)
     setP(now)
     if (step.id === 'about') {
       // The reader thinks for a moment and asks about what you said
@@ -135,19 +174,31 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
         } catch { /* the app's own question is fine */ }
         if (n !== asked.current) return
         setThinking(false)
-        // The questions it heard answered are checked, not asked again
-        if (said.facts) setP(withFacts(before, said.facts))
+        // The questions it heard answered are not asked again
+        if (said.facts) {
+          const ai = withFacts(before, said.facts)
+          setP(ai.profile)
+          setFollowUp(said.question)
+          setRemark(said.remark)
+          setIndex(1)
+          aheard.current = ai
+          return
+        }
       }
       setFollowUp(said.question)
-      setRemark(now.about ? said.remark : t('Shy. That’s all right, I’ll ask.'))
       // Nothing said: a follow-up has nothing to follow
-      setIndex(now.about ? 1 : 2)
+      if (now.about) { setRemark(said.remark); setIndex(1); aheard.current = { profile: now, born }; return }
+      moveTo(2, now, born, t('Shy. That’s all right, I’ll ask.'))
       return
     }
-    setRemark(remarkAfter(step.id, now, dob))
-    if (index + 1 >= ORACLE_STEPS.length) { setRevealed(true); haptic('success'); return }
-    setIndex(index + 1)
+    // After the follow-up, the facts heard in "tell me about yourself" count too
+    const known = step.id === 'more' && aheard.current ? { profile: fillFacts(now, factsOf(aheard.current.profile)), born: signOf(born) ? born : aheard.current.born } : { profile: now, born }
+    if (known.profile !== now) setP(known.profile)
+    if (known.born !== born) setDob(known.born)
+    moveTo(index + 1, known.profile, known.born, remarkAfter(step.id, known.profile, known.born))
   }
+  /** What "tell me about yourself" told, kept for after the follow-up */
+  const aheard = useRef<{ profile: DreamerProfile; born: string } | null>(null)
 
   nextNow.current = next
   /** A spoken answer moves on by itself, once it has been seen */
@@ -193,7 +244,18 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
     : check ? { label: t('Yes, that’s right'), primary: true }
     : thinking ? { label: t('Listening…'), primary: false }
     : answered ? { label: index + 1 >= ORACLE_STEPS.length ? t('Show me my portrait') : t('Continue'), primary: true }
-    : { label: step.id === 'about' ? t('I’d rather not') : t('Skip this one'), primary: false }
+    // The birthday has no Skip: people read it as "accept" (Miki, 31 Dec 2026). Continue moves on all the same.
+    : { label: step.id === 'about' ? t('I’d rather not') : step.id === 'birthday' ? t('Continue') : t('Skip this one'), primary: false }
+  /** Tapping a light of the portrait opens its question again (any question already reached, or answered) */
+  function openLight(id: string) {
+    const to = stepAt(LIGHT_STEP[id])
+    if (to < 0 || thinking) return
+    haptic('selection')
+    setRevealed(false)
+    setRemark('')
+    setIndex(to)
+  }
+  const reachable = (id: string, lit: boolean) => lit || stepAt(LIGHT_STEP[id]) <= furthest
 
   return (
     <div className="or">
@@ -206,13 +268,18 @@ export function OracleTalk({ initial = {}, dob: initialDob = '', onDone, onExit,
         {/* The portrait: one light per thing it knows about you */}
         <ol className="or-lights" aria-label={t('Your portrait')}>
           {lights.map(l => (
-            <li key={l.id} className={`or-light ${l.lit ? 'is-lit' : ''}`} title={l.lit ? `${l.label}: ${l.value}` : l.label}>
-              <span aria-hidden="true">{`${l.glyph}︎`}</span>
-              <span className="sr-only">{l.label}{l.lit ? `: ${l.value}` : t(', not yet')}</span>
+            <li key={l.id}>
+              <button type="button" className={`or-light ${l.lit ? 'is-lit' : ''} ${!revealed && ORACLE_STEPS[index].id === LIGHT_STEP[l.id] ? 'is-here' : ''}`}
+                title={l.lit ? `${l.label}: ${l.value}` : l.label} disabled={!reachable(l.id, l.lit)} onClick={() => openLight(l.id)}>
+                <span aria-hidden="true">{`${l.glyph}︎`}</span>
+                <span className="sr-only">{l.label}{l.lit ? `: ${l.value}` : t(', not yet')}</span>
+              </button>
             </li>
           ))}
         </ol>
-        <button className="ob-skip" onClick={revealed ? () => onDone(p, dob || undefined) : onSkip ? () => onSkip(withDraft(), dob || undefined) : onExit}>{revealed ? t('Done') : t('Skip')}</button>
+        {/* No Skip on the birthday: people tapped it to accept, and left the whole set-up (Miki, 31 Dec 2026) */}
+        <button className="ob-skip" style={{ visibility: !revealed && step.id === 'birthday' ? 'hidden' : 'visible' }} aria-hidden={!revealed && step.id === 'birthday'}
+          onClick={revealed ? () => onDone(p, dob || undefined) : onSkip ? () => { const kept = withFacts(withDraft()); onSkip(kept.profile, kept.born || undefined) } : onExit}>{revealed ? t('Done') : t('Skip')}</button>
       </header>
 
       {revealed ? (

@@ -45,6 +45,8 @@ interface SettingsScreenProps {
   onPortrait?: () => void
   /** Admins only: show onboarding again, from the first screen */
   onReplayOnboarding?: () => void
+  /** Everybody: go on with the set-up where it was left (it was skipped by mistake), answers kept */
+  onContinueOnboarding?: () => void
   /** Admins only: product analytics */
   onAnalytics?: () => void
   onSignOut: () => void
@@ -107,7 +109,7 @@ function Blocked({ uid, onUnblock }: { uid: string; onUnblock: () => void }) {
 }
 
 export function SettingsScreen({
-  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onPortrait, onReplayOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
+  user, settings, hasAccount, paid, tester, onChangeSettings, onChangeProfile, onInvite, onWhatsApp, onWrapped, onPortrait, onReplayOnboarding, onContinueOnboarding, onAnalytics, onSignOut, onBack, onClearDreams, onDeleteAccount, storePlan = false, blocked = [], onUnblock,
 }: SettingsScreenProps) {
   const [permission, setPermission] = useState<NotifPermission>(NATIVE ? 'prompt' : 'unsupported')
   const [username, setUsername] = useState(user?.username ?? '')
@@ -215,6 +217,18 @@ export function SettingsScreen({
             )}
           </Group>
         )}
+
+        {/* Skipped the set-up by mistake: go on from where it was left (Miki, 31 Dec 2026) */}
+        {onContinueOnboarding && (() => {
+          const unfinished = Boolean(settings.onboardingLeft) || !settings.profile?.lens
+          return (
+            <Group title={t('Set-up')} delay={120}>
+              <Row label={unfinished ? t('Continue setting up') : t('Go through set-up again')}
+                sub={unfinished ? t('Pick up where you left off. What you already answered is kept.') : t('Your answers are kept. Change any of them.')}
+                onClick={onContinueOnboarding} />
+            </Group>
+          )
+        })()}
 
         {onPortrait && (() => {
           const lit = portraitLights(settings.profile ?? {}, user?.dob || settings.dob).filter(l => l.lit && l.id !== 'about' && l.id !== 'onMind' && l.id !== 'recurring')

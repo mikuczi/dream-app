@@ -4,8 +4,14 @@
 .ob-top { position: relative; z-index: 2; flex: none; display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; padding: calc(var(--top) + 4px) 14px 0; }
 .ob-back { display: grid; place-items: center start; width: 44px; height: 44px; padding-left: 4px; }
 .ob-skip { justify-self: end; min-width: 44px; min-height: 44px; padding: 0 6px; font-size: 15px; color: var(--text-secondary); }
-.ob-progress { justify-self: center; width: min(184px, 100%); height: 3px; border-radius: 3px; background: var(--border-strong); overflow: hidden; }
-.ob-progress i { display: block; height: 100%; border-radius: 3px; background: var(--lamp); transform-origin: left center; transition: transform 0.8s var(--ease-out); }
+.ob-dots { justify-self: center; display: flex; align-items: center; gap: 2px; list-style: none; padding: 0; margin: 0; }
+/* A 44px tap target around a small dot */
+.ob-dot { position: relative; width: 26px; height: 44px; display: grid; place-items: center; }
+.ob-dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--border-strong); transition: background-color 0.5s var(--ease-out), border-color 0.5s var(--ease-out), transform 0.5s var(--ease-out); }
+.ob-dot.is-done::before { background: var(--lamp); border-color: var(--lamp); }
+.ob-dot.is-here::before { border-color: var(--lamp); transform: scale(1.25); box-shadow: 0 0 10px color-mix(in srgb, var(--lamp) 45%, transparent); }
+.ob-dot:disabled { cursor: default; }
+.ob-dot:not(:disabled):hover::before { transform: scale(1.25); }
 
 /* ── One question ────────────────────────────────────────── */
 .ob-stage-wrap { position: relative; z-index: 1; flex: 1; min-height: 0; }
@@ -94,5 +100,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ob .rise, .ob .word { animation-name: fade-in; }
   .ob-stage.is-leaving { animation-duration: 1ms; }
-  .ob-progress i { transition: none; }
+  .ob-dot::before { transition: none; }
 }

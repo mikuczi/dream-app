@@ -43,6 +43,8 @@ export interface UserSettings {
   introDreams?: string[]
   /** Set once onboarding is finished, so a second device skips it */
   onboardedAt?: number
+  /** Onboarding was left with "Skip" on this step: Settings offers to go on from there. Null once it is finished. */
+  onboardingLeft?: string | null
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {

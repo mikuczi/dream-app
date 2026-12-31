@@ -10,6 +10,11 @@
   border: 1px solid var(--border-strong); color: var(--text-tertiary); font-size: 15px; line-height: 1;
   transition: color 0.6s var(--ease-out), border-color 0.6s var(--ease-out), box-shadow 0.6s var(--ease-out), background-color 0.6s var(--ease-out);
 }
+.or-lights li { display: contents; }
+button.or-light { padding: 0; font: inherit; cursor: pointer; }
+button.or-light:disabled { cursor: default; }
+.or-light.is-here { border-color: var(--lamp); color: var(--text-primary); }
+button.or-light:not(:disabled):hover { border-color: var(--lamp); }
 .or-light.is-lit {
   color: var(--on-lamp); background: var(--lamp); border-color: var(--lamp);
   box-shadow: 0 0 18px color-mix(in srgb, var(--lamp) 45%, transparent);

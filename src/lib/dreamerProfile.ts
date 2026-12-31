@@ -361,10 +361,14 @@ function placeAmong(t: string): BirthOrder | null {
 
 /** "I have two younger brothers", "mam starszą siostrę": guessed from the brothers and sisters they say they have */
 function fromSiblings(t: string): BirthOrder | null {
+  // "my sister is older than me", "a brother who's younger than me", "siostra jest starsza ode mnie"
+  const thanMe = /\b(brother|sister|sibling|brat\w*|siostr\w*)\b[^.!?]{0,40}\b(older|younger|starsz\w*|mlodsz\w*) (than me|than i am|ode mnie|niz ja)/.exec(t)
+    ?? /\b(mam|i have|i've got|i got)\s+(\w+\s+)?(brat\w*|siostr\w*|brother|sister)\b[^.!?]{0,30}\b(jest|is|who is|who's)\s+(older|younger|starsz\w*|mlodsz\w*)/.exec(t)
   const has = /\b(i have|i've got|i got|i've|mam|posiadam)\b/.test(t)
-  if (!has) return null
-  const younger = /\b(younger|little|baby) (brother|sister|sibling)s?\b|\bmlodsz\w* (brat|brata|braci|bracia|siostr\w*|rodzenstw\w*)|\b(brat|brata|braci|siostr\w*) mlodsz/.test(t)
-  const older = /\b(older|big|elder) (brother|sister|sibling)s?\b|\bstarsz\w* (brat|brata|braci|bracia|siostr\w*|rodzenstw\w*)|\b(brat|brata|braci|siostr\w*) starsz/.test(t)
+  if (!has && !thanMe) return null
+  const said = thanMe?.[0] ?? ''
+  const younger = /\b(younger|little|baby) (brother|sister|sibling)s?\b|\bmlodsz\w* (brat|brata|braci|bracia|siostr\w*|rodzenstw\w*)|\b(brat|brata|braci|siostr\w*) mlodsz/.test(t) || /younger|mlodsz/.test(said)
+  const older = /\b(older|big|elder) (brother|sister|sibling)s?\b|\bstarsz\w* (brat|brata|braci|bracia|siostr\w*|rodzenstw\w*)|\b(brat|brata|braci|siostr\w*) starsz/.test(t) || /older|starsz/.test(said)
   if (younger && older) return 'middle'
   if (younger) return 'eldest'
   if (older) return 'youngest'
@@ -450,9 +454,11 @@ export function factsFromWords(said: string, today = new Date()): WordsFacts {
   const out: WordsFacts = {}
   if (!said.trim()) return out
   const original = said.split(/(?<=[.!?;])\s+|\n+/)
-  for (const s of sentences(said)) {
-    if (/\bborn\b|birthday|urodzi|urodzin/.test(s)) {
-      const dob = parseBirthday(s, today)
+  const all = sentences(said)
+  for (const [i, s] of all.entries()) {
+    if (/\bborn\b|birthday|urodzi|urodzin|rocznik|\bjestem z (roku )?\d{4}|\bi'?m from (the year )?\d{4}/.test(s)) {
+      // A date said in two goes ("I was born on 12 March. In 1990.") is read with the sentence after it
+      const dob = parseBirthday(s, today) ?? (all[i + 1] && !/\bborn\b|urodzi/.test(all[i + 1]) ? parseBirthday(`${s} ${all[i + 1]}`, today) : null)
       if (dob && !out.dob) out.dob = dob
       // "born at night", "born at 4 in the morning", "urodziłem się o 23:40": a time of day said with "born", not a year
       const at = /\bborn\b|urodzi/.test(s) ? clockOfBirth(s.replace(/\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/g, ' ')) : null
@@ -605,6 +611,17 @@ export function confirmLine(step: OracleStepId, p: DreamerProfile, dob?: string)
     case 'lens':       return p.lens ? tr('{lens} sounded most like you. Keep it?', { lens: tr(LENS_LABELS[p.lens].label) }) : null
     default:           return null
   }
+}
+
+/** The first question from `from` on that still has to be asked: the ones already answered are not asked again
+ * (31 Dec 2026, Miki: people said their birthday or their brothers and sisters, and were asked again). -1 when none is left. */
+export function firstOpenStep(from: number, p: DreamerProfile, dob?: string): number {
+  for (let i = Math.max(0, from); i < ORACLE_STEPS.length; i++) {
+    const id = ORACLE_STEPS[i].id
+    if (id === 'more' || id === 'about') return i
+    if (!confirmLine(id, p, dob)) return i
+  }
+  return -1
 }
 
 // ── Reading the portrait back ───────────────────────────────

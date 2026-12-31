@@ -49,7 +49,7 @@ import {
 import { isAdminAccount } from './lib/staff'
 import { startAnalytics, track, trackScreen, trackSignIn } from './lib/analytics'
 import type { AnalyticsReport } from './screens/AnalyticsScreen'
-import type { OnboardingResult } from './screens/OnboardingScreen'
+import type { OnboardingResult, OnboardingResume, StepId as OnboardingStep } from './screens/OnboardingScreen'
 import { OracleTalk } from './components/OracleTalk'
 import { AskAI } from './components/AskAI'
 import { ASKS_ABOUT_AI, onAskAboutAI } from './lib/aiPermission'
@@ -659,7 +659,24 @@ export function App() {
     setAppState('onboarding')
   }
 
+  /** Going on with the set-up from Settings (it was skipped by mistake): it starts where it was left, with every
+   *  answer given before, and the app counts as set up the whole time, so leaving halfway loses nothing (Miki, 31 Dec 2026). */
+  const [onboardingResume, setOnboardingResume] = useState<OnboardingResume | undefined>()
+  function handleContinueOnboarding() {
+    setOnboardingResume({
+      username: user?.username && /^[a-z0-9_]{2,20}$/.test(user.username) ? user.username : undefined,
+      dob: user?.dob || settings.dob || undefined,
+      profile: settings.profile,
+      recall: settings.recall,
+      imageStyle: settings.imageStyle,
+      at: (settings.onboardingLeft as OnboardingStep | null | undefined) ?? null,
+    })
+    setOverlay(null)
+    setAppState('onboarding')
+  }
+
   function handleOnboardingDone(data: OnboardingResult) {
+    setOnboardingResume(undefined)
     localStorage.setItem(KEY_ONBOARDED, '1') // legacy key
     if (fbUser) localStorage.setItem(onboardedKey(fbUser.uid), '1')
     const next: UserSettings = {
@@ -672,6 +689,7 @@ export function App() {
       // New answers replace old ones; a question skipped this time keeps the earlier answer (replay)
       ...(data.profile && { profile: { ...settings.profile, ...data.profile, updatedAt: Date.now() } }),
       onboardedAt: Date.now(),
+      onboardingLeft: data.left ?? null,
     }
     updateSettings(next)
     updateProfile({ username: data.username, dob: data.dob }, next)
@@ -1428,6 +1446,7 @@ export function App() {
           claimUsername={fbUser ? name => claimUsername(fbUser.uid, name, user?.username) : undefined}
           deferredPrompt={installSkipped ? deferredInstall : null}
           installSkipped={installSkipped}
+          resume={onboardingResume}
         />
         {askAI}
       </div>
@@ -1658,6 +1677,7 @@ export function App() {
             onUnblock={handleUnblock}
             onPortrait={() => setPortraitOpen(true)}
             onReplayOnboarding={isAdmin ? handleReplayOnboarding : undefined}
+            onContinueOnboarding={handleContinueOnboarding}
             onAnalytics={isAdmin ? () => setAnalyticsOpen(true) : undefined}
             onSignOut={() => { setOverlay(null); handleSignOut() }}
             onBack={() => setOverlay(null)}

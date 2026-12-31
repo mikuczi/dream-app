@@ -188,3 +188,23 @@ test('what the dream chat learns goes into the portrait: no repeats, capped, the
   assert.equal(sent.notes.at(-1), `Fact number ${MAX_NOTES + 4}`)
   assert.deepEqual(cleanProfile({ notes: ['ok fact', 3, ''] }).notes, ['ok fact'])
 })
+
+// ── 31 Dec 2026: answers already given are not asked again ──
+import { firstOpenStep, factsFromWords, ORACLE_STEPS as STEPS31 } from '../src/lib/dreamerProfile.ts'
+const AT31 = new Date('2026-12-31T12:00:00Z')
+test('a birthday said in two sentences, or as a year first in Polish, is heard', () => {
+  assert.equal(factsFromWords('I was born on the 12th of March. In 1990.', AT31).dob, '1990-03-12')
+  assert.equal(factsFromWords('Jestem z 1990 roku, 12 marca.', AT31).dob, '1990-03-12')
+})
+test('brothers and sisters older or younger than me give the birth order', () => {
+  assert.equal(factsFromWords('I’ve got one sister who is older than me.', AT31).birthOrder, 'youngest')
+  assert.equal(factsFromWords('My sister is younger than me', AT31).birthOrder, 'eldest')
+  assert.equal(factsFromWords('Mam siostrę, jest starsza ode mnie.', AT31).birthOrder, 'youngest')
+})
+test('questions already answered are skipped, open ones are asked', () => {
+  const at = (id: string) => STEPS31.findIndex(s => s.id === id)
+  assert.equal(firstOpenStep(at('birthday'), {}, ''), at('birthday'))
+  assert.equal(firstOpenStep(at('birthday'), { birthOrder: 'eldest' }, '1990-03-12'), at('bornWhen'))
+  assert.equal(firstOpenStep(at('birthday'), { bornWhen: 'night', birthOrder: 'eldest' }, '1990-03-12'), at('onMind'))
+  assert.equal(firstOpenStep(at('lens'), { lens: 'jungian' }, ''), -1)
+})
